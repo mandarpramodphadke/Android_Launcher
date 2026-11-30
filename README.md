@@ -14,6 +14,7 @@ WorkManager, Navigation Compose and Coil. No account, no Google Play services, n
 
 ## Contents
 
+1. [What's new in 1.11: Android Lab (Developer Mode)](#whats-new-in-111-android-lab-developer-mode)
 1. [What's new in 1.10: the device dashboard](#whats-new-in-110-the-device-dashboard)
 1. [What's new in 1.9: privacy first, no account](#whats-new-in-19-privacy-first-no-account)
 1. [What's new in 1.8: memory, spoken replies, gestures, dock and grid](#whats-new-in-18-memory-spoken-replies-gestures-dock-and-grid)
@@ -34,6 +35,40 @@ WorkManager, Navigation Compose and Coil. No account, no Google Play services, n
 8. [Verification performed](#verification-performed)
 9. [Known limitations](#known-limitations)
 10. [Deliverables map](#deliverables-map)
+
+---
+
+## What's new in 1.11: Android Lab (Developer Mode)
+
+Phase 3 of the 2.0 plan, full version first (flag `DEVELOPER_MODE`). Open it from Settings ▸
+Developer Mode, the AI Launcher tools folder, the app drawer's search ("lab", "developer", "logs")
+or "Inspect app (Android Lab)" in any app's long-press menu.
+
+- **System Explorer.** Android version and API level, security patch, build number, incremental,
+  build date, type and tags, the build fingerprint, manufacturer, model, code name, board,
+  hardware, SoC, kernel, runtime, ABIs, bootloader, radio, up time and every feature the phone
+  declares. No IMEI, serial number, Android ID or MAC address is read anywhere in the app.
+- **App Inspector.** Every app the launcher can see, with search. For each: version name and
+  code, target, minimum and build SDK, install and update time, where it was installed from,
+  category, the activity it opens with, permissions grouped by how they are granted (runtime
+  ones with whether they are allowed), exported components, app, data and cache size (with usage
+  access), battery optimisation and the signing certificate's SHA-256. Open it, open its
+  settings, share or copy the details, copy the package name, or uninstall through Android's
+  dialog. Only what Android tells every app is used; other apps' files and data are never read.
+- **Log Center.** AI Launcher's own technical log (Android doesn't let ordinary apps read the
+  system's Logcat): model loading with time, size, GPU or CPU, threads and context; each reply's
+  speed and prompt-cache use; downloads; which tool ran and how long it took; calendar refreshes;
+  GPU fallbacks; crashes; each start. Search, filter by category and level, export as text,
+  Markdown or JSON, clear. It keeps the newest 3,000 entries for 14 days (database version 7).
+  Nothing personal is logged: no chats, prompts, replies, contacts, notification text, memories,
+  calendar names or links, or file names; and every message passes a filter that removes email
+  addresses, links, file paths and long numbers. *Record technical logs* turns it off and
+  deletes it.
+- **Android Environment.** AI Launcher's runtime permissions and special access (usage, all
+  files, notifications, accessibility, device admin, exact alarms, Do Not Disturb, battery
+  restrictions, standby bucket), whether it is the default home app, widget support, and the
+  system APIs it can use: Vulkan, OpenGL ES, biometric class, text-to-speech engines, speech
+  recognition (on-device too), the photo picker and the rear camera's Camera2 level.
 
 ---
 

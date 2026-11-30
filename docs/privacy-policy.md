@@ -76,6 +76,15 @@ use the feature that needs them, and you can withdraw them at any time in Androi
     Android version and the values on the page, but no account, phone number, serial number,
     apps, files, messages or location. Sharing it is up to you.
 
+- **Android Lab** (Developer Mode, in the version installed outside Google Play for now). It
+  shows details of your phone's software and of the apps installed on it, as Android reports them
+  to every app (names, versions, permissions); it never reads other apps' files or data. Its Log
+  Center keeps a technical log on your phone: timings, model and download events, the names of
+  the tools the assistant used, and errors. The log never contains your conversations, contacts,
+  notifications, memories, calendar names or links, or file names; it keeps at most 3,000
+  entries for 14 days, and turning it off deletes it. Exporting it or sharing app details is up
+  to you.
+
 ## Data stored on your phone
 
 Assistant chats, to-dos, planner blocks, folders, your home-screen layout, settings (including the
@@ -129,6 +138,7 @@ your fingerprint, face or screen lock. Reports are sent over an encrypted (HTTPS
 
 - Withdraw any optional permission or special access in Android Settings.
 - Turn off the battery history in System info to delete it.
+- Turn off *Record technical logs* in Android Lab ▸ Log Center to delete the log.
 - Turn off the notification digest to delete its data. In the version installed outside Google
   Play, you can also shorten how long it keeps notifications, pause it, or leave apps out.
 - Clear the assistant's chat history in Settings, or uninstall the app to delete everything.

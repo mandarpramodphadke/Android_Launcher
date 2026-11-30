@@ -46,6 +46,9 @@ README.md describes the app; docs/PLAY_RELEASE.md describes the Play version and
   flavor (removed in 1.9). `verifyFullReleaseNoTracking` and `verifyPlayReleaseNoTracking` fail a
   release build if one appears; never weaken them. App data stays out of Android's cloud backup
   (`data_extraction_rules.xml`, `backup_rules.xml`; `BackupRulesTest`).
+- Log Center (`AppLog`): log technical facts only (timings, counts, tool names, error types). Never
+  log prompts, replies, contacts, notification text, memories, calendar names or links, or file
+  names; `LogText.safe` is a safety net, not permission.
 - Keep `SystemPrompts` free of timestamps (the prefix KV cache depends on it) and keep existing tool
   names and arguments.
 - Keep lint clean apart from `OldTargetApi`, and keep zero Kotlin compiler warnings.
@@ -80,7 +83,7 @@ README.md describes the app; docs/PLAY_RELEASE.md describes the Play version and
   `MORE_CALENDARS` (1.6), `BETTER_ANSWERS` (1.6.1), `ICON_CUSTOMIZATION`, `CLOCK_STYLES`,
   `BLUR_EFFECTS`, `MEDIA_CONTROLS` and `INSTANT_SEARCH` (1.7), `ASSISTANT_MEMORY`, `SPOKEN_REPLIES`,
   `CUSTOM_GESTURES` and `DOCK_AND_GRID` (1.8), `NOTIFICATION_CONTROLS` (1.9), `SYSTEM_DASHBOARD`
-  (1.10); table in docs/PLAY_RELEASE.md. Their policy check passed: no new
+  (1.10), `DEVELOPER_MODE` (1.11); table in docs/PLAY_RELEASE.md. Their policy check passed: no new
   permission, no device identifiers. The only new network use is downloading a calendar from a
   link the user added (described in the privacy policy).
 - Before the first Play submission, set `report.form.url` (Google Form, see docs/report-form.md).

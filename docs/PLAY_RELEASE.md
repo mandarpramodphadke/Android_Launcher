@@ -42,6 +42,24 @@ Google Play doesn't allow, such as all-files access, stay in the full version.
 | 1.8 | Dock looks, command bar in the dock, home rows, app name size and font | `DOCK_AND_GRID` | Full only: waiting for a phone test |
 | 1.9 | Notification digest: keep for 6 h / 24 h / 3 days, pause, apps left out | `NOTIFICATION_CONTROLS` | Full only: waiting for a phone test |
 | 1.10 | Device dashboard: module pages, battery and temperature history, storage analyser, sensor lab, diagnostic report | `SYSTEM_DASHBOARD` | Full only: waiting for a phone test (needs `SYSTEM_INFO` first) |
+| 1.11 | Android Lab: System Explorer, App Inspector, Log Center, Android Environment | `DEVELOPER_MODE` | Full only: waiting for a phone test |
+
+Policy check for 1.11: no new permission, and nothing new leaves the phone.
+- *App Inspector* uses package visibility as it is: the launcher's existing `<queries>` for
+  launchable apps. Don't add `QUERY_ALL_PACKAGES` for it; Play allows that only for apps whose
+  core purpose needs it, and a launcher already sees what it can open. It reads manifest data,
+  versions, permission grants and signing certificates, which Android gives any app for visible
+  packages; sizes need usage access, which the full version already asks for. When graduating,
+  list "installed apps" under App info and performance in the Data safety form only if any of
+  it leaves the device (it doesn't: shown on screen; shared only when the user taps Share).
+- *Log Center* stores technical events in the app's database (excluded from cloud backup) with
+  a sanitiser that strips emails, links, paths and long numbers; no user content is logged. It
+  is not collection (it never leaves the phone unless the user exports it).
+- *Android Environment* reads this app's own permission and access state. The full manifest adds
+  a `<queries>` entry for `android.speech.RecognitionService` (in `src/full/AndroidManifest.xml`)
+  to tell whether speech recognition exists; move it to `src/main` when the feature graduates.
+- *System Explorer* shows the build fingerprint (the same on every phone with that build) and no
+  device identifier.
 
 Policy check for 1.10: no new permission, and nothing new leaves the phone.
 - Readings use public APIs and world-readable files, need no permission, and include no device
