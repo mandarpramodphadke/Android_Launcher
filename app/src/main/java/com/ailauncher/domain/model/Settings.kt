@@ -79,6 +79,11 @@ data class AssistantFeatures(
     val memory: Boolean = false,
     /** Replies read aloud with the phone's text-to-speech. */
     val spokenReplies: Boolean = false,
+    /**
+     * AI_CORE: only relevant memories, next to the request; the device troubleshooting tools;
+     * timeouts, structured errors and verified results for tools.
+     */
+    val aiCore: Boolean = false,
 )
 
 /** When the assistant reads its replies aloud (SPOKEN_REPLIES). */

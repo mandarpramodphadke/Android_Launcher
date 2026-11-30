@@ -8,6 +8,7 @@ import com.ailauncher.domain.model.CategorySource
 import com.ailauncher.domain.model.ChatMessage
 import com.ailauncher.domain.model.LauncherSettings
 import com.ailauncher.domain.model.Memory
+import com.ailauncher.domain.model.MemorySave
 import com.ailauncher.domain.model.ModelConfig
 import com.ailauncher.domain.model.ModelFileState
 import com.ailauncher.domain.model.ModelOption
@@ -167,5 +168,20 @@ interface MemoryRepository {
     /** Deletes the memories [query] is about (all of them for "everything"); returns what was deleted. */
     suspend fun forget(query: String): List<Memory>
     suspend fun clear()
+
+    /**
+     * AI_CORE: saves [text] with a category and, for temporary information, an expiry; refreshes
+     * a memory that says the same thing, replaces one it contradicts, and refuses secrets.
+     */
+    suspend fun save(text: String): MemorySave = remember(text)?.let { MemorySave.Saved(it) } ?: MemorySave.Empty
+
+    /** AI_CORE: the user edited a memory (text, category, importance, expiry). */
+    suspend fun update(memory: Memory) = Unit
+
+    /** AI_CORE: adds [memories] from an export file, skipping duplicates and secrets; returns how many were added. */
+    suspend fun import(memories: List<Memory>): Int = 0
+
+    /** Deletes temporary memories whose time has passed. */
+    suspend fun purgeExpired() = Unit
 }
 

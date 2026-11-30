@@ -19,6 +19,7 @@ import com.ailauncher.domain.ai.ToolDefinitions
 import com.ailauncher.domain.ai.ToolNames
 import com.ailauncher.domain.ai.ToolRouter
 import com.ailauncher.domain.ai.ToolRouting
+import com.ailauncher.domain.memory.MemoryRules
 import com.ailauncher.domain.memory.MemoryText
 import com.ailauncher.domain.model.AssistantFeatures
 import com.ailauncher.domain.model.AssistantProfile
@@ -32,6 +33,7 @@ import com.ailauncher.domain.model.InferenceMode
 import com.ailauncher.domain.model.LauncherSettings
 import com.ailauncher.domain.model.LlmException
 import com.ailauncher.domain.model.LlmPriority
+import com.ailauncher.domain.model.Memory
 import com.ailauncher.domain.model.MessageStatus
 import com.ailauncher.domain.model.SpokenReplies
 import com.ailauncher.domain.model.StopReason
@@ -100,7 +102,7 @@ class ChatAgent @Inject constructor(
     data class StreamingReply(val messageId: Long, val output: ParsedOutput)
 
     private val toolRouter = ToolRouter()
-    private val quickCommands = QuickCommandParser(betterAnswers = features.betterAnswers, memory = features.memory)
+    private val quickCommands = QuickCommandParser(betterAnswers = features.betterAnswers, memory = features.memory, troubleshooting = features.aiCore)
 
     /** Memory switched on in this build and in Settings; then [memories] is what the model sees. */
     @Volatile
@@ -109,26 +111,42 @@ class ChatAgent @Inject constructor(
     @Volatile
     private var memories: List<String> = emptyList()
 
+    /** AI_CORE: every saved memory; [MemoryRules.select] picks the ones each request sees. */
+    @Volatile
+    private var savedMemories: List<Memory> = emptyList()
+
     init {
         val repository = memoryRepository
         if (features.memory && repository != null) {
             scope.launch {
                 combine(repository.memories, settingsRepository.launcherSettings.map { it.assistantMemory }.distinctUntilChanged()) { saved, on ->
-                    on to if (on) MemoryText.forPrompt(saved) else emptyList()
-                }.collect { (on, texts) ->
+                    Triple(on, if (on) MemoryText.forPrompt(saved) else emptyList(), if (on) saved else emptyList())
+                }.collect { (on, texts, all) ->
                     memoryOn = on
                     memories = texts
+                    savedMemories = all
                 }
             }
         }
     }
 
-    /** The system prompt the model gets for [profile] (also shown in the chat's customize sheet). */
-    fun systemPrompt(profile: AssistantProfile): String =
-        SystemPrompts.withMemories(SystemPrompts.assistant(profile, features.betterAnswers), memories)
+    /**
+     * The system prompt the model gets for [profile] (also shown in the chat's customize sheet).
+     * With AI_CORE the memories are not in it: the relevant ones go with each request instead.
+     */
+    fun systemPrompt(profile: AssistantProfile): String {
+        val prompt = SystemPrompts.assistant(profile, features.betterAnswers)
+        return if (features.aiCore) prompt else SystemPrompts.withMemories(prompt, memories)
+    }
+
+    /** AI_CORE: the memories relevant to [request], as a context line for that user turn. */
+    internal fun memoryContext(request: String?, now: Long = System.currentTimeMillis()): String? {
+        if (!features.aiCore || !memoryOn || request.isNullOrBlank()) return null
+        return SystemPrompts.memoryContext(MemoryRules.select(savedMemories, request, now).map { it.text })
+    }
 
     /** The tool set: fixed per n_ctx, build and memory switch, so the KV-cached prefix stays valid. */
-    private fun tools() = ToolDefinitions.forContext(llm.contextSize, features.betterAnswers, memory = memoryOn)
+    private fun tools() = ToolDefinitions.forContext(llm.contextSize, features.betterAnswers, memory = memoryOn, troubleshooting = features.aiCore)
     private val mutex = Mutex()
 
     @Volatile
@@ -414,12 +432,14 @@ class ChatAgent @Inject constructor(
     }
 
     /** The model may still name manage_memory after memory was switched off in Settings. */
-    private fun withoutMemoryWhenOff(routing: ToolRouting): ToolRouting =
-        if (routing is ToolRouting.Valid && routing.command is ToolCommand.ManageMemory && !memoryOn) {
+    private fun withoutMemoryWhenOff(routing: ToolRouting): ToolRouting = when {
+        routing is ToolRouting.Valid && routing.command is ToolCommand.ManageMemory && !memoryOn ->
             ToolRouting.Invalid(ToolNames.MANAGE_MEMORY, "Memory is switched off in Settings", unknownTool = true)
-        } else {
-            routing
-        }
+        // The troubleshooting tools exist only where AI_CORE is on, even if the model names one.
+        routing is ToolRouting.Valid && routing.command.isTroubleshooting && !features.aiCore ->
+            ToolRouting.Invalid(routing.command.toolName, "This version doesn't have that tool", unknownTool = true)
+        else -> routing
+    }
 
     private suspend fun runInvocation(messageId: Long, invocation: ToolInvocation): ToolInvocation {
         val running = invocation.copy(status = ToolStatus.RUNNING)
@@ -481,11 +501,13 @@ class ChatAgent @Inject constructor(
     ): String {
         val messages = mutableListOf(PromptMessage(PromptMessage.Role.SYSTEM, systemPrompt(profile)))
         val lastUser = history.indexOfLast { it.role == ChatRole.USER }
+        // Folders and relevant memories go with the latest request only, like the local time.
+        val latestContext = listOfNotNull(folderContext, memoryContext(history.getOrNull(lastUser)?.content)).joinToString(" ").ifEmpty { null }
         for ((index, m) in history.withIndex()) {
             when (m.role) {
                 ChatRole.USER -> messages += PromptMessage(
                     PromptMessage.Role.USER,
-                    renderUserTurn(m, folderContext.takeIf { index == lastUser }),
+                    renderUserTurn(m, latestContext.takeIf { index == lastUser }),
                 )
                 ChatRole.ASSISTANT -> {
                     if (m.status == MessageStatus.ERROR || m.status == MessageStatus.STREAMING) continue

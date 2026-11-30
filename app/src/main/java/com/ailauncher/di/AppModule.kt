@@ -20,11 +20,13 @@ import com.ailauncher.data.home.HomeLayoutRepositoryImpl
 import com.ailauncher.data.lab.AppInspectorRepositoryImpl
 import com.ailauncher.data.lab.EnvironmentRepositoryImpl
 import com.ailauncher.data.lab.LogRepositoryImpl
+import com.ailauncher.data.llm.BenchmarkRepositoryImpl
 import com.ailauncher.data.llm.LocalLlmEngine
 import com.ailauncher.data.local.AppDatabase
 import com.ailauncher.data.local.dao.AppDao
 import com.ailauncher.data.local.dao.AppLogDao
 import com.ailauncher.data.local.dao.BatteryHistoryDao
+import com.ailauncher.data.local.dao.BenchmarkDao
 import com.ailauncher.data.local.dao.CalendarFeedDao
 import com.ailauncher.data.local.dao.ChatDao
 import com.ailauncher.data.local.dao.FileAccessDao
@@ -53,6 +55,7 @@ import com.ailauncher.data.system.SystemInfoRepositoryImpl
 import com.ailauncher.data.usage.AppUsageRepositoryImpl
 import com.ailauncher.domain.action.ActionExecutor
 import com.ailauncher.domain.action.LauncherNavigator
+import com.ailauncher.domain.ai.BenchmarkRepository
 import com.ailauncher.domain.ai.LlmEngine
 import com.ailauncher.domain.lab.AppInspectorRepository
 import com.ailauncher.domain.lab.AppLog
@@ -177,12 +180,16 @@ object AppModule {
     @Provides
     fun appLogDao(db: AppDatabase): AppLogDao = db.appLogDao()
 
+    @Provides
+    fun benchmarkDao(db: AppDatabase): BenchmarkDao = db.benchmarkDao()
+
     /** Assistant features that are on in the full version first (see CLAUDE.md). */
     @Provides
     fun assistantFeatures(): AssistantFeatures = AssistantFeatures(
         betterAnswers = BuildConfig.BETTER_ANSWERS,
         memory = BuildConfig.ASSISTANT_MEMORY,
         spokenReplies = BuildConfig.SPOKEN_REPLIES,
+        aiCore = BuildConfig.AI_CORE,
     )
 }
 
@@ -230,4 +237,7 @@ abstract class BindingsModule {
     @Binds abstract fun appLog(impl: LogRepositoryImpl): AppLog
     @Binds abstract fun appInspectorRepository(impl: AppInspectorRepositoryImpl): AppInspectorRepository
     @Binds abstract fun environmentRepository(impl: EnvironmentRepositoryImpl): EnvironmentRepository
+
+    // 1.12: AI_CORE
+    @Binds abstract fun benchmarkRepository(impl: BenchmarkRepositoryImpl): BenchmarkRepository
 }

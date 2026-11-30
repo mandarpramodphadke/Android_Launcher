@@ -25,6 +25,7 @@ import com.ailauncher.di.ApplicationScope
 import com.ailauncher.domain.ai.LlmEngine
 import com.ailauncher.domain.lab.LogCategory
 import com.ailauncher.domain.repository.ChatRepository
+import com.ailauncher.domain.repository.MemoryRepository
 import com.ailauncher.domain.repository.ReminderRepository
 import dagger.hilt.EntryPoint
 import dagger.hilt.InstallIn
@@ -46,6 +47,7 @@ class AiLauncherApp : Application(), Configuration.Provider, SingletonImageLoade
     @Inject lateinit var notificationDigest: NotificationDigestRepositoryImpl
     @Inject lateinit var batteryHistory: BatteryHistoryRecorder
     @Inject lateinit var logs: LogRepositoryImpl
+    @Inject lateinit var memories: MemoryRepository
     @Inject lateinit var iconPacks: IconPackRepository
 
     @Inject @ApplicationScope
@@ -97,6 +99,8 @@ class AiLauncherApp : Application(), Configuration.Provider, SingletonImageLoade
             packageRepository.ensureDefaultDock()
             reminderRepository.rescheduleAll()
             notificationDigest.purgeExpired()
+            // AI_CORE: temporary memories ("I parked on level 3") go once their time has passed.
+            if (BuildConfig.AI_CORE) memories.purgeExpired()
             LegacyCloudData.delete(this@AiLauncherApp)
         }
     }

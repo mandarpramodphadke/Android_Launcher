@@ -63,13 +63,16 @@ import androidx.compose.material.icons.rounded.ExpandLess
 import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.Flag
 import androidx.compose.material.icons.rounded.FolderOpen
+import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Memory
 import androidx.compose.material.icons.rounded.Mic
+import androidx.compose.material.icons.rounded.MonitorHeart
 import androidx.compose.material.icons.rounded.NotificationAdd
 import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.OutlinedFlag
 import androidx.compose.material.icons.rounded.PictureAsPdf
 import androidx.compose.material.icons.rounded.Psychology
+import androidx.compose.material.icons.rounded.Speed
 import androidx.compose.material.icons.rounded.Stop
 import androidx.compose.material.icons.rounded.Storage
 import androidx.compose.material.icons.rounded.Timer
@@ -917,6 +920,9 @@ private fun toolPresentation(name: String): Pair<ImageVector, String> = when (na
     ToolNames.MANAGE_PLANNER -> Icons.Rounded.ViewTimeline to "Day planner"
     ToolNames.SUMMARIZE_NOTIFICATIONS -> Icons.Rounded.NotificationsActive to "Notifications"
     ToolNames.CONTACT_ACTION -> Icons.Rounded.Call to "Contact"
+    ToolNames.GET_SYSTEM_HEALTH -> Icons.Rounded.MonitorHeart to "Phone health"
+    ToolNames.GET_APP_DETAILS -> Icons.Rounded.Info to "App details"
+    ToolNames.GET_MODEL_PERFORMANCE -> Icons.Rounded.Speed to "AI performance"
     else -> Icons.Rounded.AutoAwesome to name
 }
 

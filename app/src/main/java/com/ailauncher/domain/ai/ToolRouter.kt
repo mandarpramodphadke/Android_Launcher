@@ -56,6 +56,18 @@ class ToolRouter(private val now: () -> ZonedDateTime = { ZonedDateTime.now() })
             ToolNames.GET_TODAY_AGENDA, "get_agenda", "today_agenda" -> valid(agenda(userText))
             ToolNames.GET_DEVICE_INFO, "device_info", "get_device_specs", "get_system_info", "system_info", "phone_info" ->
                 valid(ToolCommand.GetDeviceInfo)
+            // AI_CORE: one health tool with a topic; the single-topic names a model may invent map to it.
+            ToolNames.GET_SYSTEM_HEALTH, "system_health", "check_health", "phone_health" -> valid(systemHealth(call.arguments, null))
+            "get_cpu_metrics", "cpu_metrics", "get_cpu_usage" -> valid(systemHealth(call.arguments, HealthTopic.CPU))
+            "get_memory_metrics", "memory_metrics", "get_ram", "get_ram_usage" -> valid(systemHealth(call.arguments, HealthTopic.MEMORY))
+            "get_battery_statistics", "battery_statistics", "get_battery", "battery_status", "get_battery_status" -> valid(systemHealth(call.arguments, HealthTopic.BATTERY))
+            "get_thermal_status", "thermal_status", "get_temperature" -> valid(systemHealth(call.arguments, HealthTopic.THERMAL))
+            "get_storage_analysis", "storage_analysis", "get_storage" -> valid(systemHealth(call.arguments, HealthTopic.STORAGE))
+            "get_network_info", "network_info", "get_network" -> valid(systemHealth(call.arguments, HealthTopic.NETWORK))
+            "get_device_capabilities", "device_capabilities", "get_capabilities" -> valid(systemHealth(call.arguments, HealthTopic.CAPABILITIES))
+            ToolNames.GET_APP_DETAILS, "app_details", "get_app_info", "app_info" -> valid(appDetails(call.arguments, AppAspect.fromWire(call.arguments.firstString("aspect"))))
+            "get_app_permissions", "app_permissions" -> valid(appDetails(call.arguments, AppAspect.PERMISSIONS))
+            ToolNames.GET_MODEL_PERFORMANCE, "model_performance", "get_ai_performance", "inference_stats" -> valid(ToolCommand.GetModelPerformance)
             ToolNames.MANAGE_MEMORY, "memory", "remember", "save_memory", "add_memory", "list_memories", "recall", "forget", "forget_memory", "delete_memory" ->
                 memory(call.arguments, call.name)
             ToolNames.LIST_UNUSED_APPS, "unused_apps", "list_inactive_apps", "find_unused_apps", "get_unused_apps" ->
@@ -161,6 +173,16 @@ class ToolRouter(private val now: () -> ZonedDateTime = { ZonedDateTime.now() })
         val today = now().toLocalDate()
         val day = userText?.let { ArgumentGrounding.mentionedDay(it, today) }
         return if (day != null && day != today) ToolCommand.ManagePlanner(PlannerAction.GET_DAY_PLAN, day) else ToolCommand.GetTodayAgenda
+    }
+
+    /** A missing or unknown topic falls back to [default], then to the overview. */
+    private fun systemHealth(args: JsonObject, default: HealthTopic?): ToolCommand =
+        ToolCommand.GetSystemHealth(HealthTopic.fromWire(args.firstString("topic", "area", "category")) ?: default ?: HealthTopic.OVERVIEW)
+
+    private fun appDetails(args: JsonObject, aspect: AppAspect): ToolCommand {
+        val name = args.firstString("appName", "app", "name", "app_name", "packageName")?.trim()
+        require(!name.isNullOrBlank()) { "Which app?" }
+        return ToolCommand.GetAppDetails(name.take(80), aspect)
     }
 
     private fun listUnusedApps(args: JsonObject, userText: String?): ToolCommand {
@@ -461,6 +483,9 @@ class ToolRouter(private val now: () -> ZonedDateTime = { ZonedDateTime.now() })
         ToolCommand.SortApps -> "Organize apps into smart categories"
         ToolCommand.GetTodayAgenda -> "Check today's schedule"
         ToolCommand.GetDeviceInfo -> "Check this phone's specs"
+        is ToolCommand.GetSystemHealth -> "Check this phone's ${command.topic.label}"
+        is ToolCommand.GetAppDetails -> if (command.aspect == AppAspect.PERMISSIONS) "Check ${command.appName}'s permissions" else "Look up ${command.appName}"
+        ToolCommand.GetModelPerformance -> "Check the AI model's performance"
         is ToolCommand.ManageMemory -> when (command.action) {
             MemoryAction.SAVE -> "Remember: ${command.text.orEmpty()}"
             MemoryAction.LIST -> "What I remember"
@@ -500,7 +525,12 @@ class ToolRouter(private val now: () -> ZonedDateTime = { ZonedDateTime.now() })
                 put("setting", command.setting.wireName)
                 put("state", command.state.name.lowercase(Locale.ROOT))
             }
-            ToolCommand.SortApps, ToolCommand.GetTodayAgenda, ToolCommand.GetDeviceInfo -> Unit
+            ToolCommand.SortApps, ToolCommand.GetTodayAgenda, ToolCommand.GetDeviceInfo, ToolCommand.GetModelPerformance -> Unit
+            is ToolCommand.GetSystemHealth -> put("topic", command.topic.wireName)
+            is ToolCommand.GetAppDetails -> {
+                put("appName", command.appName)
+                put("aspect", command.aspect.wireName)
+            }
             is ToolCommand.ManageMemory -> {
                 put("action", command.action.wireName)
                 command.text?.let { put("text", it) }

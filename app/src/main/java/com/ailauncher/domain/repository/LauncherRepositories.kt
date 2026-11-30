@@ -139,6 +139,9 @@ interface AppUsageRepository {
 
     /** App + data + cache bytes, when storage stats are readable. */
     suspend fun appSizeBytes(packageName: String): Long?
+
+    /** AI_CORE: packageName → time on screen since [sinceMillis]; empty without usage access. */
+    suspend fun foregroundTimes(sinceMillis: Long): Map<String, Long> = emptyMap()
 }
 
 /**

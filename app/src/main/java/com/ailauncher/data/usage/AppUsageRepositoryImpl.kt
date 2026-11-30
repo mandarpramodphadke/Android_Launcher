@@ -84,6 +84,15 @@ class AppUsageRepositoryImpl @Inject constructor(
         signals
     }
 
+    override suspend fun foregroundTimes(sinceMillis: Long): Map<String, Long> = withContext(Dispatchers.IO) {
+        if (!hasUsageAccess()) return@withContext emptyMap()
+        runCatching {
+            usageStats?.queryAndAggregateUsageStats(sinceMillis, System.currentTimeMillis())
+                ?.mapValues { (_, stats) -> stats.totalTimeInForeground }
+                ?.filterValues { it > 0 }
+        }.getOrNull().orEmpty()
+    }
+
     override suspend fun appSizeBytes(packageName: String): Long? = withContext(Dispatchers.IO) {
         runCatching {
             val stats = storageStats?.queryStatsForPackage(StorageManager.UUID_DEFAULT, packageName, Process.myUserHandle())

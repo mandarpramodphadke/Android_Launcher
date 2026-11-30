@@ -2,12 +2,19 @@ package com.ailauncher.data.llm
 
 import android.content.ComponentCallbacks2
 import android.content.Context
+import android.os.Debug
 import android.os.SystemClock
 import android.util.Log
 import com.ailauncher.di.ApplicationScope
+import com.ailauncher.domain.ai.BenchmarkResult
+import com.ailauncher.domain.ai.InferencePhase
+import com.ailauncher.domain.ai.InferenceSnapshot
 import com.ailauncher.domain.ai.LlmEngine
+import com.ailauncher.domain.ai.PromptMessage
+import com.ailauncher.domain.ai.Qwen3PromptBuilder
 import com.ailauncher.domain.lab.AppLog
 import com.ailauncher.domain.lab.LogCategory
+import com.ailauncher.domain.lab.LogText
 import com.ailauncher.domain.model.EngineState
 import com.ailauncher.domain.model.GenerationEvent
 import com.ailauncher.domain.model.GenerationParams
@@ -22,6 +29,7 @@ import com.ailauncher.domain.model.ThermalLevel
 import com.ailauncher.domain.repository.ModelRepository
 import com.ailauncher.domain.repository.SettingsRepository
 import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
@@ -35,6 +43,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.buffer
 import kotlinx.coroutines.flow.channelFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.sync.Mutex
@@ -90,6 +99,10 @@ class LocalLlmEngine @Inject constructor(
 
     private val _state = MutableStateFlow<EngineState>(EngineState.Unloaded)
     override val state: StateFlow<EngineState> = _state.asStateFlow()
+
+    /** AI_CORE: the Inference Monitor's live view (counts and timings only, never text). */
+    private val _monitor = MutableStateFlow(InferenceSnapshot())
+    override val monitor: StateFlow<InferenceSnapshot> = _monitor.asStateFlow()
 
     @Volatile private var handle = 0L
     @Volatile private var loadedConfig: ModelConfig? = null
@@ -187,6 +200,31 @@ class LocalLlmEngine @Inject constructor(
                 }
                 val verifyingGpu = gpuUnverified
                 if (verifyingGpu) gpuGuard.begin()
+                val requestStarted = SystemClock.elapsedRealtime()
+                var firstTokenAt = 0L
+                var tokens = 0
+                _monitor.update {
+                    it.copy(
+                        phase = InferencePhase.READING, foreground = foreground, startedAt = requestStarted,
+                        firstTokenAfterMillis = null, generatedTokens = 0, tokensPerSecond = null, requests = it.requests + 1,
+                    )
+                }
+                fun onToken() {
+                    val now = SystemClock.elapsedRealtime()
+                    if (tokens == 0) firstTokenAt = now
+                    tokens++
+                    val elapsed = now - firstTokenAt
+                    _monitor.update {
+                        it.copy(
+                            phase = InferencePhase.GENERATING,
+                            firstTokenAfterMillis = firstTokenAt - requestStarted,
+                            generatedTokens = tokens,
+                            tokensPerSecond = if (tokens > 1 && elapsed > 0) (tokens - 1) * 1000f / elapsed else null,
+                        )
+                    }
+                }
+                var outcome = "Failed"
+                var finishedStats: GenerationStats? = null
                 try {
                     val raw = runNativeCancellable {
                         LlamaNative.setThreads(engine, threads)
@@ -202,10 +240,20 @@ class LocalLlmEngine @Inject constructor(
                             maxTokens = params.maxTokens,
                             seed = params.seed,
                             grammar = params.grammar?.toByteArray(Charsets.UTF_8),
-                            callback = { bytes -> trySend(GenerationEvent.Token(String(bytes, Charsets.UTF_8))).isSuccess },
+                            callback = { bytes ->
+                                onToken()
+                                trySend(GenerationEvent.Token(String(bytes, Charsets.UTF_8))).isSuccess
+                            },
                         )
                     }
                     val stats = raw.toStats()
+                    finishedStats = stats
+                    outcome = when (stats.stopReason) {
+                        StopReason.CANCELLED -> "Stopped"
+                        StopReason.MAX_TOKENS -> "Reached the reply length limit"
+                        StopReason.CONTEXT_FULL -> "The context window was full"
+                        StopReason.END_OF_TURN -> "Finished"
+                    }
                     if (verifyingGpu) {
                         gpuUnverified = false
                         gpuGuard.end()
@@ -221,8 +269,22 @@ class LocalLlmEngine @Inject constructor(
                     )
                 } catch (e: IllegalStateException) {
                     appLog.error(LogCategory.NATIVE, "Generation failed", e)
+                    outcome = "Failed: ${LogText.describe(e)}"
                     throw LlmException.GenerationFailed(e.message ?: "Generation failed", e)
+                } catch (e: CancellationException) {
+                    outcome = "Stopped"
+                    throw e
                 } finally {
+                    val end = SystemClock.elapsedRealtime()
+                    _monitor.update {
+                        it.copy(
+                            phase = InferencePhase.IDLE,
+                            last = finishedStats ?: it.last,
+                            lastDurationMillis = end - requestStarted,
+                            lastFirstTokenMillis = if (tokens > 0) firstTokenAt - requestStarted else null,
+                            lastOutcome = outcome,
+                        )
+                    }
                     // A Kotlin-side failure is not a driver crash: disarm the guard.
                     if (verifyingGpu && gpuUnverified) gpuGuard.end()
                     if (!foreground) backgroundRunning = false
@@ -237,6 +299,112 @@ class LocalLlmEngine @Inject constructor(
     override fun stop() {
         if (LlamaNative.isInitialized) LlamaNative.stopGeneration()
     }
+
+    override suspend fun benchmark(useGpu: Boolean): BenchmarkResult = mutex.withLock {
+        cancelWatchdog()
+        val spec = modelRepository.spec
+        val config = settingsRepository.modelConfig.first().copy(gpuOffload = useGpu)
+        val startedAt = System.currentTimeMillis()
+        val thermalStart = deviceResources.thermalLevel().ordinal
+        fun failed(message: String) = BenchmarkResult(
+            atMillis = startedAt, modelId = spec.id, modelName = spec.displayName, backend = if (useGpu) "GPU" else "CPU",
+            contextSize = config.effectiveContext(), threads = deviceResources.recommendedThreads(config.threads), loadMillis = 0,
+            promptTokens = 0, promptMillis = 0, firstTokenMillis = null, generatedTokens = 0, generationMillis = 0,
+            peakRamBytes = null, thermalStart = thermalStart, thermalEnd = deviceResources.thermalLevel().ordinal, error = message,
+        ).also { appLog.warn(LogCategory.AI, "Benchmark (${it.backend}) not run: $message") }
+
+        // Load fresh with this backend, so the load time and the full prompt are measured.
+        unloadLocked()
+        val loadStart = SystemClock.elapsedRealtime()
+        val engine = try {
+            ensureLoadedLocked(config)
+        } catch (e: LlmException) {
+            return@withLock failed(e.message ?: "The model couldn't be loaded")
+        }
+        val loadMillis = SystemClock.elapsedRealtime() - loadStart
+        val info = runtimeInfo
+        if (useGpu && info?.accelerator?.startsWith("GPU") != true) {
+            if (gpuUnverified) gpuGuard.end()
+            gpuUnverified = false
+            unloadLocked()
+            return@withLock failed(gpuGuard.lastFallbackReason ?: "No Vulkan GPU could run this model")
+        }
+        val pssAfterLoad = pss()
+        val threads = info?.threads ?: deviceResources.recommendedThreads(config.threads)
+        val prompt = Qwen3PromptBuilder.build(
+            messages = listOf(
+                PromptMessage(PromptMessage.Role.SYSTEM, BENCHMARK_SYSTEM),
+                PromptMessage(PromptMessage.Role.USER, BENCHMARK_TEXT),
+            ),
+            tools = emptyList(),
+            enableThinking = false,
+        )
+        val requestStart = SystemClock.elapsedRealtime()
+        var firstToken = 0L
+        val raw = try {
+            runNativeCancellable {
+                LlamaNative.setThreads(engine, threads)
+                LlamaNative.generateStream(
+                    handle = engine,
+                    prompt = prompt.toByteArray(Charsets.UTF_8),
+                    temperature = 0.7f,
+                    topP = 1f,
+                    // Greedy: the same tokens every run, so runs compare.
+                    topK = 1,
+                    minP = 0f,
+                    presencePenalty = 0f,
+                    repeatPenalty = 1f,
+                    maxTokens = BENCHMARK_TOKENS,
+                    seed = BENCHMARK_SEED,
+                    grammar = null,
+                    callback = {
+                        if (firstToken == 0L) firstToken = SystemClock.elapsedRealtime()
+                        true
+                    },
+                )
+            }
+        } catch (e: IllegalStateException) {
+            if (gpuUnverified) gpuGuard.end()
+            gpuUnverified = false
+            unloadLocked()
+            return@withLock failed("The model stopped with an error: ${LogText.describe(e)}")
+        }
+        // The GPU got through a whole run: the crash guard can stand down, as after a reply.
+        if (gpuUnverified) {
+            gpuUnverified = false
+            gpuGuard.end()
+        }
+        val stats = raw.toStats()
+        val peak = listOfNotNull(pssAfterLoad, pss()).maxOrNull()
+        val result = BenchmarkResult(
+            atMillis = startedAt,
+            modelId = spec.id,
+            modelName = info?.name ?: spec.displayName,
+            backend = info?.accelerator ?: if (useGpu) "GPU" else "CPU",
+            contextSize = info?.contextSize ?: config.effectiveContext(),
+            threads = threads,
+            loadMillis = loadMillis,
+            promptTokens = stats.promptTokens,
+            promptMillis = stats.promptEvalMillis,
+            firstTokenMillis = if (firstToken > 0) firstToken - requestStart else null,
+            generatedTokens = stats.generatedTokens,
+            generationMillis = stats.generationMillis,
+            peakRamBytes = peak,
+            thermalStart = thermalStart,
+            thermalEnd = deviceResources.thermalLevel().ordinal,
+        )
+        // Back to how it was: the next request loads the model with the user's own settings.
+        unloadLocked()
+        appLog.info(
+            LogCategory.AI,
+            "Benchmark ${result.backend}: load $loadMillis ms · prompt ${stats.promptTokens} tokens in ${stats.promptEvalMillis} ms · " +
+                "${stats.generatedTokens} tokens at " + String.format(Locale.US, "%.1f", stats.tokensPerSecond) + " tok/s",
+        )
+        result
+    }
+
+    /** This process's PSS in bytes, which includes the parts of a memory-mapped model in RAM. */
+    private fun pss(): Long? = Debug.getPss().takeIf { it > 0 }?.let { it * 1024 }
 
     override suspend fun preload(): Result<Unit> = runCatching {
         mutex.withLock {
@@ -280,8 +448,8 @@ class LocalLlmEngine @Inject constructor(
     //  Loading
     // ------------------------------------------------------------------------------------------ //
 
-    private suspend fun ensureLoadedLocked(): Long {
-        val config = settingsRepository.modelConfig.first()
+    private suspend fun ensureLoadedLocked(override: ModelConfig? = null): Long {
+        val config = override ?: settingsRepository.modelConfig.first()
         val current = loadedConfig
         if (handle != 0L && current != null) {
             if (!current.requiresReload(config)) {
@@ -318,6 +486,7 @@ class LocalLlmEngine @Inject constructor(
         val loadStarted = SystemClock.elapsedRealtime()
 
         _state.value = EngineState.Loading(0f)
+        _monitor.update { it.copy(phase = InferencePhase.LOADING) }
         val threads = deviceResources.recommendedThreads(config.threads)
         // Never cancel a load half-way: the native handle would leak ~1.3 GB.
         suspend fun loadWith(gpuLayers: Int): Long = withContext(inferenceDispatcher + NonCancellable) {
@@ -362,11 +531,13 @@ class LocalLlmEngine @Inject constructor(
                     loadWith(0)
                 } catch (cpu: IllegalStateException) {
                     appLog.error(LogCategory.MODEL, "Loading the model failed", cpu)
+                    _monitor.update { it.copy(phase = InferencePhase.IDLE, lastOutcome = "Loading failed") }
                     _state.value = EngineState.Error(cpu.message ?: "Failed to load the model")
                     throw LlmException.LoadFailed(cpu.message ?: "Failed to load the model", cpu)
                 }
             } else {
                 appLog.error(LogCategory.MODEL, "Loading the model failed", e)
+                _monitor.update { it.copy(phase = InferencePhase.IDLE, lastOutcome = "Loading failed") }
                 _state.value = EngineState.Error(e.message ?: "Failed to load the model")
                 throw LlmException.LoadFailed(e.message ?: "Failed to load the model", e)
             }
@@ -386,6 +557,7 @@ class LocalLlmEngine @Inject constructor(
             gpuGuard.end()
         }
         Log.i(TAG, "Model loaded: $description")
+        _monitor.update { it.copy(phase = InferencePhase.IDLE) }
         runtimeInfo?.let { info ->
             appLog.info(
                 LogCategory.MODEL,
@@ -516,6 +688,24 @@ class LocalLlmEngine @Inject constructor(
     private companion object {
         const val TAG = "LocalLlmEngine"
         const val NATIVE_STACK_BYTES = 16L * 1024 * 1024
+
+        /** Model Lab: a fixed request (about 300 tokens to read, 64 to write) so runs compare. */
+        const val BENCHMARK_TOKENS = 64
+        const val BENCHMARK_SEED = 42
+        const val BENCHMARK_SYSTEM = "You are a helpful assistant."
+        val BENCHMARK_TEXT = """
+            Summarize this in three short sentences.
+
+            The first public demonstration of a working telephone took place in 1876, when Alexander Graham Bell spoke to his
+            assistant in the next room. Within a decade, cities had switchboards staffed by operators who connected calls by hand,
+            pulling and plugging cords into a wall of sockets. Automatic exchanges arrived in the early twentieth century and
+            slowly replaced the operators, first in small towns and later in large cities. Long-distance lines grew from copper
+            wires strung on poles to undersea cables, microwave towers and, eventually, fibre-optic links that carry light.
+            Mobile phones began as heavy car-mounted radios, became handheld in the 1980s, and gained text messages, cameras and
+            the internet over the following decades. Today a phone is a pocket computer with more processing power than the
+            machines that guided early spacecraft, and it can run software that understands speech, recognises faces and,
+            increasingly, answers questions with a language model that runs entirely on the device itself.
+        """.trimIndent()
         const val N_BATCH = 512
         /** More than any supported model has: offload every layer. */
         const val GPU_ALL_LAYERS = 99

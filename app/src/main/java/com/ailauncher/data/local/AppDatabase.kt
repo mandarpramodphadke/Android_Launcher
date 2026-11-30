@@ -8,6 +8,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
 import com.ailauncher.data.local.dao.AppDao
 import com.ailauncher.data.local.dao.AppLogDao
 import com.ailauncher.data.local.dao.BatteryHistoryDao
+import com.ailauncher.data.local.dao.BenchmarkDao
 import com.ailauncher.data.local.dao.CalendarFeedDao
 import com.ailauncher.data.local.dao.ChatDao
 import com.ailauncher.data.local.dao.FileAccessDao
@@ -24,6 +25,7 @@ import com.ailauncher.data.local.entity.AppEntity
 import com.ailauncher.data.local.entity.AppLogEntity
 import com.ailauncher.data.local.entity.AppPrefsEntity
 import com.ailauncher.data.local.entity.BatterySampleEntity
+import com.ailauncher.data.local.entity.BenchmarkEntity
 import com.ailauncher.data.local.entity.CalendarFeedEntity
 import com.ailauncher.data.local.entity.ChatMessageEntity
 import com.ailauncher.data.local.entity.CustomFolderEntity
@@ -60,8 +62,10 @@ import com.ailauncher.data.local.entity.TodoItemEntity
         BatterySampleEntity::class,
         // v7
         AppLogEntity::class,
+        // v8
+        BenchmarkEntity::class,
     ],
-    version = 7,
+    version = 8,
     exportSchema = true,
 )
 @TypeConverters(Converters::class)
@@ -79,12 +83,13 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun memoryDao(): MemoryDao
     abstract fun batteryHistoryDao(): BatteryHistoryDao
     abstract fun appLogDao(): AppLogDao
+    abstract fun benchmarkDao(): BenchmarkDao
 
     companion object {
         /** Also referenced by res/xml backup rules. */
         const val NAME = "ai_launcher.db"
 
-        val MIGRATIONS: Array<Migration> = arrayOf(Migration1To2, Migration2To3, Migration3To4, Migration4To5, Migration5To6, Migration6To7)
+        val MIGRATIONS: Array<Migration> = arrayOf(Migration1To2, Migration2To3, Migration3To4, Migration4To5, Migration5To6, Migration6To7, Migration7To8)
     }
 }
 
@@ -215,5 +220,26 @@ object Migration6To7 : Migration(6, 7) {
                 "`level` TEXT NOT NULL, `category` TEXT NOT NULL, `message` TEXT NOT NULL)",
         )
         db.execSQL("CREATE INDEX IF NOT EXISTS `index_app_logs_at` ON `app_logs` (`at`)")
+    }
+}
+
+/**
+ * v7 → v8 (AI_CORE): contextual memory (category, importance, expiry, last change) and Model Lab
+ * benchmarks. Existing memories become normal-importance notes that never expire.
+ */
+object Migration7To8 : Migration(7, 8) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE `memories` ADD COLUMN `category` TEXT NOT NULL DEFAULT 'NOTE'")
+        db.execSQL("ALTER TABLE `memories` ADD COLUMN `importance` INTEGER NOT NULL DEFAULT 1")
+        db.execSQL("ALTER TABLE `memories` ADD COLUMN `expiresAt` INTEGER")
+        db.execSQL("ALTER TABLE `memories` ADD COLUMN `updatedAt` INTEGER NOT NULL DEFAULT 0")
+        db.execSQL("UPDATE `memories` SET `updatedAt` = `createdAt`")
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS `benchmarks` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `at` INTEGER NOT NULL, " +
+                "`modelId` TEXT NOT NULL, `modelName` TEXT NOT NULL, `backend` TEXT NOT NULL, `contextSize` INTEGER NOT NULL, " +
+                "`threads` INTEGER NOT NULL, `loadMillis` INTEGER NOT NULL, `promptTokens` INTEGER NOT NULL, `promptMillis` INTEGER NOT NULL, " +
+                "`firstTokenMillis` INTEGER, `generatedTokens` INTEGER NOT NULL, `generationMillis` INTEGER NOT NULL, `peakRamBytes` INTEGER, " +
+                "`thermalStart` INTEGER, `thermalEnd` INTEGER, `error` TEXT)",
+        )
     }
 }

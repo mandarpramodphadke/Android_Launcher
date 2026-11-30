@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.Intent
 import android.os.SystemClock
 import android.provider.AlarmClock
+import com.ailauncher.BuildConfig
 import com.ailauncher.domain.action.ActionExecutor
 import com.ailauncher.domain.action.ActionResult
 import com.ailauncher.domain.action.LauncherDestination
@@ -17,6 +18,7 @@ import com.ailauncher.domain.lab.LogCategory
 import com.ailauncher.domain.model.AppInfo
 import com.ailauncher.domain.model.CategorySource
 import com.ailauncher.domain.model.CustomFolder
+import com.ailauncher.domain.model.MemorySave
 import com.ailauncher.domain.model.ModelFileState
 import com.ailauncher.domain.repository.AppRepository
 import com.ailauncher.domain.repository.CategorizationScheduler
@@ -43,6 +45,7 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 import java.util.Calendar
+import java.util.Locale
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlin.coroutines.cancellation.CancellationException
@@ -65,6 +68,7 @@ class AndroidActionExecutor @Inject constructor(
     private val settings: SettingsRepository,
     private val memories: MemoryRepository,
     private val appLog: AppLog,
+    private val diagnostics: DiagnosticsToolExecutor,
 ) : ActionExecutor {
 
     /** Runs a tool. The Log Center gets its name, outcome and time, never its arguments. */
@@ -104,6 +108,9 @@ class AndroidActionExecutor @Inject constructor(
         is ToolCommand.ManagePlanner -> launcherTools.managePlanner(command)
         is ToolCommand.SummarizeNotifications -> launcherTools.summarizeNotifications(command)
         is ToolCommand.ContactAction -> launcherTools.contactAction(command)
+        is ToolCommand.GetSystemHealth -> diagnostics.systemHealth(command)
+        is ToolCommand.GetAppDetails -> diagnostics.appDetails(command)
+        ToolCommand.GetModelPerformance -> diagnostics.modelPerformance()
     }
 
     private suspend fun setAlarm(c: ToolCommand.SetAlarm): ActionResult {
@@ -293,7 +300,9 @@ class AndroidActionExecutor @Inject constructor(
 
     /** ASSISTANT_MEMORY: what the user asked to be remembered, on the phone only. */
     private suspend fun memory(command: ToolCommand.ManageMemory): ActionResult = when (command.action) {
-        MemoryAction.SAVE -> {
+        MemoryAction.SAVE -> if (BuildConfig.AI_CORE) {
+            saveMemory(command.text.orEmpty())
+        } else {
             val saved = command.text?.let { memories.remember(it) }
             if (saved == null) {
                 ActionResult.fail("There was nothing to remember")
@@ -319,6 +328,29 @@ class AndroidActionExecutor @Inject constructor(
                 val message = if (gone.size == 1) "Forgot: ${gone.single().text}" else "Forgot ${gone.size} things"
                 ActionResult.ok(message, buildJsonObject { putJsonArray("forgotten") { gone.forEach { add(it.text) } } })
             }
+        }
+    }
+
+    /** AI_CORE: saving says what happened: a duplicate refreshed, an older fact replaced, an expiry, or a refused secret. */
+    private suspend fun saveMemory(text: String): ActionResult = when (val result = memories.save(text)) {
+        MemorySave.Empty -> ActionResult.fail("There was nothing to remember")
+        MemorySave.RefusedSecret -> ActionResult.fail(
+            "I don't keep passwords, PINs or card numbers. A password manager is the safe place for them.",
+        )
+        is MemorySave.Duplicate -> ActionResult.ok("Already remembered: ${result.memory.text}", buildJsonObject { put("saved", result.memory.text) })
+        is MemorySave.Saved -> {
+            val m = result.memory
+            val until = m.expiresAt?.let {
+                " · until " + Instant.ofEpochMilli(it).atZone(ZoneId.systemDefault()).format(DateTimeFormatter.ofPattern("EEE d MMM", Locale.getDefault()))
+            }.orEmpty()
+            val replaced = result.replaced?.let { " (replaces \"${it.text}\")" }.orEmpty()
+            ActionResult.ok(
+                "Remembered: ${m.text}$replaced$until",
+                buildJsonObject {
+                    put("saved", m.text)
+                    result.replaced?.let { put("replaced", it.text) }
+                },
+            )
         }
     }
 

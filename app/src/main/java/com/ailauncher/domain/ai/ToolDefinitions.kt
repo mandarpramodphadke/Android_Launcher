@@ -41,19 +41,48 @@ object ToolDefinitions {
      * The tool set for a context window. Fixed per n_ctx (and build), so the KV-cached prefix stays
      * valid. [deviceInfo] adds get_device_info (the build's BETTER_ANSWERS switch).
      */
-    fun forContext(contextSize: Int, deviceInfo: Boolean = false, memory: Boolean = false): List<JsonObject> {
+    fun forContext(contextSize: Int, deviceInfo: Boolean = false, memory: Boolean = false, troubleshooting: Boolean = false): List<JsonObject> {
         val full = contextSize >= FULL_TOOLSET_MIN_CONTEXT
         var tools = if (full) all else compact
         if (deviceInfo) {
             // Right after get_today_agenda, the other "tell me about" tool.
             val at = tools.indexOf(getTodayAgenda) + 1
-            tools = tools.take(at) + getDeviceInfo + tools.drop(at)
+            val extra = if (troubleshooting && full) listOf(getDeviceInfo, getSystemHealth, getAppDetails, getModelPerformance) else listOf(getDeviceInfo)
+            tools = tools.take(at) + extra + tools.drop(at)
         }
         // [memory] (ASSISTANT_MEMORY) adds manage_memory to the full set; at 2048 tokens the quick
         // commands ("remember …", "forget …") still work.
         if (memory && full) tools = tools + manageMemory
         return tools
     }
+
+    /**
+     * AI_CORE: three grouped troubleshooting tools instead of eleven, to keep the prompt short for
+     * a 1.7B model (each tool costs about 70 prompt tokens). Common questions reach them through
+     * quick commands too.
+     */
+    private val getSystemHealth = function(
+        name = ToolNames.GET_SYSTEM_HEALTH,
+        description = "Read this phone's live health for one topic, e.g. why it is hot, battery drain, free RAM, which apps use storage, Wi-Fi signal, or whether it suits gaming.",
+        required = listOf("topic"),
+    ) {
+        enumProperty("topic", HealthTopic.entries.map { it.wireName })
+    }
+
+    private val getAppDetails = function(
+        name = ToolNames.GET_APP_DETAILS,
+        description = "Get an installed app's version, size, battery setting and permissions.",
+        required = listOf("appName"),
+    ) {
+        property("appName", "string")
+        enumProperty("aspect", AppAspect.entries.map { it.wireName })
+    }
+
+    private val getModelPerformance = function(
+        name = ToolNames.GET_MODEL_PERFORMANCE,
+        description = "Check how fast the on-device AI model runs here and why it may be slow.",
+        required = emptyList(),
+    ) {}
 
     private val setAlarm = function(
         name = ToolNames.SET_ALARM,

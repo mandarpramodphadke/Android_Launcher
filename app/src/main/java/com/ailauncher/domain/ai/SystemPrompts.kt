@@ -57,6 +57,17 @@ object SystemPrompts {
 
     internal const val MEMORY_HEADER = "What the user asked you to remember (use it when it helps; don't bring it up otherwise):"
 
+    /**
+     * AI_CORE: the memories relevant to one request, added to that user turn only (like
+     * [folderContext]), so the system prompt and the KV prefix never change when memories do.
+     */
+    fun memoryContext(memories: List<String>): String? {
+        if (memories.isEmpty()) return null
+        return "[$MEMORY_CONTEXT_HEADER\n" + memories.joinToString("\n") { "- $it" } + "]"
+    }
+
+    internal const val MEMORY_CONTEXT_HEADER = "Saved memories (the user told you these earlier; answer from them when they fit):"
+
     /** The default prompt with [betterAnswers] on. Static, like [assistant]. */
     val generalAssistant: String by lazy { buildGeneralAssistant(AssistantProfile()) }
 

@@ -17,6 +17,9 @@ sealed interface ToolCommand {
     /** Side-effect free tools run automatically and feed their result back to the model. */
     val isReadOnly: Boolean get() = false
 
+    /** AI_CORE's troubleshooting tools (get_system_health, get_app_details, get_model_performance). */
+    val isTroubleshooting: Boolean get() = this is GetSystemHealth || this is GetAppDetails || this == GetModelPerformance
+
     data class SetAlarm(
         val hour: Int,
         val minute: Int,
@@ -55,6 +58,24 @@ sealed interface ToolCommand {
     /** This phone's specs and status, and which on-device AI models suit it. */
     data object GetDeviceInfo : ToolCommand {
         override val toolName get() = ToolNames.GET_DEVICE_INFO
+        override val isReadOnly get() = true
+    }
+
+    /** AI_CORE: one area of this phone's health, read live, with what can't be read said so. */
+    data class GetSystemHealth(val topic: HealthTopic) : ToolCommand {
+        override val toolName get() = ToolNames.GET_SYSTEM_HEALTH
+        override val isReadOnly get() = true
+    }
+
+    /** AI_CORE: an installed app's version, size, battery setting and permissions. */
+    data class GetAppDetails(val appName: String, val aspect: AppAspect) : ToolCommand {
+        override val toolName get() = ToolNames.GET_APP_DETAILS
+        override val isReadOnly get() = true
+    }
+
+    /** AI_CORE: how the on-device model performs here (speed, backend, benchmarks, what slows it). */
+    data object GetModelPerformance : ToolCommand {
+        override val toolName get() = ToolNames.GET_MODEL_PERFORMANCE
         override val isReadOnly get() = true
     }
 
@@ -220,4 +241,46 @@ object ToolNames {
     const val CONTACT_ACTION = "contact_action"
     const val GET_DEVICE_INFO = "get_device_info"
     const val MANAGE_MEMORY = "manage_memory"
+    const val GET_SYSTEM_HEALTH = "get_system_health"
+    const val GET_APP_DETAILS = "get_app_details"
+    const val GET_MODEL_PERFORMANCE = "get_model_performance"
+}
+
+/** AI_CORE: what get_system_health reads. */
+enum class HealthTopic(val wireName: String, val label: String) {
+    OVERVIEW("overview", "phone health"),
+    CPU("cpu", "processor"),
+    MEMORY("memory", "memory (RAM)"),
+    BATTERY("battery", "battery"),
+    THERMAL("thermal", "temperature"),
+    STORAGE("storage", "storage"),
+    NETWORK("network", "network"),
+    CAPABILITIES("capabilities", "capabilities"),
+    ;
+
+    companion object {
+        fun fromWire(value: String?): HealthTopic? = when (value?.trim()?.lowercase()) {
+            null, "" -> null
+            "overview", "health", "all", "general", "summary", "system" -> OVERVIEW
+            "cpu", "processor", "chip", "performance" -> CPU
+            "memory", "ram" -> MEMORY
+            "battery", "power", "charging" -> BATTERY
+            "thermal", "temperature", "heat", "hot", "temp" -> THERMAL
+            "storage", "space", "disk", "apps_storage" -> STORAGE
+            "network", "wifi", "wi-fi", "internet", "connection" -> NETWORK
+            "capabilities", "features", "gaming", "hardware", "specs" -> CAPABILITIES
+            else -> null
+        }
+    }
+}
+
+/** AI_CORE: what get_app_details returns. */
+enum class AppAspect(val wireName: String) {
+    DETAILS("details"),
+    PERMISSIONS("permissions"),
+    ;
+
+    companion object {
+        fun fromWire(value: String?): AppAspect = if (value?.trim()?.lowercase()?.startsWith("perm") == true) PERMISSIONS else DETAILS
+    }
 }

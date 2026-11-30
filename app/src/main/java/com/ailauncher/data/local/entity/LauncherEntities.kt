@@ -1,5 +1,6 @@
 package com.ailauncher.data.local.entity
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.Index
 import androidx.room.PrimaryKey
@@ -153,5 +154,10 @@ data class MemoryEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     val text: String,
     val createdAt: Long,
+    // v8 (AI_CORE): contextual memory.
+    @ColumnInfo(defaultValue = "NOTE") val category: String = "NOTE",
+    @ColumnInfo(defaultValue = "1") val importance: Int = 1,
+    val expiresAt: Long? = null,
+    @ColumnInfo(defaultValue = "0") val updatedAt: Long = 0,
 )
 

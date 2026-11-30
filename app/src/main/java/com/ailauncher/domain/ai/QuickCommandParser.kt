@@ -21,6 +21,11 @@ class QuickCommandParser(
     private val betterAnswers: Boolean = false,
     /** ASSISTANT_MEMORY: "remember (that) …", "what do you remember?", "forget …". */
     private val memory: Boolean = false,
+    /**
+     * AI_CORE: "why is my phone hot?", "what's draining my battery?", "why is the AI slow?" → the
+     * troubleshooting tools, whose readings the model then explains.
+     */
+    private val troubleshooting: Boolean = false,
     private val now: () -> ZonedDateTime = { ZonedDateTime.now() },
 ) {
 
@@ -31,10 +36,11 @@ class QuickCommandParser(
         val original = clean(input)
         // Longer inputs are only quick commands when they are clearly a message or a task.
         if (memory) memoryCommand(text, original)?.let { return it }
-        if (text.length > SHORT_LENGTH) return parseDictated(original) ?: deviceQuestion(text) ?: scheduleQuestion(text)
+        if (text.length > SHORT_LENGTH) return parseDictated(original) ?: troubleshootQuestion(text) ?: deviceQuestion(text) ?: scheduleQuestion(text)
 
         ORGANIZE.matchEntire(text)?.let { return ToolCommand.SortApps }
         AGENDA.matchEntire(text)?.let { return ToolCommand.GetTodayAgenda }
+        troubleshootQuestion(text)?.let { return it }
         if (betterAnswers) DEVICE_INFO.matchEntire(text)?.let { return ToolCommand.GetDeviceInfo }
 
         TOGGLE.matchEntire(text)?.let { m ->
@@ -190,6 +196,28 @@ class QuickCommandParser(
         betterAnswers && DEVICE_SUBJECT.containsMatchIn(text) && DEVICE_TOPIC.containsMatchIn(text) && !DEVICE_TASK.containsMatchIn(text)
     }
 
+    /**
+     * AI_CORE: a troubleshooting question about the phone or the assistant. Each pattern names
+     * the phone (or a part of it), so "is it hot outside?" stays a general question, and requests
+     * to do something (set an alarm, send a text) stay with their own tools.
+     */
+    private fun troubleshootQuestion(text: String): ToolCommand? {
+        if (!troubleshooting || TROUBLE_TASK.containsMatchIn(text)) return null
+        val phone = PHONE_WORD.containsMatchIn(text)
+        return when {
+            MODEL_SPEED.containsMatchIn(text) -> ToolCommand.GetModelPerformance
+            THERMAL_ALWAYS.containsMatchIn(text) || (phone && THERMAL_WORD.containsMatchIn(text)) -> ToolCommand.GetSystemHealth(HealthTopic.THERMAL)
+            BATTERY_TROUBLE.containsMatchIn(text) -> ToolCommand.GetSystemHealth(HealthTopic.BATTERY)
+            STORAGE_TROUBLE.containsMatchIn(text) -> ToolCommand.GetSystemHealth(HealthTopic.STORAGE)
+            MEMORY_TROUBLE.containsMatchIn(text) -> ToolCommand.GetSystemHealth(HealthTopic.MEMORY)
+            NETWORK_TROUBLE.containsMatchIn(text) -> ToolCommand.GetSystemHealth(HealthTopic.NETWORK)
+            CPU_TROUBLE.containsMatchIn(text) -> ToolCommand.GetSystemHealth(HealthTopic.CPU)
+            phone && CAPABILITY.containsMatchIn(text) -> ToolCommand.GetSystemHealth(HealthTopic.CAPABILITIES)
+            OVERVIEW.containsMatchIn(text) -> ToolCommand.GetSystemHealth(HealthTopic.OVERVIEW)
+            else -> null
+        }
+    }
+
     /** Commands that can legitimately be long: a message to send or a task to add. */
     private fun parseDictated(original: String): ToolCommand? = parseMessage(original) ?: parseTodo(original)
 
@@ -321,6 +349,45 @@ class QuickCommandParser(
         /** Things to do with the phone's contents or settings: left to the model and the other tools. */
         val DEVICE_TASK = Regex(
             """\b(?:free up|clean|clear|delete|remove|largest|biggest|files?|photos?|pictures?|videos?|music|downloads?|apps?|wallpaper|ringtone|call|text|message|remind(?:er)?|alarm|timer|open|launch|turn|switch|toggle|wi-?fi|bluetooth|flashlight|torch|back ?up|reset|root|unlock)\b""",
+        )
+
+        // ---- AI_CORE troubleshooting questions ([troubleshootQuestion])
+        private const val PHONE = """(?:phone|device|mobile|smartphone|handset)"""
+        val PHONE_WORD = Regex("""\b$PHONE\b""")
+        val TROUBLE_TASK = Regex("""\b(?:remind(?:er)?|alarm|timer|text|message|call|open|launch|turn|switch|toggle|delete|uninstall|write|email|remember|forget)\b""")
+        val MODEL_SPEED = Regex(
+            """\bwhy\s+(?:is|are)\s+(?:the\s+|your\s+|my\s+)?(?:ai|assistant|model|llm|aura|replies|answers|responses)\b.*\b(?:slow|laggy|taking)\b""" +
+                """|\bhow\s+fast\s+(?:is|are)\s+(?:the\s+|your\s+|my\s+)?(?:ai|assistant|model|llm|aura|replies)\b""" +
+                """|\b(?:ai|model|llm|inference)\s+(?:speed|performance)\b|\btokens?\s+(?:per|a)\s+second\b""" +
+                """|\bwhy\s+(?:are|do)\s+you\s+(?:so\s+)?(?:slow|take\s+so\s+long)\b""",
+        )
+        val THERMAL_ALWAYS = Regex("""\b(?:overheat\w*|throttl\w*)\b|\b(?:cpu|processor|battery|chip)\s+(?:temp|temperature|heat)\b""")
+        val THERMAL_WORD = Regex("""\b(?:hot|warm|heat(?:s|ing)?\s+up|temperature)\b""")
+        val BATTERY_TROUBLE = Regex(
+            """\bbattery\b.*\b(?:drain\w*|dies|dying|life|lasts?|lasting|runs?\s+out|running\s+out|going\s+down|health|cycles?|capacity|condition)\b""" +
+                """|\b(?:drain\w*|improve|extend|save|saving)\b.*\bbattery\b|\bwhat(?:'s|\s+is)\s+(?:draining|eating|using)\s+(?:my\s+|the\s+)?battery\b""",
+        )
+        val STORAGE_TROUBLE = Regex(
+            """\b(?:which|what)\s+apps?\s+(?:are\s+|is\s+)?(?:use|uses|using|take|takes|taking|hog\w*|eat\w*)\s+(?:up\s+)?(?:the\s+most\s+|most\s+|all\s+|so\s+much\s+|a\s+lot\s+of\s+)?(?:my\s+|the\s+)?(?:storage|space)\b""" +
+                """|\b(?:storage|$PHONE)\s+(?:is\s+)?(?:almost\s+|nearly\s+)?full\b|\b(?:biggest|largest)\s+apps?\b|\bapp\s+sizes?\b""",
+        )
+        val MEMORY_TROUBLE = Regex(
+            """\b(?:ram|memory)\s+(?:usage|use|used|free|left|available|pressure)\b|\b(?:free|available|used)\s+(?:ram|memory)\b""" +
+                """|\bhow\s+much\s+(?:ram|memory)\s+(?:is\s+)?(?:free|left|used|available|in\s+use)\b|\bwhat(?:'s|\s+is)\s+using\s+(?:my\s+|the\s+)?(?:ram|memory)\b""",
+        )
+        val NETWORK_TROUBLE = Regex(
+            """\bwi-?fi\s+(?:signal|strength|speed|quality|connection)\b|\bsignal\s+(?:strength|quality)\b""" +
+                """|\bis\s+(?:my\s+|the\s+)?(?:wi-?fi|internet|connection)\s+(?:good|ok|okay|working|strong|weak|slow|fast)\b""" +
+                """|\bwhy\s+is\s+(?:my\s+|the\s+)?(?:wi-?fi|internet|connection|network)\s+(?:so\s+)?(?:slow|bad|weak|not\s+working)\b|\bnetwork\s+(?:status|info|details)\b""",
+        )
+        val CPU_TROUBLE = Regex("""\b(?:cpu|processor)\s+(?:usage|load|use|speed)\b|\bhow\s+busy\s+is\s+(?:the\s+|my\s+)?(?:cpu|processor)\b""")
+        val CAPABILITY = Regex(
+            """\b(?:gam(?:e|es|ing)|gamer|pubg|genshin|fortnite|free\s+fire|call\s+of\s+duty|capabilit\w*|vulkan|hdr|refresh\s+rate)\b""",
+        )
+        val OVERVIEW = Regex(
+            """\bhealth\s+check\b|\bcheck\s+(?:up\s+)?(?:on\s+)?(?:my\s+|the\s+|this\s+)$PHONE\b|\b$PHONE(?:'s)?\s+health\b|\bdiagnos\w*\b""" +
+                """|\bwhy\s+is\s+(?:my|this|the)\s+$PHONE\s+(?:so\s+|being\s+)?(?:slow|laggy|lagging|sluggish)\b""" +
+                """|\bis\s+(?:my|this)\s+$PHONE\s+(?:ok|okay|healthy|fine|alright|all\s+right)\b|\bwhat(?:'s|\s+is)\s+wrong\s+with\s+(?:my|this)\s+$PHONE\b""",
         )
 
         private const val DAY = """(?:today|tonight|tomorrow|(?:next\s+|this\s+)?(?:mon|tues|wednes|thurs|fri|satur|sun)day)"""

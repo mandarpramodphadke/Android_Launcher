@@ -62,8 +62,8 @@ android {
         applicationId = "com.ailauncher"
         minSdk = libs.versions.minSdk.get().toInt()
         targetSdk = libs.versions.targetSdk.get().toInt()
-        versionCode = 14
-        versionName = "1.11.0"
+        versionCode = 15
+        versionName = "1.12.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables.useSupportLibrary = true
@@ -125,6 +125,8 @@ android {
     // graphs, battery and temperature history, storage analyser, sensor lab, diagnostic reports).
     // 1.11: DEVELOPER_MODE (Android Lab: System Explorer, App Inspector, Log Center, Android
     // Environment).
+    // 1.12: AI_CORE (contextual memory, device troubleshooting tools, sturdier tool execution,
+    // Model Lab with benchmarks and profiles, Inference Monitor).
     flavorDimensions += "distribution"
     productFlavors {
         create("full") {
@@ -151,6 +153,7 @@ android {
             buildConfigField("boolean", "NOTIFICATION_CONTROLS", "true")
             buildConfigField("boolean", "SYSTEM_DASHBOARD", "true")
             buildConfigField("boolean", "DEVELOPER_MODE", "true")
+            buildConfigField("boolean", "AI_CORE", "true")
         }
         create("play") {
             dimension = "distribution"
@@ -178,6 +181,7 @@ android {
             buildConfigField("boolean", "NOTIFICATION_CONTROLS", "false")
             buildConfigField("boolean", "SYSTEM_DASHBOARD", "false")
             buildConfigField("boolean", "DEVELOPER_MODE", "false")
+            buildConfigField("boolean", "AI_CORE", "false")
         }
     }
 

@@ -302,5 +302,11 @@ interface MemoryDao {
     /** Keeps the newest [keep] memories. */
     @Query("DELETE FROM memories WHERE id NOT IN (SELECT id FROM memories ORDER BY createdAt DESC, id DESC LIMIT :keep)")
     suspend fun trim(keep: Int)
+
+    @Update
+    suspend fun update(memory: MemoryEntity)
+
+    @Query("DELETE FROM memories WHERE expiresAt IS NOT NULL AND expiresAt <= :now")
+    suspend fun purgeExpired(now: Long)
 }
 

@@ -44,4 +44,14 @@ interface LlmEngine {
 
     /** Called by the Application on `onTrimMemory`. */
     fun onTrimMemory(level: Int)
+
+    /** AI_CORE: what the engine is doing now and how the last request went (Inference Monitor). */
+    val monitor: StateFlow<InferenceSnapshot> get() = InferenceSnapshot.IDLE
+
+    /**
+     * AI_CORE (Model Lab): loads the active model fresh on the CPU or, with [useGpu], the GPU
+     * (Vulkan), runs a fixed prompt, measures it, and unloads it again. The user's settings are
+     * not changed: the next request loads the model as configured.
+     */
+    suspend fun benchmark(useGpu: Boolean): BenchmarkResult = throw UnsupportedOperationException("Benchmarks aren't available in this build")
 }
