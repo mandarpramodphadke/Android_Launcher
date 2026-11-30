@@ -101,6 +101,8 @@ fun SettingsScreen(
     onOpenCalendars: (() -> Unit)? = null,
     /** DEVELOPER_MODE: Android Lab (null when this build doesn't have it). */
     onOpenAndroidLab: (() -> Unit)? = null,
+    /** AI_CORE: Model Lab (null when this build doesn't have it). */
+    onOpenModelLab: (() -> Unit)? = null,
     viewModel: SettingsViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -381,6 +383,15 @@ fun SettingsScreen(
                     else -> "Not downloaded"
                 }
                 ActionSetting(state.activeModel?.displayName ?: "AI model", "$status · tap to switch models", onClick = onOpenModelSetup)
+            }
+            if (onOpenModelLab != null) {
+                item {
+                    ActionSetting(
+                        "Model Lab",
+                        "Reply profile (${state.modelConfig.profile.label}), compatibility, file check, CPU vs GPU benchmarks and the Inference Monitor",
+                        onClick = onOpenModelLab,
+                    )
+                }
             }
             item {
                 val gpu = state.system.gpuBackendAvailable

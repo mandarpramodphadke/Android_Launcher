@@ -8,6 +8,7 @@ import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
+import com.ailauncher.domain.ai.CustomSampling
 import com.ailauncher.domain.model.AppTheme
 import com.ailauncher.domain.model.AssistantProfile
 import com.ailauncher.domain.model.GestureAction
@@ -92,6 +93,11 @@ internal object SettingsKeys {
     val REASONING_DEFAULT = booleanPreferencesKey("model_reasoning_default")
     val ACTIVE_MODEL = stringPreferencesKey("model_active_id")
     val GPU_OFFLOAD = booleanPreferencesKey("model_gpu_offload")
+    val MODEL_PROFILE = stringPreferencesKey("model_profile")
+    val CUSTOM_TEMPERATURE = floatPreferencesKey("model_custom_temperature")
+    val CUSTOM_TOP_P = floatPreferencesKey("model_custom_top_p")
+    val CUSTOM_TOP_K = intPreferencesKey("model_custom_top_k")
+    val CUSTOM_MAX_TOKENS = intPreferencesKey("model_custom_max_tokens")
 }
 
 internal fun Preferences.toLauncherSettings(): LauncherSettings {
@@ -254,6 +260,13 @@ internal fun Preferences.toModelConfig(): ModelConfig {
         reasoningByDefault = this[SettingsKeys.REASONING_DEFAULT] ?: defaults.reasoningByDefault,
         activeModelId = this[SettingsKeys.ACTIVE_MODEL]?.takeIf { it.isNotBlank() } ?: defaults.activeModelId,
         gpuOffload = this[SettingsKeys.GPU_OFFLOAD] ?: defaults.gpuOffload,
+        profile = enumOrDefault(this[SettingsKeys.MODEL_PROFILE], defaults.profile),
+        custom = CustomSampling(
+            temperature = this[SettingsKeys.CUSTOM_TEMPERATURE] ?: defaults.custom.temperature,
+            topP = this[SettingsKeys.CUSTOM_TOP_P] ?: defaults.custom.topP,
+            topK = this[SettingsKeys.CUSTOM_TOP_K] ?: defaults.custom.topK,
+            maxTokens = this[SettingsKeys.CUSTOM_MAX_TOKENS] ?: defaults.custom.maxTokens,
+        ).clamped(),
     )
 }
 
@@ -266,6 +279,13 @@ internal fun MutablePreferences.writeModelConfig(c: ModelConfig) {
     this[SettingsKeys.REASONING_DEFAULT] = c.reasoningByDefault
     this[SettingsKeys.ACTIVE_MODEL] = c.activeModelId
     this[SettingsKeys.GPU_OFFLOAD] = c.gpuOffload
+    this[SettingsKeys.MODEL_PROFILE] = c.profile.name
+    c.custom.clamped().let { custom ->
+        this[SettingsKeys.CUSTOM_TEMPERATURE] = custom.temperature
+        this[SettingsKeys.CUSTOM_TOP_P] = custom.topP
+        this[SettingsKeys.CUSTOM_TOP_K] = custom.topK
+        this[SettingsKeys.CUSTOM_MAX_TOKENS] = custom.maxTokens
+    }
 }
 
 private fun MutablePreferences.setOrRemove(key: Preferences.Key<String>, value: String?) {

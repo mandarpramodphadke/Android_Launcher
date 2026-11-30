@@ -21,8 +21,10 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
@@ -33,7 +35,9 @@ import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.DeleteSweep
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.PhoneAndroid
+import androidx.compose.material.icons.rounded.Science
 import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.Speed
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.FilterChip
@@ -68,6 +72,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.ailauncher.BuildConfig
 import com.ailauncher.domain.lab.AppDetails
 import com.ailauncher.domain.lab.LabSection
 import com.ailauncher.domain.lab.LogCategory
@@ -87,12 +92,13 @@ import kotlinx.coroutines.launch
 
 /*
  * DEVELOPER_MODE (1.11, full version first): Android Lab. Four pages: System Explorer, App
- * Inspector, Log Center and Android Environment. Everything is read on the phone, and nothing on
+ * Inspector, Log Center and Android Environment, plus AI_CORE's Model Lab and Inference Monitor
+ * (1.12, ModelLabScreens.kt). Everything is read on the phone, and nothing on
  * these pages is sent anywhere; copying, sharing and exporting are up to the user.
  */
 
 @Composable
-private fun LabScaffold(
+internal fun LabScaffold(
     title: String,
     onBack: () -> Unit,
     snackbar: SnackbarHostState = remember { SnackbarHostState() },
@@ -114,8 +120,9 @@ private fun LabScaffold(
 }
 
 @Composable
-private fun LabList(padding: PaddingValues, content: LazyListScope.() -> Unit) {
+internal fun LabList(padding: PaddingValues, state: LazyListState = rememberLazyListState(), content: LazyListScope.() -> Unit) {
     LazyColumn(
+        state = state,
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = padding.calculateTopPadding() + 4.dp, bottom = padding.calculateBottomPadding() + 24.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
         modifier = Modifier.fillMaxSize(),
@@ -148,6 +155,12 @@ enum class LabPage(val title: String, val description: String, val icon: ImageVe
     APPS("App Inspector", "Versions, SDKs, permissions, components and sizes of installed apps", Icons.Rounded.Apps),
     LOGS("Log Center", "AI Launcher's own technical log: model loading, inference, downloads, tools, errors", Icons.AutoMirrored.Rounded.ReceiptLong),
     ENVIRONMENT("Android Environment", "AI Launcher's permissions and access, and the system APIs it can use", Icons.Rounded.Tune),
+    MODEL("Model Lab", "Compatibility, file check, reply profiles and CPU vs GPU benchmarks of the on-device model", Icons.Rounded.Science),
+    INFERENCE("Inference Monitor", "What the on-device model is doing now: speed, first word, memory, temperature", Icons.Rounded.Speed),
+    ;
+
+    /** AI_CORE pages exist only where it is on (full version first). */
+    val available: Boolean get() = (this != MODEL && this != INFERENCE) || BuildConfig.AI_CORE
 }
 
 @Composable
@@ -165,7 +178,7 @@ internal fun AndroidLabContent(padding: PaddingValues, onOpen: (LabPage) -> Unit
                 Modifier.padding(horizontal = 8.dp),
             )
         }
-        items(LabPage.entries, key = { it.name }) { page ->
+        items(LabPage.entries.filter { it.available }, key = { it.name }) { page ->
             Surface(
                 shape = RoundedCornerShape(24.dp),
                 color = MaterialTheme.colorScheme.surfaceContainer,

@@ -202,7 +202,9 @@ class QuickCommandParser(
      * to do something (set an alarm, send a text) stay with their own tools.
      */
     private fun troubleshootQuestion(text: String): ToolCommand? {
-        if (!troubleshooting || TROUBLE_TASK.containsMatchIn(text)) return null
+        if (!troubleshooting) return null
+        appQuestion(text)?.let { return it }
+        if (TROUBLE_TASK.containsMatchIn(text)) return null
         val phone = PHONE_WORD.containsMatchIn(text)
         return when {
             MODEL_SPEED.containsMatchIn(text) -> ToolCommand.GetModelPerformance
@@ -217,6 +219,25 @@ class QuickCommandParser(
             else -> null
         }
     }
+
+    /**
+     * AI_CORE: "is Instagram allowed to use my camera?", "what permissions does WhatsApp have?",
+     * "how much space does Spotify take up?". Replaying the real model showed it answering these
+     * from general knowledge (often wrongly) instead of reading the phone.
+     */
+    private fun appQuestion(text: String): ToolCommand? {
+        APP_PERMISSION.firstNotNullOfOrNull { it.matchEntire(text) }?.let { m ->
+            appName(m.groupValues[1])?.let { return ToolCommand.GetAppDetails(it, AppAspect.PERMISSIONS) }
+        }
+        APP_DETAILS.firstNotNullOfOrNull { it.matchEntire(text) }?.let { m ->
+            appName(m.groupValues[1])?.let { return ToolCommand.GetAppDetails(it, AppAspect.DETAILS) }
+        }
+        return null
+    }
+
+    private fun appName(raw: String): String? = raw.trim()
+        .removePrefix("the ").removePrefix("my ").removeSuffix(" app").removeSuffix(" on my phone").trim()
+        .takeIf { it.isNotEmpty() && it !in NOT_AN_APP && !PHONE_WORD.containsMatchIn(it) }
 
     /** Commands that can legitimately be long: a message to send or a task to add. */
     private fun parseDictated(original: String): ToolCommand? = parseMessage(original) ?: parseTodo(original)
@@ -359,9 +380,14 @@ class QuickCommandParser(
             """\bwhy\s+(?:is|are)\s+(?:the\s+|your\s+|my\s+)?(?:ai|assistant|model|llm|aura|replies|answers|responses)\b.*\b(?:slow|laggy|taking)\b""" +
                 """|\bhow\s+fast\s+(?:is|are)\s+(?:the\s+|your\s+|my\s+)?(?:ai|assistant|model|llm|aura|replies)\b""" +
                 """|\b(?:ai|model|llm|inference)\s+(?:speed|performance)\b|\btokens?\s+(?:per|a)\s+second\b""" +
-                """|\bwhy\s+(?:are|do)\s+you\s+(?:so\s+)?(?:slow|take\s+so\s+long)\b""",
+                """|\bwhy\s+(?:are|do)\s+you\s+(?:so\s+)?(?:slow|take\s+so\s+long)\b""" +
+                """|\b(?:your|the\s+ai'?s?|the\s+assistant'?s?)\s+(?:answers?|replies|reply|responses?)\s+(?:take|takes|are|is)\s+(?:so\s+|too\s+)?(?:forever|long|slow|ages)\b""" +
+                """|\byou(?:'re|\s+are)\s+(?:so\s+|really\s+|too\s+)?slow\b|\byou\s+take\s+(?:forever|ages|so\s+long)\b""",
         )
-        val THERMAL_ALWAYS = Regex("""\b(?:overheat\w*|throttl\w*)\b|\b(?:cpu|processor|battery|chip)\s+(?:temp|temperature|heat)\b""")
+        val THERMAL_ALWAYS = Regex(
+            """\b(?:overheat\w*|throttl\w*)\b|\b(?:cpu|processor|battery|chip)\s+(?:temp|temperature|heat)\b""" +
+                """|\b(?:warm|hot|heats?\s+up)\b.*\bcharg\w*|\bcharg\w*\b.*\b(?:warm|hot|heats?\s+up)\b""",
+        )
         val THERMAL_WORD = Regex("""\b(?:hot|warm|heat(?:s|ing)?\s+up|temperature)\b""")
         val BATTERY_TROUBLE = Regex(
             """\bbattery\b.*\b(?:drain\w*|dies|dying|life|lasts?|lasting|runs?\s+out|running\s+out|going\s+down|health|cycles?|capacity|condition)\b""" +
@@ -380,6 +406,22 @@ class QuickCommandParser(
                 """|\bis\s+(?:my\s+|the\s+)?(?:wi-?fi|internet|connection)\s+(?:good|ok|okay|working|strong|weak|slow|fast)\b""" +
                 """|\bwhy\s+is\s+(?:my\s+|the\s+)?(?:wi-?fi|internet|connection|network)\s+(?:so\s+)?(?:slow|bad|weak|not\s+working)\b|\bnetwork\s+(?:status|info|details)\b""",
         )
+        private const val APP = """([a-z0-9][\w .&'+-]{0,40}?)"""
+        private const val DATA = """(?:camera|microphone|mic|location|contacts|photos|pictures|files|storage|sms|texts|messages|calendar|call\s+logs?)"""
+        val APP_PERMISSION = listOf(
+            Regex("""^(?:is|does|can|could)\s+$APP\s+(?:allowed\s+to\s+|able\s+to\s+|have\s+(?:access\s+to|permission\s+(?:to\s+(?:use\s+|access\s+)?|for)))?(?:use|access|see|read|track)?\s*(?:my\s+)?$DATA(?:\s+access)?\??$"""),
+            Regex("""^(?:what|which)\s+permissions\s+(?:does|has)\s+$APP\s+(?:have|got|use|need|get)\??$"""),
+            Regex("""^(?:what|which)\s+permissions\s+(?:does|has)\s+$APP\??$"""),
+            Regex("""^what\s+can\s+$APP\s+access(?:\s+on\s+my\s+phone)?\??$"""),
+        )
+        val APP_DETAILS = listOf(
+            Regex("""^how\s+much\s+(?:space|storage|room)\s+(?:does|is)\s+$APP\s+(?:take|taking|use|using|need)(?:\s+up)?(?:\s+on\s+my\s+phone)?\??$"""),
+            // "How big is the sun?" stays a general question: the app has to be named as one.
+            Regex("""^how\s+big\s+is\s+$APP\s+(?:app|on\s+my\s+phone)\??$"""),
+            Regex("""^what\s+version\s+of\s+$APP\s+(?:do\s+i\s+have|is\s+(?:this|installed|on\s+my\s+phone))\??$"""),
+            Regex("""^when\s+(?:was|did)\s+$APP\s+(?:last\s+)?(?:updated|update|installed)\??$"""),
+        )
+        private val NOT_AN_APP = setOf("it", "this", "that", "my", "the", "i", "we", "you", "storage", "space", "android", "ram", "memory", "ai", "assistant")
         val CPU_TROUBLE = Regex("""\b(?:cpu|processor)\s+(?:usage|load|use|speed)\b|\bhow\s+busy\s+is\s+(?:the\s+|my\s+)?(?:cpu|processor)\b""")
         val CAPABILITY = Regex(
             """\b(?:gam(?:e|es|ing)|gamer|pubg|genshin|fortnite|free\s+fire|call\s+of\s+duty|capabilit\w*|vulkan|hdr|refresh\s+rate)\b""",

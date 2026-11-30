@@ -59,9 +59,9 @@ object GamingFit {
         if (fastestCoreKhz != null) {
             if (fastestCoreKhz >= 2_800_000) {
                 points += 1
-                reasons += "the fastest core reaches ${SystemFormat.frequency(fastestCoreKhz)}"
+                reasons += "the fastest CPU core reaches ${SystemFormat.frequency(fastestCoreKhz)}"
             } else {
-                reasons += "the fastest core reaches ${SystemFormat.frequency(fastestCoreKhz)}, a mid-range speed"
+                reasons += "the fastest CPU core reaches ${SystemFormat.frequency(fastestCoreKhz)}, a mid-range speed"
             }
         }
         if (maxRefreshHz != null && maxRefreshHz >= 90f) {

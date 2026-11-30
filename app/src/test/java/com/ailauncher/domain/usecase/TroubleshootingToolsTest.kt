@@ -93,6 +93,29 @@ class TroubleshootingToolsTest {
     }
 
     @Test
+    fun appQuestionsReadTheApp() {
+        fun app(text: String) = parser.parse(text) as? ToolCommand.GetAppDetails
+        assertThat(app("Is Instagram allowed to use my camera?")).isEqualTo(ToolCommand.GetAppDetails("instagram", AppAspect.PERMISSIONS))
+        assertThat(app("can whatsapp access my location")).isEqualTo(ToolCommand.GetAppDetails("whatsapp", AppAspect.PERMISSIONS))
+        assertThat(app("does tiktok have access to my contacts?")).isEqualTo(ToolCommand.GetAppDetails("tiktok", AppAspect.PERMISSIONS))
+        assertThat(app("what permissions does google maps have")).isEqualTo(ToolCommand.GetAppDetails("google maps", AppAspect.PERMISSIONS))
+        assertThat(app("How much space does WhatsApp take up?")).isEqualTo(ToolCommand.GetAppDetails("whatsapp", AppAspect.DETAILS))
+        assertThat(app("how big is the youtube app")).isEqualTo(ToolCommand.GetAppDetails("youtube", AppAspect.DETAILS))
+        assertThat(app("what version of chrome do i have")).isEqualTo(ToolCommand.GetAppDetails("chrome", AppAspect.DETAILS))
+        assertThat(app("when was spotify last updated?")).isEqualTo(ToolCommand.GetAppDetails("spotify", AppAspect.DETAILS))
+        // Not about an app.
+        assertThat(app("how big is the sun?")).isNull()
+        assertThat(app("can you access my calendar")).isNull()
+        assertThat(app("can I see my photos")).isNull()
+        assertThat(app("what version of android do i have")).isNull()
+        assertThat(app("is my phone allowed to use location")).isNull()
+        // More ways to say the AI is slow, or that charging warms the phone.
+        assertThat(parser.parse("Your answers take forever, what's up?")).isEqualTo(ToolCommand.GetModelPerformance)
+        assertThat(parser.parse("you're so slow")).isEqualTo(ToolCommand.GetModelPerformance)
+        assertThat((parser.parse("It gets really warm when I charge it, is that normal?") as? ToolCommand.GetSystemHealth)?.topic).isEqualTo(HealthTopic.THERMAL)
+    }
+
+    @Test
     fun otherQuestionsAndTasksAreLeftAlone() {
         listOf(
             "is it hot outside today?",

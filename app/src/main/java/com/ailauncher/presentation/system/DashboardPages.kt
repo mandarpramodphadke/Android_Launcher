@@ -194,13 +194,15 @@ internal fun TwoLineRow(title: String, value: String, details: String) {
 
 /** Segmented buttons that fill a card's width. */
 @Composable
-internal fun <T> CardSegments(options: List<Pair<T, String>>, selected: T, onSelect: (T) -> Unit) {
+internal fun <T> CardSegments(options: List<Pair<T, String>>, selected: T, onSelect: (T) -> Unit, checkMark: Boolean = true) {
     SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
         options.forEachIndexed { index, (value, label) ->
             SegmentedButton(
                 selected = value == selected,
                 onClick = { onSelect(value) },
                 shape = SegmentedButtonDefaults.itemShape(index, options.size),
+                // Four or more labels only fit without the check mark.
+                icon = { if (checkMark) SegmentedButtonDefaults.Icon(value == selected) },
             ) { Text(label, maxLines = 1) }
         }
     }

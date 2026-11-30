@@ -1,5 +1,7 @@
 package com.ailauncher.domain.model
 
+import com.ailauncher.domain.ai.CustomSampling
+import com.ailauncher.domain.ai.ModelProfile
 import kotlinx.serialization.Serializable
 
 @Serializable
@@ -255,6 +257,10 @@ data class ModelConfig(
      * mobile GPU drivers vary a lot, so the engine falls back to the CPU if Vulkan fails.
      */
     val gpuOffload: Boolean = false,
+    /** AI_CORE (Model Lab): how replies are sampled and how long they may be. */
+    val profile: ModelProfile = ModelProfile.BALANCED,
+    /** AI_CORE: the Custom profile's values. */
+    val custom: CustomSampling = CustomSampling(),
 ) {
     /** The n_ctx to load with on a phone that has [totalRamBytes] of RAM. */
     fun resolvedContextSize(totalRamBytes: Long): Int = when {

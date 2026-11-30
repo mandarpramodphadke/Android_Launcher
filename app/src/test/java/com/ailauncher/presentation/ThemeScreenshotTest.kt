@@ -135,7 +135,10 @@ import com.ailauncher.presentation.home.LauncherWidgetData
 import com.ailauncher.presentation.lab.AndroidLabContent
 import com.ailauncher.presentation.lab.AppInspectorActions
 import com.ailauncher.presentation.lab.AppInspectorContent
+import com.ailauncher.presentation.lab.InferenceMonitorContent
 import com.ailauncher.presentation.lab.LogCenterContent
+import com.ailauncher.presentation.lab.ModelLabActions
+import com.ailauncher.presentation.lab.ModelLabContent
 import com.ailauncher.presentation.lab.SectionsContent
 import com.ailauncher.presentation.settings.ActionSetting
 import com.ailauncher.presentation.settings.SectionTitle
@@ -301,6 +304,17 @@ class ThemeScreenshotTest {
                     Lab(settings(AppTheme.AMOLED)) { LogCenterContent(LabFixture.logs, it, {}, {}, {}, {}, {}) }
                 })
                 add(Shot("lab-environment-colourful-light") { Lab(settings(AppTheme.COLORFUL, ThemeMode.LIGHT)) { SectionsContent(LabFixture.environment, it) } })
+            }
+
+            // 1.12 (full version): Model Lab and Inference Monitor.
+            if (BuildConfig.AI_CORE) {
+                add(Shot("model-lab-material-you-dark") { Lab(settings(AppTheme.MATERIAL_YOU, ThemeMode.DARK)) { ModelLabContent(LabFixture.modelLab, it, ModelLabActions()) } })
+                add(Shot("model-lab-benchmarks-classic-light") {
+                    Lab(settings(AppTheme.CLASSIC, ThemeMode.LIGHT)) {
+                        ModelLabContent(LabFixture.modelLab.copy(config = LabFixture.modelLab.config.copy(profile = com.ailauncher.domain.ai.ModelProfile.BALANCED)), it, ModelLabActions(), firstItem = 3)
+                    }
+                })
+                add(Shot("inference-monitor-amoled") { Lab(settings(AppTheme.AMOLED)) { InferenceMonitorContent(LabFixture.monitor, it) {} } })
             }
 
             // 1.9 (full version): the notification digest's controls.

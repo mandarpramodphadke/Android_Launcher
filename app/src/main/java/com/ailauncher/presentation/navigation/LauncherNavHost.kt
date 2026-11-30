@@ -42,8 +42,10 @@ import com.ailauncher.presentation.lab.AndroidLabScreen
 import com.ailauncher.presentation.lab.AppInspectorScreen
 import com.ailauncher.presentation.lab.AppListScreen
 import com.ailauncher.presentation.lab.EnvironmentScreen
+import com.ailauncher.presentation.lab.InferenceMonitorScreen
 import com.ailauncher.presentation.lab.LabPage
 import com.ailauncher.presentation.lab.LogCenterScreen
+import com.ailauncher.presentation.lab.ModelLabScreen
 import com.ailauncher.presentation.lab.SystemExplorerScreen
 import com.ailauncher.presentation.legal.LicensesScreen
 import com.ailauncher.presentation.legal.PrivacyPolicyScreen
@@ -90,6 +92,10 @@ import kotlinx.serialization.Serializable
 @Serializable data object LabLogsRoute
 
 @Serializable data object LabEnvironmentRoute
+
+@Serializable data object ModelLabRoute
+
+@Serializable data object InferenceMonitorRoute
 
 /** To-dos & Daily Planner. [tab] is a [PlannerTab] name. */
 @Serializable data class PlannerRoute(val tab: String = PlannerTab.PLAN.name)
@@ -257,6 +263,11 @@ fun LauncherNavHost(
                             null
                         },
                         onOpenAndroidLab = openAndroidLab,
+                        onOpenModelLab = if (BuildConfig.AI_CORE) {
+                            { navController.navigate(ModelLabRoute) { launchSingleTop = true } }
+                        } else {
+                            null
+                        },
                     )
                 }
 
@@ -278,6 +289,8 @@ fun LauncherNavHost(
                                     LabPage.APPS -> LabAppsRoute
                                     LabPage.LOGS -> LabLogsRoute
                                     LabPage.ENVIRONMENT -> LabEnvironmentRoute
+                                    LabPage.MODEL -> ModelLabRoute
+                                    LabPage.INFERENCE -> InferenceMonitorRoute
                                 }
                                 navController.navigate(route) { launchSingleTop = true }
                             },
@@ -297,6 +310,18 @@ fun LauncherNavHost(
                     }
                     composable<LabEnvironmentRoute>(enterTransition = slideFromEnd, popExitTransition = slideToEnd) {
                         EnvironmentScreen(onBack = { navController.popBackStack() })
+                    }
+                }
+
+                if (BuildConfig.AI_CORE) {
+                    composable<ModelLabRoute>(enterTransition = slideFromEnd, popExitTransition = slideToEnd) {
+                        ModelLabScreen(
+                            onBack = { navController.popBackStack() },
+                            onOpenMonitor = { navController.navigate(InferenceMonitorRoute) { launchSingleTop = true } },
+                        )
+                    }
+                    composable<InferenceMonitorRoute>(enterTransition = slideFromEnd, popExitTransition = slideToEnd) {
+                        InferenceMonitorScreen(onBack = { navController.popBackStack() })
                     }
                 }
 

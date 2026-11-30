@@ -1,9 +1,14 @@
 package com.ailauncher.domain.ai
 
+import com.ailauncher.domain.model.GenerationParams
 import com.ailauncher.domain.model.GenerationStats
+import com.ailauncher.domain.model.InferenceMode
+import com.ailauncher.domain.model.ModelSpec
+import com.ailauncher.domain.system.SystemFormat
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.add
 import kotlinx.serialization.json.buildJsonObject
@@ -163,5 +168,135 @@ object ModelPerformanceReport {
         }
         val message = listOfNotNull(input.modelName, speed?.let { "%.1f tok/s".format(Locale.US, it) }, input.loadedOn).joinToString(" · ")
         return message to data
+    }
+}
+
+/**
+ * AI_CORE: how the assistant writes. Profiles change only the sampling and the reply length, never
+ * the context size or the tool set, so the cached prompt prefix and tool calling stay the same.
+ */
+@Serializable
+enum class ModelProfile(val label: String, val description: String) {
+    FAST("Fast", "Shorter replies that finish sooner"),
+    BALANCED("Balanced", "Qwen3's recommended settings"),
+    QUALITY("Quality", "Longer, more complete replies"),
+    CUSTOM("Custom", "Your own temperature, top-p, top-k and length"),
+}
+
+/** The CUSTOM profile's values, kept in range. */
+@Serializable
+data class CustomSampling(
+    val temperature: Float = 0.7f,
+    val topP: Float = 0.8f,
+    val topK: Int = 20,
+    val maxTokens: Int = 512,
+) {
+    fun clamped() = CustomSampling(
+        temperature = temperature.coerceIn(MIN_TEMPERATURE, MAX_TEMPERATURE),
+        topP = topP.coerceIn(MIN_TOP_P, 1f),
+        topK = topK.coerceIn(1, MAX_TOP_K),
+        maxTokens = maxTokens.coerceIn(MIN_TOKENS, MAX_TOKENS),
+    )
+
+    companion object {
+        const val MIN_TEMPERATURE = 0.1f
+        const val MAX_TEMPERATURE = 1.5f
+        const val MIN_TOP_P = 0.5f
+        const val MAX_TOP_K = 100
+        const val MIN_TOKENS = 64
+        const val MAX_TOKENS = 2048
+    }
+}
+
+object ModelProfiles {
+    /**
+     * The sampling for one reply. Reasoning keeps Qwen3's thinking settings in every profile
+     * (greedy or cold sampling makes thinking loop); only its length changes.
+     */
+    fun params(mode: InferenceMode, profile: ModelProfile, custom: CustomSampling = CustomSampling()): GenerationParams {
+        val base = GenerationParams.forMode(mode)
+        return when (mode) {
+            InferenceMode.FAST_ACTION -> when (profile) {
+                ModelProfile.FAST -> base.copy(maxTokens = 256)
+                ModelProfile.BALANCED -> base
+                ModelProfile.QUALITY -> base.copy(maxTokens = 768)
+                ModelProfile.CUSTOM -> custom.clamped().let { c -> base.copy(temperature = c.temperature, topP = c.topP, topK = c.topK, maxTokens = c.maxTokens) }
+            }
+            InferenceMode.REASONING -> when (profile) {
+                ModelProfile.FAST -> base.copy(maxTokens = 1024)
+                ModelProfile.BALANCED -> base
+                ModelProfile.QUALITY -> base.copy(maxTokens = 3072)
+                ModelProfile.CUSTOM -> base.copy(maxTokens = (custom.clamped().maxTokens * 4).coerceIn(1024, 4096))
+            }
+        }
+    }
+}
+
+enum class CheckResult { OK, WARNING, PROBLEM }
+
+data class CompatibilityCheck(val name: String, val result: CheckResult, val detail: String)
+
+/** AI_CORE: can this phone run [ModelSpec] well, and why (Model Lab ▸ Compatibility). */
+object ModelCompatibility {
+    fun check(
+        spec: ModelSpec,
+        fit: String?,
+        totalRamBytes: Long,
+        downloaded: Boolean,
+        freeStorageBytes: Long?,
+        abis: List<String>,
+        cpuFeatures: List<String>,
+        vulkanVersion: String?,
+    ): List<CompatibilityCheck> = buildList {
+        val features = cpuFeatures.map { it.lowercase(Locale.ROOT) }.toSet()
+        add(
+            if ("arm64-v8a" in abis) CompatibilityCheck("64-bit Arm processor", CheckResult.OK, "Needed by the on-device engine")
+            else CompatibilityCheck("64-bit Arm processor", CheckResult.PROBLEM, "The engine needs a 64-bit Arm phone (this one reports ${abis.joinToString().ifEmpty { "none" }})"),
+        )
+        val ram = SystemFormat.installedRam(totalRamBytes)
+        add(
+            when (fit) {
+                "best", "good" -> CompatibilityCheck("Memory (RAM)", CheckResult.OK, "Enough RAM for this model ($ram)")
+                "tight" -> CompatibilityCheck("Memory (RAM)", CheckResult.WARNING, "Tight: it runs, but other apps may close and replies are slower")
+                else -> CompatibilityCheck("Memory (RAM)", CheckResult.PROBLEM, "Needs more RAM than this phone has; pick a smaller model")
+            },
+        )
+        add(
+            when {
+                downloaded -> CompatibilityCheck("Storage", CheckResult.OK, "Downloaded (${spec.sizeBytes / 1_000_000} MB)")
+                freeStorageBytes == null -> CompatibilityCheck("Storage", CheckResult.WARNING, "Free space unknown; the download needs ${spec.sizeBytes / 1_000_000} MB")
+                freeStorageBytes > spec.sizeBytes + STORAGE_MARGIN -> CompatibilityCheck("Storage", CheckResult.OK, "Room for the ${spec.sizeBytes / 1_000_000} MB download")
+                else -> CompatibilityCheck("Storage", CheckResult.PROBLEM, "Not enough free space for the ${spec.sizeBytes / 1_000_000} MB download")
+            },
+        )
+        add(
+            if ("asimddp" in features || "dotprod" in features) CompatibilityCheck("Dot-product instructions", CheckResult.OK, "Faster prompt reading and writing")
+            else CompatibilityCheck("Dot-product instructions", CheckResult.WARNING, "Not found: the model runs, roughly half as fast"),
+        )
+        add(
+            if ("i8mm" in features) CompatibilityCheck("Int8 matrix instructions (i8mm)", CheckResult.OK, "Faster prompt reading")
+            else CompatibilityCheck("Int8 matrix instructions (i8mm)", CheckResult.WARNING, "Not found: prompt reading is a little slower"),
+        )
+        add(
+            if (vulkanVersion != null) CompatibilityCheck("GPU (Vulkan $vulkanVersion)", CheckResult.OK, "GPU offload can be tried; compare it with the CPU in Benchmark")
+            else CompatibilityCheck("GPU (Vulkan)", CheckResult.WARNING, "No Vulkan GPU: the model runs on the CPU"),
+        )
+    }
+
+    private const val STORAGE_MARGIN = 500L * 1024 * 1024
+}
+
+object BenchmarkSummary {
+    /** Which backend writes faster on this phone, from the latest good run of each; null until both ran. */
+    fun compare(results: List<BenchmarkResult>): String? {
+        val cpu = results.firstOrNull { !it.onGpu && it.error == null }?.generationTokensPerSecond ?: return null
+        val gpu = results.firstOrNull { it.onGpu && it.error == null }?.generationTokensPerSecond ?: return null
+        val ratio = maxOf(cpu, gpu) / minOf(cpu, gpu)
+        val numbers = String.format(Locale.US, "%.1f vs %.1f tokens/s", maxOf(cpu, gpu), minOf(cpu, gpu))
+        return when {
+            ratio < 1.1f -> String.format(Locale.US, "CPU and GPU write about as fast here (%.1f and %.1f tokens/s); the CPU is the safer choice.", cpu, gpu)
+            gpu > cpu -> String.format(Locale.US, "The GPU writes %.1f× faster here (%s): GPU offload is worth turning on.", ratio, numbers)
+            else -> String.format(Locale.US, "The CPU writes %.1f× faster here (%s): keep GPU offload off.", ratio, numbers)
+        }
     }
 }

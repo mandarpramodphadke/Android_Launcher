@@ -7,6 +7,7 @@ import com.ailauncher.domain.action.ToolChecks
 import com.ailauncher.domain.ai.LlmEngine
 import com.ailauncher.domain.ai.MemoryAction
 import com.ailauncher.domain.ai.ModelOutputParser
+import com.ailauncher.domain.ai.ModelProfiles
 import com.ailauncher.domain.ai.ParsedOutput
 import com.ailauncher.domain.ai.PromptJson
 import com.ailauncher.domain.ai.PromptMessage
@@ -36,6 +37,7 @@ import com.ailauncher.domain.model.LlmException
 import com.ailauncher.domain.model.LlmPriority
 import com.ailauncher.domain.model.Memory
 import com.ailauncher.domain.model.MessageStatus
+import com.ailauncher.domain.model.ModelConfig
 import com.ailauncher.domain.model.SpokenReplies
 import com.ailauncher.domain.model.StopReason
 import com.ailauncher.domain.model.ToolInvocation
@@ -287,6 +289,7 @@ class ChatAgent @Inject constructor(
     private suspend fun generateReply(conversationId: String, mode: InferenceMode): ChatMessage? {
         val settings = settingsRepository.launcherSettings.first()
         profile = settings.assistant
+        val modelConfig = if (features.aiCore) settingsRepository.modelConfig.first() else null
         val history = chatRepository.messages(conversationId, HISTORY_LIMIT)
         val placeholder = newMessage(conversationId, ChatRole.ASSISTANT, "", mode).copy(status = MessageStatus.STREAMING)
         val message = placeholder.copy(id = chatRepository.insert(placeholder))
@@ -300,7 +303,7 @@ class ChatAgent @Inject constructor(
             var window = turns
             while (true) {
                 val prompt = buildPrompt(window, mode, folders)
-                val params = paramsFor(mode, prompt)
+                val params = paramsFor(mode, prompt, modelConfig)
                 try {
                     llm.generate(prompt, params).collect { event ->
                         when (event) {
@@ -599,8 +602,9 @@ class ChatAgent @Inject constructor(
         return if (nextUser <= 0) rest else rest.drop(nextUser)
     }
 
-    private fun paramsFor(mode: InferenceMode, prompt: String): GenerationParams {
-        val base = GenerationParams.forMode(mode)
+    private fun paramsFor(mode: InferenceMode, prompt: String, config: ModelConfig? = null): GenerationParams {
+        // AI_CORE: the Model Lab profile (sampling and length only; the prompt is unchanged).
+        val base = if (features.aiCore && config != null) ModelProfiles.params(mode, config.profile, config.custom) else GenerationParams.forMode(mode)
         val room = (llm.contextSize - estimateTokens(prompt) - 16).coerceAtLeast(64)
         return base.copy(maxTokens = minOf(base.maxTokens, room))
     }

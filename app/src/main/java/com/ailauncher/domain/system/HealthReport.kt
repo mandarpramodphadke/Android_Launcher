@@ -146,10 +146,7 @@ object HealthReport {
             put("in_use", "${SystemFormat.memory(m.usedBytes)} (${SystemFormat.percent(m.usedFraction)})")
             put("pressure", pressure.label)
             pressure.advice?.let { put("meaning", it) }
-            val swap = m.swapTotalBytes
-            if (swap != null && swap > 0) put("swap", "${SystemFormat.memory(swap - (m.swapFreeBytes ?: 0))} of ${SystemFormat.memory(swap)} used")
-            input.live.appMemoryBytes?.let { put("ai_launcher_uses", SystemFormat.memory(it)) }
-            input.aiModelBytes?.let { put("ai_model_loaded", "${SystemFormat.memory(it)} (it frees itself after a few idle minutes)") }
+            input.live.appMemoryBytes?.let { put("ai_launcher_uses", SystemFormat.memory(it) + (input.aiModelBytes?.let { " (the AI model is loaded; it frees itself after a few idle minutes)" } ?: "")) }
             put("note", "Android keeps RAM full on purpose to open apps faster; low free RAM alone is normal")
         }
         return HealthReading("${SystemFormat.memory(m.availableBytes)} free · ${pressure.label.lowercase()} pressure", data)
