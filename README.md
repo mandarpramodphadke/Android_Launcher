@@ -876,6 +876,23 @@ build/host/llm_host_harness --model /path/to/model.gguf app/build/prompt-fixture
 
 ## Verification performed
 
+1.11.0 (full version: Android Lab):
+
+- `assembleFullRelease` builds a **20.7 MB APK**, version 1.11.0 (14), signed with the same key,
+  16 KB aligned, with **the same permissions as 1.10.0**. The speech-recognition `<queries>` entry
+  is in the full manifest only. Both versions pass `verify…NoTracking` (225 libraries); the Play
+  version passes `verifyPlayReleasePlayPolicy`. Zero Kotlin compiler warnings; lint is clean on
+  both versions except for `OldTargetApi`. **262 JVM unit tests pass on both versions** (1 JNI
+  host test skipped unless configured).
+- New tests: the log sanitiser (emails, links, content URIs, storage paths, phone and card numbers
+  removed; model sizes, timings, API levels and versions kept), one-line and bounded messages,
+  error descriptions, the log filters, export in three formats, permission names and kinds,
+  installer and Android version names, the App Inspector's sections ("Needs usage access" rather
+  than 0), System Explorer and Environment sections (no identifiers), the 6 → 7 migration with the
+  log store's bounds through Room, and four screenshots.
+- Not checked here: the App Inspector and Environment on a real phone (what Android shows varies
+  by version and maker), the crash handler, and uninstalling through Android's dialog.
+
 1.10.0 (full version: the device dashboard):
 
 - `assembleFullRelease` builds a **20.5 MB APK**, version 1.10.0 (13), signed with the same key,
