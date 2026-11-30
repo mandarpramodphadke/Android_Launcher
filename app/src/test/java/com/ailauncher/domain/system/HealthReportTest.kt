@@ -116,7 +116,7 @@ class HealthReportTest {
     fun capabilitiesJudgeGamingFromReadings() {
         val caps = HealthReport.build(HealthTopic.CAPABILITIES, healthy)
         assertThat(text(caps, "gaming")).isEqualTo("well suited to demanding games")
-        assertThat(text(caps, "ai_speedups")).isEqualTo("dot product (dotprod), half floats (fp16)")
+        assertThat(text(caps, "speedups_for_this_assistant_only")).isEqualTo("dot product (dotprod), half floats (fp16)")
         val small = HealthReport.build(
             HealthTopic.CAPABILITIES,
             healthy.copy(

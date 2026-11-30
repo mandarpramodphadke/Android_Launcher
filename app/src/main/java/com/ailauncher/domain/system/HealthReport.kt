@@ -301,9 +301,10 @@ object HealthReport {
             }
             put("sensors", d.sensors.size)
             d.device.mediaPerformanceClass?.takeIf { it > 0 }?.let { put("media_performance_class", it) }
-            put("ai_speedups", aiFeatures(d.cpu.features))
             put("gaming", gaming.verdict)
             putStrings("gaming_reasons", gaming.reasons)
+            // Last and named for what it is: replaying the model showed it reading "ai_speedups" as a gaming feature.
+            put("speedups_for_this_assistant_only", aiFeatures(d.cpu.features))
         }
         return HealthReading("Gaming: ${gaming.verdict}", data)
     }
