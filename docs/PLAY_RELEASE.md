@@ -41,6 +41,23 @@ Google Play doesn't allow, such as all-files access, stay in the full version.
 | 1.8 | Custom gestures (swipe down, double-tap, two-finger swipe) | `CUSTOM_GESTURES` | Full only: waiting for a phone test |
 | 1.8 | Dock looks, command bar in the dock, home rows, app name size and font | `DOCK_AND_GRID` | Full only: waiting for a phone test |
 | 1.9 | Notification digest: keep for 6 h / 24 h / 3 days, pause, apps left out | `NOTIFICATION_CONTROLS` | Full only: waiting for a phone test |
+| 1.10 | Device dashboard: module pages, battery and temperature history, storage analyser, sensor lab, diagnostic report | `SYSTEM_DASHBOARD` | Full only: waiting for a phone test (needs `SYSTEM_INFO` first) |
+
+Policy check for 1.10: no new permission, and nothing new leaves the phone.
+- Readings use public APIs and world-readable files, need no permission, and include no device
+  identifier. Wi-Fi details come from the connected network's capabilities without location
+  access, so the network's name (SSID/BSSID) is never read; don't add a location permission for it.
+- The battery history and the sensor readings stay on the phone (the history in the database,
+  out of cloud backup); sensors are read only while the Sensor lab shows them. On-device
+  processing, so the Data safety answers don't change.
+- The overheating warning uses `POST_NOTIFICATIONS`, already declared for reminders, and asks
+  for it on Android 13+ when the user turns warnings on.
+- The diagnostic report is written only to a file the user creates with the system file picker;
+  it is not uploaded. Name it in the privacy policy (done).
+- Before graduating: the storage analyser reads MediaStore, which the Play version can't (it has
+  no storage permission). For Play, base it on the folders the user picked and delete with
+  `DocumentsContract.deleteDocument` after an in-app confirmation. `MediaStore.createDeleteRequest`
+  (used now) shows Android's own dialog and needs Android 11+.
 
 Policy check for 1.9: no new permission, and less leaves the phone.
 - Both versions lost Google sign-in, Firebase (Auth, Firestore) and Google Play services, and with

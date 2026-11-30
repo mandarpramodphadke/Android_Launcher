@@ -60,12 +60,29 @@ use the feature that needs them, and you can withdraw them at any time in Androi
   text-to-speech engine, using only a voice that works offline, so the text of a reply is not
   sent anywhere. If only online voices are installed, nothing is read aloud.
 
+- **System info** (the device dashboard, in the version installed outside Google Play for now).
+  It reads your phone's hardware details, battery, memory, storage, temperatures, network type
+  and Wi-Fi signal to show them to you. It never reads the Wi-Fi network's name, and nothing is
+  sent anywhere.
+  - *Battery history* (optional, off by default): battery level, charging and temperature, kept on
+    your phone for 7 days and deleted when you turn it off.
+  - *Overheating warnings* (optional, off by default): a notification when the phone gets hot.
+  - *Sensor lab*: a sensor is read only while you watch it on screen, and its readings are not
+    saved.
+  - *Storage analyser*: reads the names, types and sizes of your files and, if you ask it to find
+    duplicates, the contents of files of the same size, to compare them on the phone. It deletes
+    a file only after you confirm in Android's own dialog.
+  - *Diagnostic report*: a file you save where you choose. It contains your phone's model,
+    Android version and the values on the page, but no account, phone number, serial number,
+    apps, files, messages or location. Sharing it is up to you.
+
 ## Data stored on your phone
 
 Assistant chats, to-dos, planner blocks, folders, your home-screen layout, settings (including the
 assistant's name and the instructions you give it), what you ask the assistant to remember, app
-categories, subscribed calendars, the chat background photo and the notification digest are kept
-in the app's private storage, protected by Android. You can see and delete what the assistant
+categories, subscribed calendars, the chat background photo, the notification digest and the
+battery history (the last two only if you turn them on) are kept in the app's private storage,
+protected by Android. You can see and delete what the assistant
 remembers in Settings. You can clear the chat history in Settings, and uninstalling the app
 deletes all of it.
 
@@ -111,6 +128,7 @@ your fingerprint, face or screen lock. Reports are sent over an encrypted (HTTPS
 ## Your choices
 
 - Withdraw any optional permission or special access in Android Settings.
+- Turn off the battery history in System info to delete it.
 - Turn off the notification digest to delete its data. In the version installed outside Google
   Play, you can also shorten how long it keeps notifications, pause it, or leave apps out.
 - Clear the assistant's chat history in Settings, or uninstall the app to delete everything.

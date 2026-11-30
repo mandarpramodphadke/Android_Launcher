@@ -14,6 +14,7 @@ WorkManager, Navigation Compose and Coil. No account, no Google Play services, n
 
 ## Contents
 
+1. [What's new in 1.10: the device dashboard](#whats-new-in-110-the-device-dashboard)
 1. [What's new in 1.9: privacy first, no account](#whats-new-in-19-privacy-first-no-account)
 1. [What's new in 1.8: memory, spoken replies, gestures, dock and grid](#whats-new-in-18-memory-spoken-replies-gestures-dock-and-grid)
 1. [What's new in 1.7: icon packs, clock styles, blur, music and instant search](#whats-new-in-17-icon-packs-clock-styles-blur-music-and-instant-search)
@@ -33,6 +34,41 @@ WorkManager, Navigation Compose and Coil. No account, no Google Play services, n
 8. [Verification performed](#verification-performed)
 9. [Known limitations](#known-limitations)
 10. [Deliverables map](#deliverables-map)
+
+---
+
+## What's new in 1.10: the device dashboard
+
+Phase 2 of the 2.0 plan, full version first (flag `SYSTEM_DASHBOARD`). System info (swipe left from
+the assistant) is now a device dashboard. Each card opens a page:
+
+- **Processor.** How fast each core runs, with its own graph and role (prime, performance,
+  efficiency), the load average where the phone shares it, and how often the page reads (½, 1, 2
+  or 5 seconds). Android hasn't let apps read CPU *usage* since Android 8, and the page says so
+  rather than guessing: it shows clock speed against each core's top speed.
+- **Graphics.** The OpenGL ES extension list. GPU load and clock show "Not available on this
+  phone" where the driver keeps them private, never 0 %.
+- **Memory.** A live graph, memory pressure with advice, how much AI Launcher itself uses
+  (including the AI model while it is loaded) and which models suit the phone's RAM.
+- **Battery lab.** An opt-in history (level, charging, temperature, kept 7 days on the phone and
+  deleted when you turn it off) with 24-hour and 7-day charts, charging sessions (from, to, how
+  long, charger, %/h, hottest) and the discharge rate with an estimate of the time left.
+  Capacity stays labelled as an estimate.
+- **Temperature.** Android's thermal state and headroom, whether the phone is slowing down,
+  every temperature sensor the phone lets apps read, the temperature history, advice when it runs
+  hot, and an opt-in notification when the battery passes 45 °C or Android reports severe heat.
+- **Storage analyser.** Your files by category (images, videos, audio, documents, archives,
+  APKs, other), the largest files, files not changed for a year, and a duplicate finder you start
+  yourself (same-size files are hashed on the phone). Deleting always goes through Android's own
+  confirmation dialog.
+- **Sensor lab.** Live readings of any sensor, with units and a graph, only while you watch it.
+- **Network and display rows.** Wi-Fi signal, band, standard and link speed (never the network's
+  name: that needs location access, which the app doesn't ask for), VPN, private DNS, IPv6;
+  every refresh rate, HDR formats, colour space, brightness, dark theme and font size.
+- **Diagnostic report.** The whole page as plain text, Markdown or JSON, saved only where you
+  choose with Android's file picker. It contains no identifiers or personal content.
+
+Database version 6 adds one table (the battery history); the 5 → 6 migration keeps everything.
 
 ---
 
