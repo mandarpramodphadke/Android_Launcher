@@ -6,6 +6,7 @@ import androidx.room.TypeConverters
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 import com.ailauncher.data.local.dao.AppDao
+import com.ailauncher.data.local.dao.AppLogDao
 import com.ailauncher.data.local.dao.BatteryHistoryDao
 import com.ailauncher.data.local.dao.CalendarFeedDao
 import com.ailauncher.data.local.dao.ChatDao
@@ -20,6 +21,7 @@ import com.ailauncher.data.local.dao.TodoDao
 import com.ailauncher.data.local.entity.AppAliasEntity
 import com.ailauncher.data.local.entity.AppCategoryEntity
 import com.ailauncher.data.local.entity.AppEntity
+import com.ailauncher.data.local.entity.AppLogEntity
 import com.ailauncher.data.local.entity.AppPrefsEntity
 import com.ailauncher.data.local.entity.BatterySampleEntity
 import com.ailauncher.data.local.entity.CalendarFeedEntity
@@ -56,8 +58,10 @@ import com.ailauncher.data.local.entity.TodoItemEntity
         MemoryEntity::class,
         // v6
         BatterySampleEntity::class,
+        // v7
+        AppLogEntity::class,
     ],
-    version = 6,
+    version = 7,
     exportSchema = true,
 )
 @TypeConverters(Converters::class)
@@ -74,12 +78,13 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun calendarFeedDao(): CalendarFeedDao
     abstract fun memoryDao(): MemoryDao
     abstract fun batteryHistoryDao(): BatteryHistoryDao
+    abstract fun appLogDao(): AppLogDao
 
     companion object {
         /** Also referenced by res/xml backup rules. */
         const val NAME = "ai_launcher.db"
 
-        val MIGRATIONS: Array<Migration> = arrayOf(Migration1To2, Migration2To3, Migration3To4, Migration4To5, Migration5To6)
+        val MIGRATIONS: Array<Migration> = arrayOf(Migration1To2, Migration2To3, Migration3To4, Migration4To5, Migration5To6, Migration6To7)
     }
 }
 
@@ -199,5 +204,16 @@ object Migration5To6 : Migration(5, 6) {
                 "`currentMa` INTEGER, `thermalLevel` INTEGER)",
         )
         db.execSQL("CREATE INDEX IF NOT EXISTS `index_battery_samples_takenAt` ON `battery_samples` (`takenAt`)")
+    }
+}
+
+/** v6 → v7: the Log Center's technical log (DEVELOPER_MODE). One new table; nothing else changes. */
+object Migration6To7 : Migration(6, 7) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS `app_logs` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `at` INTEGER NOT NULL, " +
+                "`level` TEXT NOT NULL, `category` TEXT NOT NULL, `message` TEXT NOT NULL)",
+        )
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_app_logs_at` ON `app_logs` (`at`)")
     }
 }

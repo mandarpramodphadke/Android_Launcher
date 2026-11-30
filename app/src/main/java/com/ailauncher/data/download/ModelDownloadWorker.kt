@@ -2,8 +2,8 @@ package com.ailauncher.data.download
 
 import android.content.Context
 import android.content.pm.ServiceInfo
-import android.os.storage.StorageManager
 import android.os.SystemClock
+import android.os.storage.StorageManager
 import android.text.format.Formatter
 import android.util.Log
 import androidx.core.app.NotificationCompat
@@ -15,6 +15,8 @@ import androidx.work.WorkerParameters
 import androidx.work.workDataOf
 import com.ailauncher.R
 import com.ailauncher.data.reminders.Notifications
+import com.ailauncher.domain.lab.AppLog
+import com.ailauncher.domain.lab.LogCategory
 import com.ailauncher.domain.model.ModelSpec
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedInject
@@ -40,6 +42,7 @@ class ModelDownloadWorker @AssistedInject constructor(
     @Assisted appContext: Context,
     @Assisted params: WorkerParameters,
     private val okHttpClient: OkHttpClient,
+    private val appLog: AppLog,
 ) : CoroutineWorker(appContext, params) {
 
     /** The catalog model this job downloads (see [inputFor]). */
@@ -59,12 +62,17 @@ class ModelDownloadWorker @AssistedInject constructor(
         }
 
         promoteToForeground(part.length())
+        val started = SystemClock.elapsedRealtime()
+        val resumedFrom = part.length()
+        appLog.info(LogCategory.DOWNLOAD, "${spec.displayName}: download started" + if (resumedFrom > 0) " (resuming at ${resumedFrom / MIB} MB)" else "")
         try {
             download(part)
         } catch (e: IOException) {
             Log.w(TAG, "Download interrupted", e)
+            appLog.error(LogCategory.DOWNLOAD, "${spec.displayName}: download interrupted (attempt ${runAttemptCount + 1})", e)
             return@withContext if (runAttemptCount < MAX_ATTEMPTS) Result.retry() else failure(e.message ?: "Network error")
         }
+        if (isStopped) appLog.info(LogCategory.DOWNLOAD, "${spec.displayName}: download paused or cancelled")
         if (isStopped) return@withContext Result.failure()
 
         setProgress(workDataOf(KEY_PHASE to PHASE_VERIFYING, KEY_DOWNLOADED to part.length(), KEY_TOTAL to spec.sizeBytes))
@@ -78,6 +86,8 @@ class ModelDownloadWorker @AssistedInject constructor(
         }
         target.delete()
         if (!part.renameTo(target)) return@withContext failure("Could not save the model file.")
+        val seconds = ((SystemClock.elapsedRealtime() - started) / 1000).coerceAtLeast(1)
+        appLog.info(LogCategory.DOWNLOAD, "${spec.displayName}: ${(spec.sizeBytes - resumedFrom) / MIB} MB in $seconds s, checksum verified")
         Result.success()
     }
 
@@ -175,10 +185,14 @@ class ModelDownloadWorker @AssistedInject constructor(
         return ForegroundInfo(Notifications.DOWNLOAD_NOTIFICATION_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
     }
 
-    private fun failure(message: String) = Result.failure(workDataOf(KEY_ERROR to message))
+    private fun failure(message: String): Result {
+        appLog.error(LogCategory.DOWNLOAD, "${spec.displayName}: $message")
+        return Result.failure(workDataOf(KEY_ERROR to message))
+    }
 
     companion object {
         private const val TAG = "ModelDownloadWorker"
+        private const val MIB = 1024L * 1024
         const val WORK_NAME = "model-download"
         const val PART_SUFFIX = ".part"
         const val KEY_PHASE = "phase"

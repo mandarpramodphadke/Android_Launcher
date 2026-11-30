@@ -1,6 +1,7 @@
 package com.ailauncher
 
 import android.app.Application
+import android.os.Build
 import android.os.StrictMode
 import androidx.core.content.ContextCompat
 import androidx.hilt.work.HiltWorkerFactory
@@ -10,6 +11,7 @@ import coil3.PlatformContext
 import coil3.SingletonImageLoader
 import coil3.memory.MemoryCache
 import com.ailauncher.data.backup.LegacyCloudData
+import com.ailauncher.data.lab.LogRepositoryImpl
 import com.ailauncher.data.notifications.NotificationDigestRepositoryImpl
 import com.ailauncher.data.packages.AppIconFetcher
 import com.ailauncher.data.packages.IconPackRepository
@@ -21,6 +23,7 @@ import com.ailauncher.data.reminders.Notifications
 import com.ailauncher.data.system.BatteryHistoryRecorder
 import com.ailauncher.di.ApplicationScope
 import com.ailauncher.domain.ai.LlmEngine
+import com.ailauncher.domain.lab.LogCategory
 import com.ailauncher.domain.repository.ChatRepository
 import com.ailauncher.domain.repository.ReminderRepository
 import dagger.hilt.EntryPoint
@@ -42,6 +45,7 @@ class AiLauncherApp : Application(), Configuration.Provider, SingletonImageLoade
     @Inject lateinit var shortcutRepository: ShortcutRepositoryImpl
     @Inject lateinit var notificationDigest: NotificationDigestRepositoryImpl
     @Inject lateinit var batteryHistory: BatteryHistoryRecorder
+    @Inject lateinit var logs: LogRepositoryImpl
     @Inject lateinit var iconPacks: IconPackRepository
 
     @Inject @ApplicationScope
@@ -83,6 +87,9 @@ class AiLauncherApp : Application(), Configuration.Provider, SingletonImageLoade
 
         // SYSTEM_DASHBOARD: only listens while the user has turned battery history or warnings on.
         batteryHistory.start()
+        // DEVELOPER_MODE: crashes and each start go to the Log Center (on the phone only).
+        logs.installCrashHandler()
+        logs.info(LogCategory.DIAGNOSTIC, "AI Launcher ${BuildConfig.VERSION_NAME} started · Android ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})")
 
         appScope.launch {
             chatRepository.recoverInterruptedMessages()

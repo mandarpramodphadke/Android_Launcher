@@ -1,5 +1,7 @@
 package com.ailauncher.presentation.components
 
+import android.graphics.Rect
+import android.os.Bundle
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -9,25 +11,26 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.AddToHomeScreen
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.ArrowForward
-import androidx.compose.material.icons.automirrored.rounded.AddToHomeScreen
 import androidx.compose.material.icons.rounded.Category
 import androidx.compose.material.icons.rounded.CreateNewFolder
-import androidx.compose.material.icons.rounded.Folder
-import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.Delete
+import androidx.compose.material.icons.rounded.DeveloperMode
 import androidx.compose.material.icons.rounded.DriveFileRenameOutline
+import androidx.compose.material.icons.rounded.Folder
 import androidx.compose.material.icons.rounded.Info
+import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.PushPin
 import androidx.compose.material.icons.rounded.RemoveCircleOutline
 import androidx.compose.material3.AlertDialog
@@ -36,9 +39,9 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.RadioButton
+import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.SheetValue
 import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -52,15 +55,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
-import android.graphics.Rect
-import android.os.Bundle
+import coil3.compose.AsyncImage
+import com.ailauncher.data.packages.ShortcutIconData
 import com.ailauncher.domain.model.AppCategory
 import com.ailauncher.domain.model.AppInfo
 import com.ailauncher.domain.model.AppShortcut
-import com.ailauncher.domain.model.CustomFolder
 import com.ailauncher.domain.model.CategorySource
-import coil3.compose.AsyncImage
-import com.ailauncher.data.packages.ShortcutIconData
+import com.ailauncher.domain.model.CustomFolder
 
 /** Everything the long-press menu can do with an app. */
 interface AppActionHandler {
@@ -91,6 +92,8 @@ fun AppActionsSheet(
     onCreateFolder: (() -> Unit)? = null,
     /** Set when the app was long-pressed on a home page: offers "Remove from home screen". */
     onRemoveFromHome: (() -> Unit)? = null,
+    /** DEVELOPER_MODE: "Inspect app" opens the App Inspector. */
+    onInspect: (() -> Unit)? = null,
 ) {
     val sheetState = rememberBottomSheetState(
         initialValue = SheetValue.Hidden,
@@ -183,6 +186,12 @@ fun AppActionsSheet(
             SheetAction(Icons.Rounded.Info, "App info") {
                 handler.openAppInfo(app)
                 onDismiss()
+            }
+            if (onInspect != null) {
+                SheetAction(Icons.Rounded.DeveloperMode, "Inspect app (Android Lab)") {
+                    onInspect()
+                    onDismiss()
+                }
             }
             if (!app.isSystemApp) {
                 SheetAction(Icons.Rounded.Delete, "Uninstall") {

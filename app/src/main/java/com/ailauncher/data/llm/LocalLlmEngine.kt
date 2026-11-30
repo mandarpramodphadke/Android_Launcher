@@ -2,9 +2,12 @@ package com.ailauncher.data.llm
 
 import android.content.ComponentCallbacks2
 import android.content.Context
+import android.os.SystemClock
 import android.util.Log
 import com.ailauncher.di.ApplicationScope
 import com.ailauncher.domain.ai.LlmEngine
+import com.ailauncher.domain.lab.AppLog
+import com.ailauncher.domain.lab.LogCategory
 import com.ailauncher.domain.model.EngineState
 import com.ailauncher.domain.model.GenerationEvent
 import com.ailauncher.domain.model.GenerationParams
@@ -44,6 +47,7 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.longOrNull
 import java.io.File
+import java.util.Locale
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicInteger
 import javax.inject.Inject
@@ -73,6 +77,8 @@ class LocalLlmEngine @Inject constructor(
     private val deviceResources: DeviceResources,
     private val gpuGuard: GpuOffloadGuard,
     @ApplicationScope private val scope: CoroutineScope,
+    /** DEVELOPER_MODE: the Log Center (timings and errors only, never prompts or replies). */
+    private val appLog: AppLog,
 ) : LlmEngine {
 
     private val executor = Executors.newSingleThreadExecutor { runnable ->
@@ -105,6 +111,7 @@ class LocalLlmEngine @Inject constructor(
             // The GPU driver crashed the process last time: stay on the CPU from now on.
             if (gpuGuard.consumeCrashMarker()) {
                 Log.w(TAG, "GPU offload crashed the previous session; switching to CPU-only")
+                appLog.warn(LogCategory.NATIVE, "The GPU driver crashed during the last session; GPU offload turned off")
                 gpuGuard.lastFallbackReason = "GPU offload was turned off because the graphics driver crashed. The CPU is used instead."
                 settingsRepository.updateModelConfig { it.copy(gpuOffload = false) }
             }
@@ -206,7 +213,14 @@ class LocalLlmEngine @Inject constructor(
                     if (!foreground && preempted && stats.stopReason == StopReason.CANCELLED) throw LlmException.Preempted()
                     if (stats.stopReason == StopReason.CONTEXT_FULL && stats.generatedTokens == 0) throw LlmException.ContextOverflow()
                     send(GenerationEvent.Completed(stats))
+                    appLog.info(
+                        LogCategory.AI,
+                        "${if (foreground) "Reply" else "Background task"}: ${stats.generatedTokens} tokens at " +
+                            String.format(Locale.US, "%.1f", stats.tokensPerSecond) + " tok/s · prompt ${stats.promptTokens} tokens " +
+                            "(${stats.cachedPromptTokens} cached) in ${stats.promptEvalMillis} ms · ${stats.stopReason.name.lowercase(Locale.ROOT)}",
+                    )
                 } catch (e: IllegalStateException) {
+                    appLog.error(LogCategory.NATIVE, "Generation failed", e)
                     throw LlmException.GenerationFailed(e.message ?: "Generation failed", e)
                 } finally {
                     // A Kotlin-side failure is not a driver crash: disarm the guard.
@@ -252,6 +266,7 @@ class LocalLlmEngine @Inject constructor(
                 if (mutex.tryLock()) {
                     try {
                         Log.i(TAG, "Freeing model on memory pressure (level=$level)")
+                        appLog.info(LogCategory.MODEL, "Model freed: Android is short of memory (trim level $level)")
                         unloadLocked()
                     } finally {
                         mutex.unlock()
@@ -279,6 +294,7 @@ class LocalLlmEngine @Inject constructor(
         try {
             LlamaNative.initialize(context.applicationInfo.nativeLibraryDir)
         } catch (e: Throwable) {
+            appLog.error(LogCategory.NATIVE, "The llama.cpp library could not be loaded", e)
             _state.value = EngineState.Unsupported("On-device AI is not supported on this device.")
             throw LlmException.NativeLibraryUnavailable(e)
         }
@@ -291,10 +307,15 @@ class LocalLlmEngine @Inject constructor(
         val available = deviceResources.memoryInfo().availMem
         val required = estimateRequiredBytes(file, config)
         if (available < required) {
+            appLog.warn(LogCategory.MODEL, "Not loaded: ${mib(required)} needed, ${mib(available)} free")
             _state.value = EngineState.Unloaded
             throw LlmException.InsufficientMemory(available, required)
         }
-        if (deviceResources.thermalLevel() >= ThermalLevel.CRITICAL) throw LlmException.Overheated()
+        if (deviceResources.thermalLevel() >= ThermalLevel.CRITICAL) {
+            appLog.warn(LogCategory.MODEL, "Not loaded: the phone is too hot")
+            throw LlmException.Overheated()
+        }
+        val loadStarted = SystemClock.elapsedRealtime()
 
         _state.value = EngineState.Loading(0f)
         val threads = deviceResources.recommendedThreads(config.threads)
@@ -333,16 +354,19 @@ class LocalLlmEngine @Inject constructor(
         } catch (e: IllegalStateException) {
             if (gpuLayers > 0) {
                 Log.w(TAG, "GPU load failed, falling back to CPU", e)
+                appLog.error(LogCategory.NATIVE, "Loading on the GPU failed; trying the CPU", e)
                 gpuGuard.end()
                 gpuGuard.lastFallbackReason = "Loading on the GPU failed (${e.message}), so the CPU is used."
                 gpuLayers = 0
                 try {
                     loadWith(0)
                 } catch (cpu: IllegalStateException) {
+                    appLog.error(LogCategory.MODEL, "Loading the model failed", cpu)
                     _state.value = EngineState.Error(cpu.message ?: "Failed to load the model")
                     throw LlmException.LoadFailed(cpu.message ?: "Failed to load the model", cpu)
                 }
             } else {
+                appLog.error(LogCategory.MODEL, "Loading the model failed", e)
                 _state.value = EngineState.Error(e.message ?: "Failed to load the model")
                 throw LlmException.LoadFailed(e.message ?: "Failed to load the model", e)
             }
@@ -362,6 +386,13 @@ class LocalLlmEngine @Inject constructor(
             gpuGuard.end()
         }
         Log.i(TAG, "Model loaded: $description")
+        runtimeInfo?.let { info ->
+            appLog.info(
+                LogCategory.MODEL,
+                "Loaded ${info.name} (${mib(info.sizeBytes)}) in ${SystemClock.elapsedRealtime() - loadStarted} ms · " +
+                    "${info.accelerator} · ${info.threads} threads · context ${info.contextSize} · KV ${info.kvCacheType}",
+            )
+        }
         _state.value = EngineState.Ready(runtimeInfo!!, null)
         return newHandle
     }
@@ -376,6 +407,7 @@ class LocalLlmEngine @Inject constructor(
         withContext(inferenceDispatcher + NonCancellable) { LlamaNative.unloadModel(engine) }
         _state.value = if (modelRepository.readyModelFile() != null) EngineState.Unloaded else EngineState.NoModel
         Log.i(TAG, "Model unloaded")
+        appLog.info(LogCategory.MODEL, "Model unloaded")
     }
 
     /** Auto resolves from the phone's total RAM (stable for the device). */
@@ -417,6 +449,7 @@ class LocalLlmEngine @Inject constructor(
             if (mutex.tryLock()) {
                 try {
                     Log.i(TAG, "Auto-unloading model after $minutes idle minute(s)")
+                    appLog.info(LogCategory.MODEL, "Unloading after $minutes idle minute(s)")
                     unloadLocked()
                 } finally {
                     mutex.unlock()
@@ -490,4 +523,6 @@ class LocalLlmEngine @Inject constructor(
         const val COMPUTE_BUFFER_BYTES = 160L * 1024 * 1024
         const val SAFETY_MARGIN_BYTES = 128L * 1024 * 1024
     }
+
+    private fun mib(bytes: Long): String = "${bytes / (1024 * 1024)} MB"
 }

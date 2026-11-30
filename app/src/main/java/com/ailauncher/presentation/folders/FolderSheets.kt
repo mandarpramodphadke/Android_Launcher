@@ -160,8 +160,10 @@ fun FolderSheet(
                     }
                 }
             }
-            // System info is a full-version page until it reaches Google Play.
-            val tools = folder.tools.filter { it != LauncherTool.SYSTEM_INFO || BuildConfig.SYSTEM_INFO }
+            // System info and Android Lab are full-version pages until they reach Google Play.
+            val tools = folder.tools.filter {
+                (it != LauncherTool.SYSTEM_INFO || BuildConfig.SYSTEM_INFO) && (it != LauncherTool.ANDROID_LAB || BuildConfig.DEVELOPER_MODE)
+            }
             when {
                 tools.isNotEmpty() -> tools.chunked(columns).forEach { row ->
                     Row(Modifier.fillMaxWidth()) {

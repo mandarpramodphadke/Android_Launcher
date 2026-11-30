@@ -12,6 +12,8 @@ import com.ailauncher.data.local.entity.CalendarFeedEntity
 import com.ailauncher.data.local.entity.FeedEventEntity
 import com.ailauncher.data.reminders.CalendarDataSource
 import com.ailauncher.domain.calendar.IcsParser
+import com.ailauncher.domain.lab.AppLog
+import com.ailauncher.domain.lab.LogCategory
 import com.ailauncher.domain.model.AgendaEvent
 import com.ailauncher.domain.model.CalendarFeed
 import com.ailauncher.domain.model.DeviceCalendar
@@ -47,6 +49,7 @@ class CalendarSourcesRepositoryImpl @Inject constructor(
     private val dao: CalendarFeedDao,
     private val deviceCalendars: CalendarDataSource,
     private val http: OkHttpClient,
+    private val appLog: AppLog,
 ) : CalendarSourcesRepository {
 
     private val mutex = Mutex()
@@ -89,7 +92,11 @@ class CalendarSourcesRepositoryImpl @Inject constructor(
         runCatching {
             val text = feed.url?.let { download(it) } ?: File(fileDir, "${feed.id}.ics").readText()
             mutex.withLock { store(feed, text).toDomain() }
+        }.onSuccess { updated ->
+            // The calendar's name and link are the user's: only the outcome is logged.
+            appLog.info(LogCategory.DOWNLOAD, "Calendar refreshed: ${updated.eventCount} events")
         }.onFailure { e ->
+            appLog.error(LogCategory.DOWNLOAD, "Calendar refresh failed", e)
             dao.update(feed.copy(lastError = e.message ?: "Couldn't update"))
         }
     }

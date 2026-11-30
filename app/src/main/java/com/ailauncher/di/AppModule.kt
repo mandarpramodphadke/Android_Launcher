@@ -17,9 +17,13 @@ import com.ailauncher.data.files.StorageAnalyzerImpl
 import com.ailauncher.data.home.DockRepositoryImpl
 import com.ailauncher.data.home.FolderRepositoryImpl
 import com.ailauncher.data.home.HomeLayoutRepositoryImpl
+import com.ailauncher.data.lab.AppInspectorRepositoryImpl
+import com.ailauncher.data.lab.EnvironmentRepositoryImpl
+import com.ailauncher.data.lab.LogRepositoryImpl
 import com.ailauncher.data.llm.LocalLlmEngine
 import com.ailauncher.data.local.AppDatabase
 import com.ailauncher.data.local.dao.AppDao
+import com.ailauncher.data.local.dao.AppLogDao
 import com.ailauncher.data.local.dao.BatteryHistoryDao
 import com.ailauncher.data.local.dao.CalendarFeedDao
 import com.ailauncher.data.local.dao.ChatDao
@@ -50,6 +54,10 @@ import com.ailauncher.data.usage.AppUsageRepositoryImpl
 import com.ailauncher.domain.action.ActionExecutor
 import com.ailauncher.domain.action.LauncherNavigator
 import com.ailauncher.domain.ai.LlmEngine
+import com.ailauncher.domain.lab.AppInspectorRepository
+import com.ailauncher.domain.lab.AppLog
+import com.ailauncher.domain.lab.EnvironmentRepository
+import com.ailauncher.domain.lab.LogRepository
 import com.ailauncher.domain.model.AssistantFeatures
 import com.ailauncher.domain.repository.AppRepository
 import com.ailauncher.domain.repository.AppUsageRepository
@@ -166,6 +174,9 @@ object AppModule {
     @Provides
     fun batteryHistoryDao(db: AppDatabase): BatteryHistoryDao = db.batteryHistoryDao()
 
+    @Provides
+    fun appLogDao(db: AppDatabase): AppLogDao = db.appLogDao()
+
     /** Assistant features that are on in the full version first (see CLAUDE.md). */
     @Provides
     fun assistantFeatures(): AssistantFeatures = AssistantFeatures(
@@ -213,4 +224,10 @@ abstract class BindingsModule {
     @Binds abstract fun sensorLab(impl: SensorLabImpl): SensorLab
     @Binds abstract fun storageAnalyzer(impl: StorageAnalyzerImpl): StorageAnalyzer
     @Binds abstract fun documentWriter(impl: DocumentWriterImpl): DocumentWriter
+
+    // 1.11: DEVELOPER_MODE
+    @Binds abstract fun logRepository(impl: LogRepositoryImpl): LogRepository
+    @Binds abstract fun appLog(impl: LogRepositoryImpl): AppLog
+    @Binds abstract fun appInspectorRepository(impl: AppInspectorRepositoryImpl): AppInspectorRepository
+    @Binds abstract fun environmentRepository(impl: EnvironmentRepositoryImpl): EnvironmentRepository
 }

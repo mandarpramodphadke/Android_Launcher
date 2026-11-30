@@ -19,6 +19,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.EventNote
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Checklist
+import androidx.compose.material.icons.rounded.DeveloperMode
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.Memory
 import androidx.compose.material.icons.rounded.NotificationsActive
@@ -79,6 +80,7 @@ val LauncherTool.icon: ImageVector
         LauncherTool.WIDGETS -> Icons.Rounded.Widgets
         LauncherTool.SETTINGS -> Icons.Rounded.Settings
         LauncherTool.SYSTEM_INFO -> Icons.Rounded.Memory
+        LauncherTool.ANDROID_LAB -> Icons.Rounded.DeveloperMode
     }
 
 /** A launcher feature drawn like an app icon: the theme's primary colours and a symbol. */

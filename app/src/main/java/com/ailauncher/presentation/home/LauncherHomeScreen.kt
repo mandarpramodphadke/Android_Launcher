@@ -172,6 +172,9 @@ fun LauncherHomeScreen(
     onOpenTodos: () -> Unit = onOpenPlanner,
     /** The System info page (null when this build doesn't have it). */
     onOpenSystemInfo: (() -> Unit)? = null,
+    /** DEVELOPER_MODE: Android Lab, and its App Inspector for one app (null when this build doesn't have it). */
+    onOpenAndroidLab: (() -> Unit)? = null,
+    onInspectApp: ((String) -> Unit)? = null,
     /** Panels build: show the assistant (and send a prompt) from outside, e.g. a share or the planner. */
     chatRequest: ChatRequest? = null,
     onChatRequestHandled: () -> Unit = {},
@@ -636,6 +639,7 @@ fun LauncherHomeScreen(
             LauncherTool.WIDGETS -> showWidgetPicker = true
             LauncherTool.SETTINGS -> onOpenSettings()
             LauncherTool.SYSTEM_INFO -> openSystemInfo?.invoke()
+            LauncherTool.ANDROID_LAB -> onOpenAndroidLab?.invoke()
         }
     }
 
@@ -650,6 +654,7 @@ fun LauncherHomeScreen(
         onCreateFolder = { folderEdit = FolderEdit() },
         onOpenPlanner = onOpenPlanner,
         onOpenPrivateSpace = ::openPrivateSpace,
+        onOpenAndroidLab = onOpenAndroidLab,
     )
 
     Box(
@@ -877,6 +882,7 @@ fun LauncherHomeScreen(
             folders = folderList,
             onCreateFolder = { folderEdit = FolderEdit(initialSelection = listOf(target.app.packageName)) },
             onRemoveFromHome = target.item?.let { item -> { viewModel.removeItem(item) } },
+            onInspect = onInspectApp?.let { inspect -> { inspect(target.app.packageName) } },
         )
     }
 

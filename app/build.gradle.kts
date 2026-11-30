@@ -62,8 +62,8 @@ android {
         applicationId = "com.ailauncher"
         minSdk = libs.versions.minSdk.get().toInt()
         targetSdk = libs.versions.targetSdk.get().toInt()
-        versionCode = 13
-        versionName = "1.10.0"
+        versionCode = 14
+        versionName = "1.11.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables.useSupportLibrary = true
@@ -123,6 +123,8 @@ android {
     // and apps it leaves out).
     // 1.10: SYSTEM_DASHBOARD (the System info page as a device dashboard: per-module pages, live
     // graphs, battery and temperature history, storage analyser, sensor lab, diagnostic reports).
+    // 1.11: DEVELOPER_MODE (Android Lab: System Explorer, App Inspector, Log Center, Android
+    // Environment).
     flavorDimensions += "distribution"
     productFlavors {
         create("full") {
@@ -148,6 +150,7 @@ android {
             buildConfigField("boolean", "DOCK_AND_GRID", "true")
             buildConfigField("boolean", "NOTIFICATION_CONTROLS", "true")
             buildConfigField("boolean", "SYSTEM_DASHBOARD", "true")
+            buildConfigField("boolean", "DEVELOPER_MODE", "true")
         }
         create("play") {
             dimension = "distribution"
@@ -174,6 +177,7 @@ android {
             buildConfigField("boolean", "DOCK_AND_GRID", "false")
             buildConfigField("boolean", "NOTIFICATION_CONTROLS", "false")
             buildConfigField("boolean", "SYSTEM_DASHBOARD", "false")
+            buildConfigField("boolean", "DEVELOPER_MODE", "false")
         }
     }
 

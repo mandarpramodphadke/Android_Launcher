@@ -2,16 +2,17 @@ package com.ailauncher.presentation.folders
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.ailauncher.BuildConfig
+import com.ailauncher.domain.home.SmartFolderEngine
+import com.ailauncher.domain.home.smartFolderSnapshot
 import com.ailauncher.domain.model.AppInfo
 import com.ailauncher.domain.model.CustomFolder
 import com.ailauncher.domain.model.FolderAccent
 import com.ailauncher.domain.model.FolderRule
 import com.ailauncher.domain.model.LauncherTool
 import com.ailauncher.domain.model.UsageSnapshot
-import com.ailauncher.domain.home.SmartFolderEngine
-import com.ailauncher.domain.home.smartFolderSnapshot
-import com.ailauncher.domain.repository.AppUsageRepository
 import com.ailauncher.domain.repository.AppRepository
+import com.ailauncher.domain.repository.AppUsageRepository
 import com.ailauncher.domain.repository.DockRepository
 import com.ailauncher.domain.repository.FolderRepository
 import com.ailauncher.domain.repository.HomeLayoutRepository
@@ -20,9 +21,9 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
@@ -122,7 +123,7 @@ class FoldersViewModel @Inject constructor(
     /** How many apps (or tools) a folder with [rule] would hold right now. */
     fun previewCount(rule: FolderRule): Int =
         if (rule == FolderRule.LauncherTools) {
-            LauncherTool.entries.size
+            LauncherTool.entries.count { (it != LauncherTool.SYSTEM_INFO || BuildConfig.SYSTEM_INFO) && (it != LauncherTool.ANDROID_LAB || BuildConfig.DEVELOPER_MODE) }
         } else {
             SmartFolderEngine.packages(rule, allApps.value, previewUsage.value, System.currentTimeMillis()).size
         }

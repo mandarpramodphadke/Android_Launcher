@@ -14,6 +14,8 @@ data class SystemDetails(
     val sensors: List<SensorDetails>,
     /** Notable hardware features ("NFC", "Fingerprint", …). */
     val features: List<String>,
+    /** DEVELOPER_MODE: every feature the phone declares ("android.hardware.nfc", …). */
+    val allFeatures: List<String> = emptyList(),
 )
 
 data class DeviceDetails(
@@ -34,6 +36,13 @@ data class DeviceDetails(
     val abis: List<String>,
     val javaVm: String?,
     val mediaPerformanceClass: Int?,
+    /** DEVELOPER_MODE (System Explorer): build details shared by every phone on this build. */
+    val fingerprint: String? = null,
+    val buildType: String? = null,
+    val buildTags: String? = null,
+    val incremental: String? = null,
+    val buildTimeMillis: Long? = null,
+    val radioVersion: String? = null,
 )
 
 /** One group of identical cores, e.g. 4 × Cortex-A510 up to 2.0 GHz. */

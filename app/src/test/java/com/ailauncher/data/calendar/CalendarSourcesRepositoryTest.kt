@@ -7,6 +7,7 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.ailauncher.data.local.AppDatabase
 import com.ailauncher.data.reminders.CalendarDataSource
+import com.ailauncher.domain.lab.AppLog
 import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
@@ -26,7 +27,7 @@ class CalendarSourcesRepositoryTest {
 
     private val context = ApplicationProvider.getApplicationContext<Application>()
     private val db = Room.inMemoryDatabaseBuilder(context, AppDatabase::class.java).allowMainThreadQueries().build()
-    private val repository = CalendarSourcesRepositoryImpl(context, db.calendarFeedDao(), CalendarDataSource(context), OkHttpClient())
+    private val repository = CalendarSourcesRepositoryImpl(context, db.calendarFeedDao(), CalendarDataSource(context), OkHttpClient(), AppLog.NONE)
 
     @After
     fun tearDown() = db.close()

@@ -211,6 +211,8 @@ data class LauncherSettings(
     val batteryHistory: Boolean = false,
     /** SYSTEM_DASHBOARD: a notification when the phone overheats (opt-in). */
     val overheatWarnings: Boolean = false,
+    /** DEVELOPER_MODE: keep the Log Center's technical log (on the phone, bounded). */
+    val technicalLogs: Boolean = true,
 ) {
     companion object {
         const val DEFAULT_CHAT_DIM = 0.55f

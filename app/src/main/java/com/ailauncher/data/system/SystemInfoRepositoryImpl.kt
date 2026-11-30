@@ -106,6 +106,7 @@ class SystemInfoRepositoryImpl @Inject constructor(
                 cameras = runCatching { cameras() }.getOrDefault(emptyList()),
                 sensors = runCatching { sensors() }.getOrDefault(emptyList()),
                 features = runCatching { features() }.getOrDefault(emptyList()),
+                allFeatures = runCatching { allFeatures() }.getOrDefault(emptyList()),
             )
         }.also { cachedDetails = it }
     }
@@ -206,6 +207,12 @@ class SystemInfoRepositoryImpl @Inject constructor(
         abis = Build.SUPPORTED_ABIS.toList(),
         javaVm = System.getProperty("java.vm.version")?.let { "ART $it" },
         mediaPerformanceClass = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) Build.VERSION.MEDIA_PERFORMANCE_CLASS.takeIf { it > 0 } else null,
+        fingerprint = Build.FINGERPRINT.known(),
+        buildType = Build.TYPE.known(),
+        buildTags = Build.TAGS.known(),
+        incremental = Build.VERSION.INCREMENTAL.known(),
+        buildTimeMillis = Build.TIME.takeIf { it > 0 },
+        radioVersion = Build.getRadioVersion().known(),
     )
 
     private fun String?.known(): String? = this?.trim()?.takeIf { it.isNotEmpty() && !it.equals("unknown", ignoreCase = true) }
@@ -495,6 +502,12 @@ class SystemInfoRepositoryImpl @Inject constructor(
                 streams = sensor.reportingMode != Sensor.REPORTING_MODE_ONE_SHOT && sensor.reportingMode != Sensor.REPORTING_MODE_SPECIAL_TRIGGER,
             )
         }.distinctBy { it.name to it.type }
+    }
+
+    /** Every declared feature, with its version where it has one ("android.hardware.vulkan.level 1"). */
+    private fun allFeatures(): List<String> {
+        val available: Array<FeatureInfo>? = context.packageManager.systemAvailableFeatures
+        return available.orEmpty().map { f -> f.name ?: "OpenGL ES ${f.glEsVersion}" }.distinct().sorted()
     }
 
     private fun features(): List<String> {

@@ -39,6 +39,7 @@ import androidx.compose.material.icons.automirrored.rounded.ViewList
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Checklist
+import androidx.compose.material.icons.rounded.DeveloperMode
 import androidx.compose.material.icons.rounded.Folder
 import androidx.compose.material.icons.rounded.GridView
 import androidx.compose.material.icons.rounded.Lock
@@ -72,6 +73,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
@@ -104,10 +106,15 @@ class DrawerCallbacks(
     val onCreateFolder: () -> Unit = {},
     val onOpenPrivateSpace: () -> Unit = {},
     val onOpenPlanner: () -> Unit = {},
+    /** DEVELOPER_MODE: searching "lab", "developer" or "logs" offers Android Lab. */
+    val onOpenAndroidLab: (() -> Unit)? = null,
 )
 
 /** Searching for the launcher's own planner ("todo", "planner", "tasks") offers it first. */
 private val PLANNER_QUERY = Regex("""^(to-?do|todo|plan|task|agenda|sched)""", RegexOption.IGNORE_CASE)
+
+/** DEVELOPER_MODE: "android lab", "developer", "dev mode", "logs", "inspect". */
+private val LAB_QUERY = Regex("""^(android ?lab|lab\b|dev(eloper)?\b|dev ?mode|logs?\b|log center|inspect)""", RegexOption.IGNORE_CASE)
 
 /**
  * The app drawer's visible content: drag handle, search, tabs (A–Z, AI Smart Categories, Custom
@@ -248,11 +255,18 @@ private fun SuggestedRow(state: DrawerUiState, callbacks: DrawerCallbacks) {
 
 @Composable
 private fun SearchResults(state: DrawerUiState, query: String, current: Boolean, minimal: Boolean, callbacks: DrawerCallbacks) {
-    val planner = PLANNER_QUERY.containsMatchIn(query.trim())
+    // The launcher's own pages that match the search, shown above the apps.
+    val shortcuts = buildList {
+        if (PLANNER_QUERY.containsMatchIn(query.trim())) add(DrawerShortcut("planner", Icons.Rounded.Checklist, "To-dos & planner", "Your lists and today's time blocks", callbacks.onOpenPlanner))
+        val lab = callbacks.onOpenAndroidLab
+        if (lab != null && LAB_QUERY.containsMatchIn(query.trim())) {
+            add(DrawerShortcut("lab", Icons.Rounded.DeveloperMode, "Android Lab", "Developer Mode: System Explorer, App Inspector, Log Center", lab))
+        }
+    }
     if (state.searchResults.isEmpty()) {
         if (!current) return
-        if (planner) {
-            PlannerShortcut(callbacks.onOpenPlanner, Modifier.padding(12.dp))
+        if (shortcuts.isNotEmpty()) {
+            Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) { shortcuts.forEach { ShortcutCard(it) } }
             return
         }
         Box(Modifier.fillMaxSize().padding(32.dp), contentAlignment = Alignment.TopCenter) {
@@ -262,7 +276,7 @@ private fun SearchResults(state: DrawerUiState, query: String, current: Boolean,
     }
     if (minimal) {
         LazyColumn(contentPadding = PaddingValues(8.dp), modifier = Modifier.fillMaxSize().navigationBarsPadding()) {
-            if (planner) item(key = "planner") { PlannerShortcut(callbacks.onOpenPlanner) }
+            items(shortcuts, key = { it.key }) { ShortcutCard(it, Modifier.padding(bottom = 8.dp)) }
             items(state.searchResults, key = { it.componentKey }) { app ->
                 AppListRow(app = app, onClick = { bounds -> callbacks.onLaunch(app, bounds) }, onLongClick = { callbacks.onLongPress(app) }, showIcon = false)
             }
@@ -274,7 +288,7 @@ private fun SearchResults(state: DrawerUiState, query: String, current: Boolean,
         contentPadding = PaddingValues(12.dp),
         modifier = Modifier.fillMaxSize().navigationBarsPadding(),
     ) {
-        if (planner) item(key = "planner", span = { GridItemSpan(maxLineSpan) }) { PlannerShortcut(callbacks.onOpenPlanner, Modifier.padding(bottom = 8.dp)) }
+        items(shortcuts, key = { it.key }, span = { GridItemSpan(maxLineSpan) }) { ShortcutCard(it, Modifier.padding(bottom = 8.dp)) }
         items(state.searchResults, key = { it.componentKey }) { app ->
             AppGridTile(
                 app = app,
@@ -631,17 +645,25 @@ private fun CategorizationBanner(state: DrawerUiState, onOrganize: () -> Unit) {
 /** The launcher's own To-dos & Daily Planner screen. */
 @Composable
 private fun PlannerShortcut(onClick: () -> Unit, modifier: Modifier = Modifier) {
+    ShortcutCard(DrawerShortcut("planner", Icons.Rounded.Checklist, "To-dos & planner", "Your lists and today's time blocks", onClick), modifier)
+}
+
+/** One of the launcher's own pages, offered by the drawer's search. */
+private class DrawerShortcut(val key: String, val icon: ImageVector, val title: String, val subtitle: String, val onClick: () -> Unit)
+
+@Composable
+private fun ShortcutCard(shortcut: DrawerShortcut, modifier: Modifier = Modifier) {
     Card(
-        onClick = onClick,
+        onClick = shortcut.onClick,
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer, contentColor = MaterialTheme.colorScheme.onSecondaryContainer),
         modifier = modifier.fillMaxWidth(),
     ) {
         Row(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-            Icon(Icons.Rounded.Checklist, null)
+            Icon(shortcut.icon, null)
             Spacer(Modifier.width(14.dp))
             Column(Modifier.weight(1f)) {
-                Text("To-dos & planner", style = MaterialTheme.typography.titleMedium)
-                Text("Your lists and today's time blocks", style = MaterialTheme.typography.bodySmall)
+                Text(shortcut.title, style = MaterialTheme.typography.titleMedium)
+                Text(shortcut.subtitle, style = MaterialTheme.typography.bodySmall)
             }
         }
     }

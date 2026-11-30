@@ -99,6 +99,8 @@ fun SettingsScreen(
     onOpenLicenses: () -> Unit = {},
     /** Calendars the assistant reads (full version until it reaches Google Play). */
     onOpenCalendars: (() -> Unit)? = null,
+    /** DEVELOPER_MODE: Android Lab (null when this build doesn't have it). */
+    onOpenAndroidLab: (() -> Unit)? = null,
     viewModel: SettingsViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -538,6 +540,17 @@ fun SettingsScreen(
             }
 
             // ---------------------------------------------------------------- Backup
+            if (onOpenAndroidLab != null) {
+                item { SectionTitle("Developer Mode") }
+                item {
+                    ActionSetting(
+                        "Android Lab",
+                        "System Explorer, App Inspector, Log Center and Android Environment",
+                        onClick = onOpenAndroidLab,
+                    )
+                }
+            }
+
             item { SectionTitle("Backup & restore") }
             item {
                 ActionSetting("Export encrypted backup", "Settings, dock, hidden apps, AI categories and memories, to a file you choose") {

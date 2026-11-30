@@ -132,6 +132,11 @@ import com.ailauncher.presentation.home.HomeContent
 import com.ailauncher.presentation.home.HomeUiState
 import com.ailauncher.presentation.home.InstantResults
 import com.ailauncher.presentation.home.LauncherWidgetData
+import com.ailauncher.presentation.lab.AndroidLabContent
+import com.ailauncher.presentation.lab.AppInspectorActions
+import com.ailauncher.presentation.lab.AppInspectorContent
+import com.ailauncher.presentation.lab.LogCenterContent
+import com.ailauncher.presentation.lab.SectionsContent
 import com.ailauncher.presentation.settings.ActionSetting
 import com.ailauncher.presentation.settings.SectionTitle
 import com.ailauncher.presentation.settings.SwitchSetting
@@ -286,6 +291,16 @@ class ThemeScreenshotTest {
                 })
                 add(Shot("dashboard-storage-amoled") { Storage(settings(AppTheme.AMOLED)) })
                 add(Shot("dashboard-sensors-material-you-light") { Sensors(settings(AppTheme.MATERIAL_YOU, ThemeMode.LIGHT)) })
+            }
+
+            // 1.11 (full version): Android Lab.
+            if (BuildConfig.DEVELOPER_MODE) {
+                add(Shot("lab-hub-material-you-dark") { Lab(settings(AppTheme.MATERIAL_YOU, ThemeMode.DARK)) { AndroidLabContent(it) {} } })
+                add(Shot("lab-app-inspector-classic-light") { Lab(settings(AppTheme.CLASSIC, ThemeMode.LIGHT)) { AppInspectorContent(LabFixture.inspector, it, AppInspectorActions()) } })
+                add(Shot("lab-log-center-amoled") {
+                    Lab(settings(AppTheme.AMOLED)) { LogCenterContent(LabFixture.logs, it, {}, {}, {}, {}, {}) }
+                })
+                add(Shot("lab-environment-colourful-light") { Lab(settings(AppTheme.COLORFUL, ThemeMode.LIGHT)) { SectionsContent(LabFixture.environment, it) } })
             }
 
             // 1.9 (full version): the notification digest's controls.
@@ -629,6 +644,13 @@ class ThemeScreenshotTest {
                     onStop = {},
                 )
             }
+        }
+    }
+
+    @Composable
+    private fun Lab(settings: LauncherSettings, content: @Composable (PaddingValues) -> Unit) {
+        AiLauncherTheme(settings) {
+            Surface(color = MaterialTheme.colorScheme.surface, modifier = Modifier.fillMaxSize()) { content(PaddingValues(top = 32.dp)) }
         }
     }
 

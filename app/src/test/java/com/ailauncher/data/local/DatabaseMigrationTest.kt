@@ -5,6 +5,7 @@ import android.database.sqlite.SQLiteDatabase
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.ailauncher.data.local.entity.AppLogEntity
 import com.ailauncher.data.local.entity.CalendarFeedEntity
 import com.ailauncher.data.local.entity.CustomFolderEntity
 import com.ailauncher.data.local.entity.FeedEventEntity
@@ -222,6 +223,36 @@ class DatabaseMigrationTest {
             assertThat(history.latest()?.levelPercent).isEqualTo(70)
             history.clear()
             assertThat(history.samples.first()).isEmpty()
+        } finally {
+            db.close()
+        }
+    }
+
+    @Test
+    fun migratesVersion6ToVersion7AddingTheLogCenter() = runTest {
+        dbFile.parentFile?.mkdirs()
+        SQLiteDatabase.openOrCreateDatabase(dbFile, null).use { db ->
+            createTables(db, 6)
+            db.execSQL("INSERT INTO battery_samples (takenAt, level, charging, plugged, temperatureC, voltageMv, currentMa, thermalLevel) VALUES (5, 80, 0, NULL, 30.5, 4000, NULL, 0)")
+            db.version = 6
+        }
+        val db = Room.databaseBuilder(context, AppDatabase::class.java, dbFile.absolutePath)
+            .addMigrations(*AppDatabase.MIGRATIONS)
+            .allowMainThreadQueries()
+            .build()
+        try {
+            // The battery history is kept.
+            assertThat(db.batteryHistoryDao().latest()?.level).isEqualTo(80)
+            val logs = db.appLogDao()
+            logs.insertAll((1..120).map { AppLogEntity(at = it * 1_000L, level = "INFO", category = "AI", message = "entry $it") })
+            // The store keeps the newest entries and drops old ones.
+            logs.keepNewest(100)
+            assertThat(logs.count()).isEqualTo(100)
+            assertThat(logs.observeNewest(1).first().single().message).isEqualTo("entry 120")
+            logs.purgeOlderThan(110_000)
+            assertThat(logs.count()).isEqualTo(11)
+            logs.clear()
+            assertThat(logs.count()).isEqualTo(0)
         } finally {
             db.close()
         }

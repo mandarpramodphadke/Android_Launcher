@@ -82,6 +82,7 @@ internal object SettingsKeys {
     val DASHBOARD_REFRESH_MILLIS = intPreferencesKey("dashboard_refresh_millis")
     val BATTERY_HISTORY = booleanPreferencesKey("battery_history")
     val OVERHEAT_WARNINGS = booleanPreferencesKey("overheat_warnings")
+    val TECHNICAL_LOGS = booleanPreferencesKey("technical_logs")
 
     val CONTEXT_SIZE = intPreferencesKey("model_context_size")
     val THREADS = intPreferencesKey("model_threads")
@@ -166,6 +167,7 @@ internal fun Preferences.toLauncherSettings(): LauncherSettings {
             ?: defaults.dashboardRefreshMillis,
         batteryHistory = this[SettingsKeys.BATTERY_HISTORY] ?: defaults.batteryHistory,
         overheatWarnings = this[SettingsKeys.OVERHEAT_WARNINGS] ?: defaults.overheatWarnings,
+        technicalLogs = this[SettingsKeys.TECHNICAL_LOGS] ?: defaults.technicalLogs,
     )
 }
 
@@ -237,6 +239,7 @@ internal fun MutablePreferences.writeLauncherSettings(s: LauncherSettings) {
     this[SettingsKeys.DASHBOARD_REFRESH_MILLIS] = s.dashboardRefreshMillis
     this[SettingsKeys.BATTERY_HISTORY] = s.batteryHistory
     this[SettingsKeys.OVERHEAT_WARNINGS] = s.overheatWarnings
+    this[SettingsKeys.TECHNICAL_LOGS] = s.technicalLogs
 }
 
 internal fun Preferences.toModelConfig(): ModelConfig {

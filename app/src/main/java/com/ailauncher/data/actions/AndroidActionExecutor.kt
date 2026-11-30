@@ -3,6 +3,7 @@ package com.ailauncher.data.actions
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
+import android.os.SystemClock
 import android.provider.AlarmClock
 import com.ailauncher.domain.action.ActionExecutor
 import com.ailauncher.domain.action.ActionResult
@@ -11,6 +12,8 @@ import com.ailauncher.domain.action.LauncherNavigator
 import com.ailauncher.domain.ai.DeviceSetting
 import com.ailauncher.domain.ai.MemoryAction
 import com.ailauncher.domain.ai.ToolCommand
+import com.ailauncher.domain.lab.AppLog
+import com.ailauncher.domain.lab.LogCategory
 import com.ailauncher.domain.model.AppInfo
 import com.ailauncher.domain.model.CategorySource
 import com.ailauncher.domain.model.CustomFolder
@@ -42,6 +45,7 @@ import java.time.format.FormatStyle
 import java.util.Calendar
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlin.coroutines.cancellation.CancellationException
 import kotlin.math.roundToInt
 
 /** Maps validated [ToolCommand]s onto Android system APIs. */
@@ -60,9 +64,30 @@ class AndroidActionExecutor @Inject constructor(
     private val models: ModelRepository,
     private val settings: SettingsRepository,
     private val memories: MemoryRepository,
+    private val appLog: AppLog,
 ) : ActionExecutor {
 
-    override suspend fun execute(command: ToolCommand): ActionResult = when (command) {
+    /** Runs a tool. The Log Center gets its name, outcome and time, never its arguments. */
+    override suspend fun execute(command: ToolCommand): ActionResult {
+        val started = SystemClock.elapsedRealtime()
+        val result = try {
+            dispatch(command)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            appLog.error(LogCategory.TOOL, "${command.toolName} threw", e)
+            throw e
+        }
+        val millis = SystemClock.elapsedRealtime() - started
+        if (result.success) {
+            appLog.info(LogCategory.TOOL, "${command.toolName}: done in $millis ms")
+        } else {
+            appLog.warn(LogCategory.TOOL, "${command.toolName}: not done ($millis ms)")
+        }
+        return result
+    }
+
+    private suspend fun dispatch(command: ToolCommand): ActionResult = when (command) {
         is ToolCommand.SetAlarm -> setAlarm(command)
         is ToolCommand.SetTimer -> setTimer(command)
         is ToolCommand.CreateReminder -> createReminder(command)

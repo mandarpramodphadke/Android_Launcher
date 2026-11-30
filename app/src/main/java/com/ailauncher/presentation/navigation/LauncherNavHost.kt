@@ -1,9 +1,5 @@
 package com.ailauncher.presentation.navigation
 
-import com.ailauncher.BuildConfig
-import com.ailauncher.presentation.system.SystemInfoScreen
-import com.ailauncher.presentation.calendars.CalendarsScreen
-import com.ailauncher.presentation.home.ChatRequest
 import androidx.compose.animation.AnimatedContentTransitionScope
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
@@ -33,12 +29,22 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
+import com.ailauncher.BuildConfig
 import com.ailauncher.domain.action.LauncherDestination
 import com.ailauncher.presentation.HomePress
+import com.ailauncher.presentation.calendars.CalendarsScreen
 import com.ailauncher.presentation.chat.AiChatScreen
 import com.ailauncher.presentation.components.LocalNavAnimatedVisibilityScope
 import com.ailauncher.presentation.components.LocalSharedTransitionScope
+import com.ailauncher.presentation.home.ChatRequest
 import com.ailauncher.presentation.home.LauncherHomeScreen
+import com.ailauncher.presentation.lab.AndroidLabScreen
+import com.ailauncher.presentation.lab.AppInspectorScreen
+import com.ailauncher.presentation.lab.AppListScreen
+import com.ailauncher.presentation.lab.EnvironmentScreen
+import com.ailauncher.presentation.lab.LabPage
+import com.ailauncher.presentation.lab.LogCenterScreen
+import com.ailauncher.presentation.lab.SystemExplorerScreen
 import com.ailauncher.presentation.legal.LicensesScreen
 import com.ailauncher.presentation.legal.PrivacyPolicyScreen
 import com.ailauncher.presentation.model.ModelDownloadScreen
@@ -46,6 +52,7 @@ import com.ailauncher.presentation.onboarding.OnboardingScreen
 import com.ailauncher.presentation.planner.PlannerScreen
 import com.ailauncher.presentation.planner.PlannerTab
 import com.ailauncher.presentation.settings.SettingsScreen
+import com.ailauncher.presentation.system.SystemInfoScreen
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.serialization.Serializable
@@ -71,6 +78,19 @@ import kotlinx.serialization.Serializable
 /** Battery, memory, storage, CPU, GPU and device details: the page after the AI chat. */
 @Serializable data object SystemInfoRoute
 
+/** DEVELOPER_MODE (1.11): Android Lab and its pages. */
+@Serializable data object AndroidLabRoute
+
+@Serializable data object LabSystemRoute
+
+@Serializable data object LabAppsRoute
+
+@Serializable data class LabAppRoute(val packageName: String)
+
+@Serializable data object LabLogsRoute
+
+@Serializable data object LabEnvironmentRoute
+
 /** To-dos & Daily Planner. [tab] is a [PlannerTab] name. */
 @Serializable data class PlannerRoute(val tab: String = PlannerTab.PLAN.name)
 
@@ -86,6 +106,17 @@ fun LauncherNavHost(
     // The page after the AI chat (full version until it reaches Google Play).
     val openSystemInfo: (() -> Unit)? = if (BuildConfig.SYSTEM_INFO) {
         { navController.navigate(SystemInfoRoute) { launchSingleTop = true } }
+    } else {
+        null
+    }
+    // Android Lab (DEVELOPER_MODE, full version until it reaches Google Play).
+    val openAndroidLab: (() -> Unit)? = if (BuildConfig.DEVELOPER_MODE) {
+        { navController.navigate(AndroidLabRoute) { launchSingleTop = true } }
+    } else {
+        null
+    }
+    val inspectApp: ((String) -> Unit)? = if (BuildConfig.DEVELOPER_MODE) {
+        { packageName -> navController.navigate(LabAppRoute(packageName)) { launchSingleTop = true } }
     } else {
         null
     }
@@ -185,6 +216,8 @@ fun LauncherNavHost(
                             onOpenPlanner = { navController.navigate(PlannerRoute()) { launchSingleTop = true } },
                             onOpenTodos = { navController.navigate(PlannerRoute(PlannerTab.TODOS.name)) { launchSingleTop = true } },
                             onOpenSystemInfo = openSystemInfo,
+                            onOpenAndroidLab = openAndroidLab,
+                            onInspectApp = inspectApp,
                             chatRequest = chatRequest,
                             onChatRequestHandled = { chatRequest = null },
                             onOpenModelSetup = { navController.navigate(ModelSetupRoute()) },
@@ -223,6 +256,7 @@ fun LauncherNavHost(
                         } else {
                             null
                         },
+                        onOpenAndroidLab = openAndroidLab,
                     )
                 }
 
@@ -232,6 +266,38 @@ fun LauncherNavHost(
 
                 composable<SystemInfoRoute>(enterTransition = slideFromEnd, popExitTransition = slideToEnd) {
                     SystemInfoScreen(onBack = { navController.popBackStack() })
+                }
+
+                if (BuildConfig.DEVELOPER_MODE) {
+                    composable<AndroidLabRoute>(enterTransition = slideFromEnd, popExitTransition = slideToEnd) {
+                        AndroidLabScreen(
+                            onBack = { navController.popBackStack() },
+                            onOpen = { page ->
+                                val route: Any = when (page) {
+                                    LabPage.SYSTEM -> LabSystemRoute
+                                    LabPage.APPS -> LabAppsRoute
+                                    LabPage.LOGS -> LabLogsRoute
+                                    LabPage.ENVIRONMENT -> LabEnvironmentRoute
+                                }
+                                navController.navigate(route) { launchSingleTop = true }
+                            },
+                        )
+                    }
+                    composable<LabSystemRoute>(enterTransition = slideFromEnd, popExitTransition = slideToEnd) {
+                        SystemExplorerScreen(onBack = { navController.popBackStack() })
+                    }
+                    composable<LabAppsRoute>(enterTransition = slideFromEnd, popExitTransition = slideToEnd) {
+                        AppListScreen(onBack = { navController.popBackStack() }, onOpenApp = { navController.navigate(LabAppRoute(it)) })
+                    }
+                    composable<LabAppRoute>(enterTransition = slideFromEnd, popExitTransition = slideToEnd) { entry ->
+                        AppInspectorScreen(packageName = entry.toRoute<LabAppRoute>().packageName, onBack = { navController.popBackStack() })
+                    }
+                    composable<LabLogsRoute>(enterTransition = slideFromEnd, popExitTransition = slideToEnd) {
+                        LogCenterScreen(onBack = { navController.popBackStack() })
+                    }
+                    composable<LabEnvironmentRoute>(enterTransition = slideFromEnd, popExitTransition = slideToEnd) {
+                        EnvironmentScreen(onBack = { navController.popBackStack() })
+                    }
                 }
 
                 composable<PrivacyPolicyRoute>(enterTransition = slideFromEnd, popExitTransition = slideToEnd) {
