@@ -805,6 +805,22 @@ build/host/llm_host_harness --model /path/to/model.gguf app/build/prompt-fixture
 
 ## Verification performed
 
+1.9.0 (both versions; the notification controls in the full version):
+
+- `assembleFullRelease` builds a **20.4 MB APK** (1.8.1: 24.1 MB), version 1.9.0 (12), signed with
+  the same key, 16 KB aligned. Its manifest has no Firebase, Google Play services or Credential
+  Manager entry left. Two permissions are gone, both added by removed libraries:
+  `READ_GSERVICES` and `USE_FINGERPRINT` (Private Space uses the platform `BiometricPrompt`, which
+  needs only `USE_BIOMETRIC`). The Play build passes `verifyPlayReleasePlayPolicy`, and both pass
+  `verify…NoTracking` (225 libraries, none on the list). Zero Kotlin compiler warnings; lint is
+  clean on both versions except for `OldTargetApi`. **230 JVM unit tests pass on both versions**
+  (1 JNI host test skipped unless configured).
+- New tests: the backup rules and the manifest (`BackupRulesTest`), what the first start deletes
+  of the old sign-in (`LegacyCloudDataTest`), the digest rules with and without the controls
+  (`DigestRulesTest`), the new settings round trip, and two screenshots of the controls.
+- Not checked here: an upgrade from 1.8.1 on a phone that was signed in (the cleanup is covered
+  by unit tests on file names only), and a phone-to-phone transfer.
+
 1.8.0 (full version):
 
 - `assembleFullRelease` builds a **24.1 MB APK**, version 1.8.0 (10), signed with the same key,
