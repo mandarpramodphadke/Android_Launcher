@@ -303,25 +303,13 @@ object HealthReport {
             d.device.mediaPerformanceClass?.takeIf { it > 0 }?.let { put("media_performance_class", it) }
             put("gaming", gaming.verdict)
             putStrings("gaming_reasons", gaming.reasons)
-            // Last and named for what it is: replaying the model showed it reading "ai_speedups" as a gaming feature.
-            put("speedups_for_this_assistant_only", aiFeatures(d.cpu.features))
+            // No AI instruction sets here: replaying the model showed it calling them a gaming
+            // feature. The assistant's own speed is get_model_performance's (and Model Lab's) job.
         }
         return HealthReading("Gaming: ${gaming.verdict}", data)
     }
 
     // ================================================================================ helpers
-
-    /** The Arm instructions llama.cpp uses for faster on-device AI. */
-    fun aiFeatures(features: List<String>): String {
-        val set = features.map { it.lowercase() }.toSet()
-        val found = listOfNotNull(
-            "dot product (dotprod)".takeIf { "asimddp" in set || "dotprod" in set },
-            "int8 matrix (i8mm)".takeIf { "i8mm" in set },
-            "half floats (fp16)".takeIf { "fphp" in set || "asimdhp" in set },
-            "SVE".takeIf { "sve" in set },
-        )
-        return if (found.isEmpty()) "none found (on-device AI runs, just slower)" else found.joinToString(", ")
-    }
 
     private fun batteryLine(b: com.ailauncher.domain.model.BatteryStatus): String = listOfNotNull(
         b.levelPercent?.let { "$it%" },
