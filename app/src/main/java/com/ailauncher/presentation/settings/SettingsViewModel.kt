@@ -15,6 +15,8 @@ import com.ailauncher.data.system.DefaultLauncherHelper
 import com.ailauncher.data.system.LockMethod
 import com.ailauncher.data.system.SystemGestureController
 import com.ailauncher.domain.ai.LlmEngine
+import com.ailauncher.domain.memory.MemoryExport
+import com.ailauncher.domain.memory.MemoryRules
 import com.ailauncher.domain.model.AppInfo
 import com.ailauncher.domain.model.EngineState
 import com.ailauncher.domain.model.FileAccessLevel
@@ -54,6 +56,7 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
+import java.time.Instant
 import javax.inject.Inject
 
 data class SystemStatus(
@@ -127,6 +130,42 @@ class SettingsViewModel @Inject constructor(
 
     fun clearMemories() {
         viewModelScope.launch { memoryRepository.clear() }
+    }
+
+    /** AI_CORE: the user edited a memory. Secrets are refused here as when the assistant saves one. */
+    fun updateMemory(memory: Memory) {
+        viewModelScope.launch {
+            if (MemoryRules.isSecret(memory.text)) {
+                _messages.send("Passwords, PINs and card numbers aren't saved")
+            } else {
+                memoryRepository.update(memory)
+            }
+        }
+    }
+
+    /** AI_CORE: every memory as a JSON file the user chose (not encrypted; the file says so by its name). */
+    fun exportMemories(uri: Uri) = runBusy {
+        val memories = memoryRepository.all()
+        val json = MemoryExport.encode(memories, Instant.now().toString())
+        withContext(Dispatchers.IO) {
+            context.contentResolver.openOutputStream(uri, "wt")?.use { it.write(json.toByteArray()) }
+                ?: throw IllegalStateException("Cannot write the file")
+        }
+        if (memories.size == 1) "Exported 1 memory" else "Exported ${memories.size} memories"
+    }
+
+    /** AI_CORE: adds the memories in a file exported before; duplicates, secrets and expired ones are skipped. */
+    fun importMemories(uri: Uri) = runBusy {
+        val text = withContext(Dispatchers.IO) {
+            context.contentResolver.openInputStream(uri)?.use { it.readBytes().decodeToString() }
+                ?: throw IllegalStateException("Cannot read the file")
+        }
+        val memories = MemoryExport.decode(text) ?: throw IllegalArgumentException("That isn't an AI Launcher memories file")
+        when (val added = memoryRepository.import(memories)) {
+            0 -> "Nothing new to add"
+            1 -> "Added 1 memory"
+            else -> "Added $added memories"
+        }
     }
 
     /** Installed icon packs (full version: ICON_CUSTOMIZATION). */

@@ -6,6 +6,7 @@ import com.ailauncher.data.local.dao.AppDao
 import com.ailauncher.data.local.entity.AppAliasEntity
 import com.ailauncher.data.local.entity.AppCategoryEntity
 import com.ailauncher.data.local.entity.AppPrefsEntity
+import com.ailauncher.domain.memory.MemoryExport
 import com.ailauncher.domain.model.AppCategory
 import com.ailauncher.domain.model.CategorySource
 import com.ailauncher.domain.model.LauncherSettings
@@ -19,6 +20,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
+import java.time.Instant
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -36,6 +38,8 @@ data class BackupPayload(
     val aliases: List<AliasSnapshot>,
     /** What the assistant was asked to remember (1.8, ASSISTANT_MEMORY); empty in older backups. */
     val memories: List<String> = emptyList(),
+    /** AI_CORE (1.12): the same memories with category, importance and expiry ([MemoryExport] JSON). */
+    val memoryDetails: String? = null,
 )
 
 @Serializable
@@ -82,6 +86,7 @@ class BackupRepositoryImpl @Inject constructor(
             categories = appDao.allCategories().map { CategorySnapshot(it.packageName, it.category, it.source) },
             aliases = appDao.allAliases().map { AliasSnapshot(it.displayAlias, it.componentKey) },
             memories = if (BuildConfig.ASSISTANT_MEMORY) memoryRepository.all().map { it.text } else emptyList(),
+            memoryDetails = if (BuildConfig.AI_CORE) MemoryExport.encode(memoryRepository.all(), Instant.now().toString()) else null,
         )
         val envelope = BackupCrypto.encrypt(json.encodeToString(BackupPayload.serializer(), payload).toByteArray(), passphrase)
         json.encodeToString(BackupCrypto.Envelope.serializer(), envelope).toByteArray()
@@ -128,6 +133,11 @@ class BackupRepositoryImpl @Inject constructor(
             payload.aliases.map { AppAliasEntity(com.ailauncher.domain.search.FuzzyMatcher.normalize(it.alias), it.componentKey, it.alias) },
         )
         // Oldest first, so the restored memories keep their order; identical ones are kept once.
-        if (BuildConfig.ASSISTANT_MEMORY) payload.memories.asReversed().forEach { memoryRepository.remember(it) }
+        val detailed = if (BuildConfig.AI_CORE) payload.memoryDetails?.let(MemoryExport::decode) else null
+        if (detailed != null) {
+            memoryRepository.import(detailed.asReversed())
+        } else if (BuildConfig.ASSISTANT_MEMORY) {
+            payload.memories.asReversed().forEach { memoryRepository.remember(it) }
+        }
     }
 }

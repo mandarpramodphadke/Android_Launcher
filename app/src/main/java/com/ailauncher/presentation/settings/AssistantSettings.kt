@@ -1,5 +1,6 @@
 package com.ailauncher.presentation.settings
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -48,7 +49,11 @@ internal fun LazyListScope.assistantExtrasSettings(
         item {
             SwitchSetting(
                 "Memory",
-                "Say \"remember my car is on level 3\" and the assistant uses it in later answers. Kept on this phone.",
+                if (BuildConfig.AI_CORE) {
+                    "Say \"remember my car is on level 3\" and the assistant uses it when a question needs it. Temporary things expire by themselves. Kept on this phone."
+                } else {
+                    "Say \"remember my car is on level 3\" and the assistant uses it in later answers. Kept on this phone."
+                },
                 settings.assistantMemory,
             ) { on -> onUpdate { it.copy(assistantMemory = on) } }
         }
@@ -57,8 +62,8 @@ internal fun LazyListScope.assistantExtrasSettings(
                 "Saved memories",
                 when (memories.size) {
                     0 -> "Nothing saved yet"
-                    1 -> "1 saved · tap to see or delete"
-                    else -> "${memories.size} saved · tap to see or delete"
+                    1 -> if (BuildConfig.AI_CORE) "1 saved · tap to see, edit or export" else "1 saved · tap to see or delete"
+                    else -> if (BuildConfig.AI_CORE) "${memories.size} saved · tap to see, edit or export" else "${memories.size} saved · tap to see or delete"
                 },
                 onClick = onShowMemories,
             )
@@ -88,10 +93,23 @@ internal fun LazyListScope.assistantExtrasSettings(
     }
 }
 
-/** Everything the assistant remembers, newest first, each one deletable. */
+/**
+ * Everything the assistant remembers, newest first, each one deletable. With AI_CORE each memory
+ * also shows what it is about and when it expires, a tap edits it, and the list can be saved to or
+ * added from a JSON file ([onEdit], [onExport] and [onImport] are null without it).
+ */
 @Composable
-internal fun MemoriesSheet(memories: List<Memory>, onDelete: (Memory) -> Unit, onClear: () -> Unit, onDismiss: () -> Unit) {
+internal fun MemoriesSheet(
+    memories: List<Memory>,
+    onDelete: (Memory) -> Unit,
+    onClear: () -> Unit,
+    onDismiss: () -> Unit,
+    onEdit: ((Memory) -> Unit)? = null,
+    onExport: (() -> Unit)? = null,
+    onImport: (() -> Unit)? = null,
+) {
     var confirmClear by remember { mutableStateOf(false) }
+    var editing by remember { mutableStateOf<Memory?>(null) }
     ModalBottomSheet(onDismissRequest = onDismiss) {
         Column(Modifier.navigationBarsPadding().padding(horizontal = 20.dp).padding(bottom = 16.dp)) {
             Text("Saved memories", style = MaterialTheme.typography.titleLarge)
@@ -110,19 +128,39 @@ internal fun MemoriesSheet(memories: List<Memory>, onDelete: (Memory) -> Unit, o
             } else {
                 LazyColumn(Modifier.heightIn(max = 420.dp)) {
                     items(memories, key = { it.id }) { memory ->
-                        Row(Modifier.fillMaxWidth().padding(vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Text(memory.text, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+                        val rowModifier = if (onEdit != null) Modifier.clickable(onClickLabel = "Edit") { editing = memory } else Modifier
+                        Row(rowModifier.fillMaxWidth().padding(vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f)) {
+                                Text(memory.text, style = MaterialTheme.typography.bodyLarge)
+                                if (onEdit != null) {
+                                    Text(memoryDetails(memory), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
+                            }
                             IconButton(onClick = { onDelete(memory) }) { Icon(Icons.Rounded.Close, "Forget \"${memory.text}\"") }
                         }
                         HorizontalDivider()
                     }
                 }
-                Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.End) {
+            }
+            Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.End) {
+                onImport?.let { TextButton(onClick = it) { Text("Import") } }
+                if (memories.isNotEmpty()) {
+                    onExport?.let { TextButton(onClick = it) { Text("Export") } }
                     TextButton(onClick = { confirmClear = true }) { Text("Forget everything") }
                 }
             }
             Spacer(Modifier.padding(4.dp))
         }
+    }
+    editing?.let { memory ->
+        MemoryEditDialog(
+            memory = memory,
+            onSave = { edited ->
+                onEdit?.invoke(edited)
+                editing = null
+            },
+            onDismiss = { editing = null },
+        )
     }
     if (confirmClear) {
         AlertDialog(

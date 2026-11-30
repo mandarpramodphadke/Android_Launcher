@@ -5,6 +5,7 @@ import android.database.sqlite.SQLiteDatabase
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.ailauncher.data.llm.BenchmarkRepositoryImpl
 import com.ailauncher.data.local.entity.AppLogEntity
 import com.ailauncher.data.local.entity.CalendarFeedEntity
 import com.ailauncher.data.local.entity.CustomFolderEntity
@@ -15,7 +16,12 @@ import com.ailauncher.data.local.entity.PlannerBlockEntity
 import com.ailauncher.data.local.entity.TodoItemEntity
 import com.ailauncher.data.memory.MemoryRepositoryImpl
 import com.ailauncher.data.system.BatteryHistoryRepositoryImpl
+import com.ailauncher.domain.ai.BenchmarkResult
+import com.ailauncher.domain.memory.MemoryExport
 import com.ailauncher.domain.model.Memory
+import com.ailauncher.domain.model.MemoryCategory
+import com.ailauncher.domain.model.MemoryImportance
+import com.ailauncher.domain.model.MemorySave
 import com.ailauncher.domain.system.BatterySample
 import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.flow.first
@@ -253,6 +259,70 @@ class DatabaseMigrationTest {
             assertThat(logs.count()).isEqualTo(11)
             logs.clear()
             assertThat(logs.count()).isEqualTo(0)
+        } finally {
+            db.close()
+        }
+    }
+
+    @Test
+    fun migratesVersion7ToVersion8AddingMemoryDetailsAndBenchmarks() = runTest {
+        dbFile.parentFile?.mkdirs()
+        SQLiteDatabase.openOrCreateDatabase(dbFile, null).use { db ->
+            createTables(db, 7)
+            db.execSQL("INSERT INTO memories (id, text, createdAt) VALUES (1, 'My wife''s birthday is 4 March', 1000)")
+            db.execSQL("INSERT INTO app_logs (at, level, category, message) VALUES (5, 'INFO', 'AI', 'kept')")
+            db.version = 7
+        }
+        val db = Room.databaseBuilder(context, AppDatabase::class.java, dbFile.absolutePath)
+            .addMigrations(*AppDatabase.MIGRATIONS)
+            .allowMainThreadQueries()
+            .build()
+        try {
+            val memories = MemoryRepositoryImpl(db.memoryDao())
+            // Memories from 1.8-1.11 become normal notes that never expire, dated when they were saved.
+            val old = memories.all().single()
+            assertThat(old.text).isEqualTo("My wife's birthday is 4 March")
+            assertThat(old.category).isEqualTo(MemoryCategory.NOTE)
+            assertThat(old.importance).isEqualTo(MemoryImportance.NORMAL)
+            assertThat(old.expiresAt).isNull()
+            assertThat(old.updatedAt).isEqualTo(1000)
+            assertThat(db.appLogDao().count()).isEqualTo(1)
+
+            // Temporary facts expire; a contradicting fact replaces the old one; secrets are refused.
+            val parked = memories.save("I parked on level 3 today") as MemorySave.Saved
+            assertThat(parked.memory.category).isEqualTo(MemoryCategory.TEMPORARY)
+            assertThat(parked.memory.expiresAt).isNotNull()
+            val moved = memories.save("I parked on level 5 today") as MemorySave.Saved
+            assertThat(moved.replaced?.text).isEqualTo("I parked on level 3 today")
+            assertThat(memories.save("my bank PIN is 4512")).isEqualTo(MemorySave.RefusedSecret)
+            assertThat(memories.save("My wife's birthday is 4 March")).isInstanceOf(MemorySave.Duplicate::class.java)
+            memories.update(old.copy(importance = MemoryImportance.HIGH, category = MemoryCategory.PERSONAL))
+            assertThat(memories.all().first { it.id == old.id }.importance).isEqualTo(MemoryImportance.HIGH)
+            // Expired memories are hidden at once and deleted on the next purge.
+            db.openHelper.writableDatabase.execSQL("UPDATE memories SET expiresAt = 1 WHERE text LIKE '%level 5%'")
+            assertThat(memories.all().map { it.text }).containsExactly("My wife's birthday is 4 March")
+            memories.purgeExpired()
+            assertThat(db.memoryDao().all()).hasSize(1)
+
+            // Export and import round trip; what is already there is skipped.
+            val json = MemoryExport.encode(memories.all() + Memory(0, "I'm vegetarian", 2000, MemoryCategory.PERSONAL), "2026-11-30T10:00:00Z")
+            assertThat(memories.import(MemoryExport.decode(json)!!)).isEqualTo(1)
+            assertThat(memories.all().first { it.text == "I'm vegetarian" }.category).isEqualTo(MemoryCategory.PERSONAL)
+            assertThat(MemoryExport.decode("{\"format\": \"something-else\"}")).isNull()
+
+            val benchmarks = BenchmarkRepositoryImpl(db.benchmarkDao())
+            benchmarks.save(
+                BenchmarkResult(
+                    atMillis = 10, modelId = "qwen3-1.7b-q4_k_m", modelName = "Qwen3 1.7B", backend = "CPU", contextSize = 4096, threads = 4,
+                    loadMillis = 900, promptTokens = 120, promptMillis = 1_000, firstTokenMillis = 1_100, generatedTokens = 64,
+                    generationMillis = 8_000, peakRamBytes = 1_500_000_000, thermalStart = 0, thermalEnd = 1,
+                ),
+            )
+            val saved = benchmarks.results.first().single()
+            assertThat(saved.generationTokensPerSecond).isEqualTo(8f)
+            assertThat(saved.onGpu).isFalse()
+            benchmarks.clear()
+            assertThat(benchmarks.results.first()).isEmpty()
         } finally {
             db.close()
         }

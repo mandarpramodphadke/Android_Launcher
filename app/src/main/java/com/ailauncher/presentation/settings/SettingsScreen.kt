@@ -148,6 +148,12 @@ fun SettingsScreen(
             passphraseFor = BackupFlow.EXPORT
         }
     }
+    val memoryExportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
+        uri?.let(viewModel::exportMemories)
+    }
+    val memoryImportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        uri?.let(viewModel::importMemories)
+    }
     val importLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
             pendingUri = uri
@@ -603,7 +609,23 @@ fun SettingsScreen(
         )
     }
     if (showMemories) {
-        MemoriesSheet(memories, onDelete = viewModel::deleteMemory, onClear = viewModel::clearMemories, onDismiss = { showMemories = false })
+        MemoriesSheet(
+            memories,
+            onDelete = viewModel::deleteMemory,
+            onClear = viewModel::clearMemories,
+            onDismiss = { showMemories = false },
+            onEdit = if (BuildConfig.AI_CORE) viewModel::updateMemory else null,
+            onExport = if (BuildConfig.AI_CORE) {
+                { runCatching { memoryExportLauncher.launch("ai-launcher-memories.json") }.onFailure { viewModel.showMessage("No file picker is available") } }
+            } else {
+                null
+            },
+            onImport = if (BuildConfig.AI_CORE) {
+                { runCatching { memoryImportLauncher.launch(arrayOf("application/json", "text/plain", "application/octet-stream")) }.onFailure { viewModel.showMessage("No file picker is available") } }
+            } else {
+                null
+            },
+        )
     }
     if (showSearchFolders) {
         SearchFoldersDialog(
