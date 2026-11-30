@@ -3,6 +3,7 @@ package com.ailauncher.domain.usecase
 import com.ailauncher.di.ApplicationScope
 import com.ailauncher.domain.action.ActionExecutor
 import com.ailauncher.domain.action.ActionResult
+import com.ailauncher.domain.action.ToolChecks
 import com.ailauncher.domain.ai.LlmEngine
 import com.ailauncher.domain.ai.MemoryAction
 import com.ailauncher.domain.ai.ModelOutputParser
@@ -357,7 +358,14 @@ class ChatAgent @Inject constructor(
 
         val parsed = ModelOutputParser.parse(raw.toString(), lenient = features.betterAnswers)
         val userText = history.lastOrNull { it.role == ChatRole.USER }?.content
-        val invocations = parsed.toolCalls.map { call ->
+        // AI_CORE: the small model sometimes repeats a call in one reply; run it once.
+        val calls = if (features.aiCore) {
+            val repeats = ToolChecks.repeats(parsed.toolCalls.map { it.name to it.arguments })
+            parsed.toolCalls.filterIndexed { index, _ -> index !in repeats }
+        } else {
+            parsed.toolCalls
+        }
+        val invocations = calls.map { call ->
             when (val routing = toolRouter.route(call, userText).let(::withoutMemoryWhenOff)) {
                 is ToolRouting.Valid ->
                     invocationFor(routing.command, call.arguments, routing.summary, settings, resolved = toolRouter.canonicalArguments(routing.command))
@@ -554,7 +562,8 @@ class ChatAgent @Inject constructor(
                 put("status", "success")
                 put("message", invocation.resultMessage.orEmpty())
             }
-            ToolStatus.FAILED -> buildJsonObject {
+            // AI_CORE: a failure's code and fix (ActionResult.fail with a ToolError), when it has them.
+            ToolStatus.FAILED -> invocation.resultData?.takeIf { features.aiCore } ?: buildJsonObject {
                 put("status", "error")
                 put("message", invocation.resultMessage.orEmpty())
             }

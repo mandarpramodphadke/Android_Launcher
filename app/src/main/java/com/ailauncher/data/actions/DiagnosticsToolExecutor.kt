@@ -1,6 +1,7 @@
 package com.ailauncher.data.actions
 
 import com.ailauncher.domain.action.ActionResult
+import com.ailauncher.domain.action.ToolError
 import com.ailauncher.domain.ai.BenchmarkRepository
 import com.ailauncher.domain.ai.HealthTopic
 import com.ailauncher.domain.ai.LlmEngine
@@ -75,11 +76,12 @@ class DiagnosticsToolExecutor @Inject constructor(
             return ActionResult.fail(
                 if (suggestions.isEmpty()) "I couldn't find an app called \"${c.appName}\"."
                 else "I couldn't find \"${c.appName}\". Did you mean $suggestions?",
+                ToolError.NOT_FOUND,
             )
         }
         val app = best.first
         val details = inspector.details(app.packageName)
-            ?: return ActionResult.fail("Android didn't share ${app.label}'s details with AI Launcher.")
+            ?: return ActionResult.fail("Android didn't share ${app.label}'s details with AI Launcher.", ToolError.UNAVAILABLE)
         val lastUsed = runCatching { usage.lastUsedTimes(System.currentTimeMillis() - LAST_USED_WINDOW_MILLIS)[app.packageName] }.getOrNull()
         val reading = AppToolReport.build(details.copy(label = app.label), c.aspect, lastUsed)
         return ActionResult.ok(reading.message, reading.data)

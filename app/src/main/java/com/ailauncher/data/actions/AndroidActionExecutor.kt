@@ -1,5 +1,6 @@
 package com.ailauncher.data.actions
 
+import android.app.AlarmManager
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
@@ -10,6 +11,8 @@ import com.ailauncher.domain.action.ActionExecutor
 import com.ailauncher.domain.action.ActionResult
 import com.ailauncher.domain.action.LauncherDestination
 import com.ailauncher.domain.action.LauncherNavigator
+import com.ailauncher.domain.action.ToolChecks
+import com.ailauncher.domain.action.ToolError
 import com.ailauncher.domain.ai.DeviceSetting
 import com.ailauncher.domain.ai.MemoryAction
 import com.ailauncher.domain.ai.ToolCommand
@@ -34,8 +37,10 @@ import com.ailauncher.domain.system.ModelAdvice
 import com.ailauncher.domain.system.SystemFormat
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.add
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
@@ -74,13 +79,17 @@ class AndroidActionExecutor @Inject constructor(
     /** Runs a tool. The Log Center gets its name, outcome and time, never its arguments. */
     override suspend fun execute(command: ToolCommand): ActionResult {
         val started = SystemClock.elapsedRealtime()
-        val result = try {
-            dispatch(command)
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            appLog.error(LogCategory.TOOL, "${command.toolName} threw", e)
-            throw e
+        val result = if (BuildConfig.AI_CORE) {
+            guarded(command)
+        } else {
+            try {
+                dispatch(command)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                appLog.error(LogCategory.TOOL, "${command.toolName} threw", e)
+                throw e
+            }
         }
         val millis = SystemClock.elapsedRealtime() - started
         if (result.success) {
@@ -89,6 +98,42 @@ class AndroidActionExecutor @Inject constructor(
             appLog.warn(LogCategory.TOOL, "${command.toolName}: not done ($millis ms)")
         }
         return result
+    }
+
+    /**
+     * AI_CORE: a time limit per tool, one more try for a reading tool that failed, and failures
+     * as codes the model can explain ([ToolError]) instead of an exception's text.
+     */
+    private suspend fun guarded(command: ToolCommand): ActionResult {
+        var retried = false
+        while (true) {
+            try {
+                return withTimeoutOrNull(ToolChecks.timeoutMillis(command)) { dispatch(command) } ?: run {
+                    appLog.warn(LogCategory.TOOL, "${command.toolName}: stopped after ${ToolChecks.timeoutMillis(command)} ms")
+                    ActionResult.fail("That took too long, so I stopped it.", ToolError.TIMEOUT, "Try again in a moment.")
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                if (!retried && ToolChecks.mayRetry(command, e)) {
+                    retried = true
+                    appLog.warn(LogCategory.TOOL, "${command.toolName}: ${e.javaClass.simpleName}, trying once more")
+                    delay(RETRY_DELAY_MILLIS)
+                    continue
+                }
+                appLog.error(LogCategory.TOOL, "${command.toolName} threw", e)
+                return when (val error = ToolError.of(e)) {
+                    ToolError.PERMISSION -> ActionResult.fail(
+                        "Android didn't allow that: AI Launcher needs a permission first.",
+                        error,
+                        "Allow it in Settings ▸ Apps ▸ AI Launcher ▸ Permissions, then try again.",
+                    )
+                    ToolError.UNAVAILABLE -> ActionResult.fail("This phone can't do that.", error)
+                    ToolError.INVALID -> ActionResult.fail("That request didn't make sense to the phone.", error)
+                    else -> ActionResult.fail("That didn't work (${e.javaClass.simpleName}).", error)
+                }
+            }
+        }
     }
 
     private suspend fun dispatch(command: ToolCommand): ActionResult = when (command) {
@@ -122,7 +167,27 @@ class AndroidActionExecutor @Inject constructor(
         val days = c.days.filter { it in Calendar.SUNDAY..Calendar.SATURDAY }
         if (days.isNotEmpty()) intent.putIntegerArrayListExtra(AlarmClock.EXTRA_DAYS, ArrayList(days))
         val time = java.time.LocalTime.of(c.hour, c.minute).format(DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT))
-        return if (start(intent)) ActionResult.ok("Alarm set for $time") else ActionResult.fail("No clock app on this phone can set alarms.")
+        if (!BuildConfig.AI_CORE) {
+            return if (start(intent)) ActionResult.ok("Alarm set for $time") else ActionResult.fail("No clock app on this phone can set alarms.")
+        }
+        if (!start(intent)) return ActionResult.fail("No clock app on this phone can set alarms.", ToolError.UNAVAILABLE)
+        // AI_CORE: say "set" only when Android's next alarm shows it; otherwise say what was done.
+        return if (alarmConfirmed(c.hour, c.minute)) {
+            ActionResult.ok("Alarm set for $time")
+        } else {
+            ActionResult.ok("Asked the Clock app to set an alarm for $time")
+        }
+    }
+
+    /** Waits briefly for the clock app to register the alarm with Android. */
+    private suspend fun alarmConfirmed(hour: Int, minute: Int): Boolean {
+        val alarms = context.getSystemService(AlarmManager::class.java) ?: return false
+        repeat(ALARM_CHECKS) {
+            val next = runCatching { alarms.nextAlarmClock?.triggerTime }.getOrNull()
+            if (ToolChecks.alarmMatches(next, hour, minute, System.currentTimeMillis())) return true
+            delay(ALARM_CHECK_MILLIS)
+        }
+        return false
     }
 
     private suspend fun setTimer(c: ToolCommand.SetTimer): ActionResult {
@@ -189,7 +254,7 @@ class AndroidActionExecutor @Inject constructor(
 
     private fun toggle(c: ToolCommand.ToggleSetting): ActionResult = when (c.setting) {
         DeviceSetting.FLASHLIGHT -> when (val on = deviceSettings.setTorch(c.state)) {
-            null -> ActionResult.fail("This phone has no flashlight.")
+            null -> if (BuildConfig.AI_CORE) ActionResult.fail("This phone has no flashlight.", ToolError.UNAVAILABLE) else ActionResult.fail("This phone has no flashlight.")
             else -> ActionResult.ok(if (on) "Flashlight on" else "Flashlight off")
         }
         DeviceSetting.WIFI ->
@@ -203,7 +268,12 @@ class AndroidActionExecutor @Inject constructor(
                 deviceSettings.openDndAccessSettings()
                 ActionResult.fail("Allow AI Launcher to control Do Not Disturb, then try again.")
             }
-            else -> ActionResult.ok(if (on) "Do Not Disturb is on" else "Do Not Disturb is off")
+            else -> when {
+                // AI_CORE: read the state back rather than assume the change happened.
+                BuildConfig.AI_CORE && deviceSettings.doNotDisturbOn() != on ->
+                    ActionResult.fail("Android didn't change Do Not Disturb; a schedule or another app may control it.", ToolError.FAILED)
+                else -> ActionResult.ok(if (on) "Do Not Disturb is on" else "Do Not Disturb is off")
+            }
         }
     }
 
@@ -370,5 +440,8 @@ class AndroidActionExecutor @Inject constructor(
     private companion object {
         val PLANNER_NAME = Regex("""\b(planner|day plan|daily plan|schedule|agenda|to-?dos?|to-do list|task list|tasks)\b""", RegexOption.IGNORE_CASE)
         val TODO_NAME = Regex("""\b(to-?dos?|to-do list|task list|tasks)\b""", RegexOption.IGNORE_CASE)
+        const val RETRY_DELAY_MILLIS = 300L
+        const val ALARM_CHECKS = 6
+        const val ALARM_CHECK_MILLIS = 250L
     }
 }

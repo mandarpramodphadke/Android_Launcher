@@ -87,6 +87,11 @@ class DeviceSettingsController @Inject constructor(
         return target
     }
 
+    /** AI_CORE: whether Do Not Disturb is on now (null when Android doesn't say). */
+    fun doNotDisturbOn(): Boolean? = notificationManager?.currentInterruptionFilter
+        ?.takeIf { it != NotificationManager.INTERRUPTION_FILTER_UNKNOWN }
+        ?.let { it != NotificationManager.INTERRUPTION_FILTER_ALL }
+
     fun openDndAccessSettings() = start(Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS))
 
     private fun start(intent: Intent): Boolean = runCatching {
