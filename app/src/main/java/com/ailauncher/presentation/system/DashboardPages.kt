@@ -141,7 +141,6 @@ internal fun DashboardPageContent(
                     DashboardPage.MEMORY -> memoryPage(state)
                     DashboardPage.BATTERY -> batteryPage(state, actions)
                     DashboardPage.THERMAL -> thermalPage(state, actions)
-                    else -> Unit
                 }
                 item(key = "footer") { Footnote("Read on this phone only. Nothing is sent anywhere.") }
             }
@@ -337,7 +336,7 @@ private fun LazyListScope.memoryPage(state: SystemInfoUiState) {
             } else {
                 InfoRow("In memory", "Not loaded (it loads when you ask the assistant something)")
             }
-            state.live?.appMemoryBytes?.let { InfoRow("AI Launcher uses", SystemFormat.memory(it)) }
+            state.live.appMemoryBytes?.let { InfoRow("AI Launcher uses", SystemFormat.memory(it)) }
             Footnote("AI Launcher's own memory includes the parts of the model Android keeps in RAM; Android loads them as they are needed.")
         }
     }
@@ -349,7 +348,7 @@ private fun LazyListScope.memoryPage(state: SystemInfoUiState) {
                     TwoLineRow(
                         fit.spec.displayName,
                         if (fit.inUse) "in use" else "",
-                        listOfNotNull(fit.verdict.replaceFirstChar { it.titlecase(Locale.getDefault()) } + ": " + fit.note, needs).joinToString(" · "),
+                        listOfNotNull(fit.verdict.replaceFirstChar(Char::uppercaseChar) + ": " + fit.note, needs).joinToString(" · "),
                     )
                 }
             }
@@ -529,12 +528,14 @@ private fun OverheatWarningsCard(on: Boolean, onChange: (Boolean) -> Unit) {
     }
 }
 
-private val DAY_TIME: DateTimeFormatter = DateTimeFormatter.ofPattern("EEE HH:mm", Locale.getDefault())
-private val TIME: DateTimeFormatter = DateTimeFormatter.ofPattern("HH:mm", Locale.getDefault())
-
-/** "Today 08:10" or "Mon 21:40". */
+/** "Today 08:10" or "Mon 21:40", in the language the phone uses now. */
 internal fun dayTime(millis: Long): String {
     val zone = ZoneId.systemDefault()
     val at = Instant.ofEpochMilli(millis).atZone(zone)
-    return if (at.toLocalDate() == LocalDate.now(zone)) "Today ${at.format(TIME)}" else at.format(DAY_TIME)
+    val locale = Locale.getDefault()
+    return if (at.toLocalDate() == LocalDate.now(zone)) {
+        "Today " + at.format(DateTimeFormatter.ofPattern("HH:mm", locale))
+    } else {
+        at.format(DateTimeFormatter.ofPattern("EEE HH:mm", locale))
+    }
 }
