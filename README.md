@@ -928,6 +928,50 @@ build/host/llm_host_harness --model /path/to/model.gguf app/build/prompt-fixture
 
 ## Verification performed
 
+1.12.0 (full version: AI core):
+
+- `assembleFullRelease` builds a **21.8 MB APK**, version 1.12.0 (15), signed with the same key,
+  16 KB aligned, with **the same permissions as 1.11.0**. Both versions pass `verify…NoTracking`
+  (225 libraries); the Play version passes `verifyPlayReleasePlayPolicy`. Zero Kotlin compiler
+  warnings; lint is clean on both versions except for `OldTargetApi`. **299 JVM unit tests pass on
+  both versions** (1 JNI host test skipped unless configured).
+- New tests: memory rules (secrets incl. "my PIN" but not "pin the recipe", categories, expiry
+  words, duplicates, conflicts, relevance, the per-request selection), the prompt carrying only
+  relevant memories on the latest turn with an unchanged system prompt, export/import, the 7 → 8
+  migration through Room (old memories become non-expiring notes; benchmarks table), the health
+  report for every topic (findings only from readings, missing readings named, each answer under
+  ~300 tokens), app details and permissions, model performance, the tool set with and without
+  `AI_CORE` (existing tools keep their names and order), quick-command routes and what they leave
+  alone ("is it hot outside?", "how big is the sun?"), router aliases, the tools refused without
+  `AI_CORE`, time limits, retries only for reading tools, failure codes in the tool response,
+  alarm confirmation, repeated calls run once, profiles, compatibility checks, benchmark
+  comparison, and three screenshots (Model Lab, its benchmarks, the Inference Monitor).
+- **Real model** (Qwen3 1.7B Q4_K_M through `llm_host_harness`, seeds 7, 11 and 23):
+  - Contextual memory, 9 prompts: the birthday, parking spot, vegetarian dinner and meal plan,
+    and Friday night shift were used in every seed; the RAM question (no memory relevant) was
+    answered normally; the alarm was set as before. The first wording of the memory block made
+    the model answer "I don't have access to your personal information" to "What's my gym locker
+    number?" in 3 of 3 seeds; the wording now used ("Saved memories (the user told you these
+    earlier; answer from them when they fit)") answers "112" in every seed, with no change to the
+    others.
+  - Answers after a troubleshooting tool, 10 prompts: all 30 replies use the readings (46 °C and
+    the cooling tips; 12% an hour of drain; 4.3 GB free of 12 GB; the three biggest apps;
+    -58 dBm on 5 GHz; WhatsApp's granted and refused permissions; 2.9 GB split into app, data
+    and cache; warm phone, battery saver and GPU off as the reasons the AI is slow). Two
+    misreadings found this way were fixed and replayed: swap mixed with the model's memory (now
+    3 of 3 right), and the CPU clock or the AI instruction sets taken for gaming features (now
+    4 of 4 right).
+  - Choosing tools, 10 prompts: "everything feels laggy" calls `get_system_health(cpu)` in every
+    seed; general questions (Wi-Fi 5 vs 6, charging overnight) call no tool; the alarm, Spotify
+    and errand to-do prompts call the same tools as before with the three new tools in the
+    prompt (about 250 more tokens). The model didn't call `get_app_details` for "Is Instagram
+    allowed to use my camera?" (0 of 3, answering from general knowledge) or
+    `get_model_performance` for "Your answers take forever" (0 of 3), and only once for "it gets
+    warm when I charge it": these are now quick commands.
+- Not checked here: the tools, the alarm check and benchmarks on a real phone (readings and
+  clock apps differ by maker; GPU speed depends on the driver), and the memory export through
+  the system file picker.
+
 1.11.0 (full version: Android Lab):
 
 - `assembleFullRelease` builds a **20.7 MB APK**, version 1.11.0 (14), signed with the same key,
