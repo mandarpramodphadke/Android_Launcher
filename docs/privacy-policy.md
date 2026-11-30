@@ -85,12 +85,25 @@ use the feature that needs them, and you can withdraw them at any time in Androi
   entries for 14 days, and turning it off deletes it. Exporting it or sharing app details is up
   to you.
 
+- **Assistant troubleshooting and Model Lab** (in the version installed outside Google Play for
+  now). When you ask about your phone ("why is it hot?", "what's draining my battery?", "what
+  permissions does WhatsApp have?"), the assistant reads the same readings as System info and
+  Android Lab, plus today's screen time per app if you gave usage access, and answers on the
+  phone. Model Lab's benchmarks (speeds, memory and temperature during a test run) are kept on
+  your phone; you can clear them. Nothing here is sent anywhere.
+- **Memories** (in the version installed outside Google Play for now). Each memory has a
+  category, an importance and, for temporary things ("I parked on level 3 today"), a date after
+  which it is deleted by itself. Passwords, PINs and card numbers are not saved. Only the
+  memories that matter to your question are given to the on-device model. You can edit them, and
+  export them to a file you choose (not encrypted; where it goes is up to you) or import them.
+
 ## Data stored on your phone
 
 Assistant chats, to-dos, planner blocks, folders, your home-screen layout, settings (including the
 assistant's name and the instructions you give it), what you ask the assistant to remember, app
-categories, subscribed calendars, the chat background photo, the notification digest and the
-battery history (the last two only if you turn them on) are kept in the app's private storage,
+categories, subscribed calendars, the chat background photo, Model Lab's benchmark results, the
+notification digest and the battery history (the last two only if you turn them on) are kept in the
+app's private storage,
 protected by Android. You can see and delete what the assistant
 remembers in Settings. You can clear the chat history in Settings, and uninstalling the app
 deletes all of it.

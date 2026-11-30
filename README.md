@@ -14,6 +14,7 @@ WorkManager, Navigation Compose and Coil. No account, no Google Play services, n
 
 ## Contents
 
+1. [What's new in 1.12: AI core (memory, troubleshooting, Model Lab)](#whats-new-in-112-ai-core-memory-troubleshooting-model-lab)
 1. [What's new in 1.11: Android Lab (Developer Mode)](#whats-new-in-111-android-lab-developer-mode)
 1. [What's new in 1.10: the device dashboard](#whats-new-in-110-the-device-dashboard)
 1. [What's new in 1.9: privacy first, no account](#whats-new-in-19-privacy-first-no-account)
@@ -35,6 +36,52 @@ WorkManager, Navigation Compose and Coil. No account, no Google Play services, n
 8. [Verification performed](#verification-performed)
 9. [Known limitations](#known-limitations)
 10. [Deliverables map](#deliverables-map)
+
+---
+
+## What's new in 1.12: AI core (memory, troubleshooting, Model Lab)
+
+Phase 4 of the 2.0 plan, full version first (flag `AI_CORE`). Everything still runs on the phone.
+
+- **Contextual memory.** Each memory gets a category (personal, work, this phone, apps,
+  productivity, note, temporary), an importance (*Only when asked*, *Normal*, *Always*) and, for
+  temporary things ("I parked on level 3 today", "for now"), an expiry after which it deletes
+  itself. Saying the same thing again refreshes the memory instead of adding a copy; a fact that
+  contradicts an older one ("level 5" after "level 3") replaces it; passwords, PINs and card
+  numbers are refused. Only the memories that matter to a request (at most five, about 600
+  characters) are sent to the model, next to that request, so the cached system prompt never
+  changes when memories do. Settings ▸ Saved memories shows each memory's details, edits it on a
+  tap, and exports or imports them as a JSON file; the encrypted backup keeps the details too
+  (database version 8).
+- **Troubleshooting tools.** Three read-only tools (grouped so the 1.7B model's prompt stays
+  short): `get_system_health` (overview, cpu, memory, battery, thermal, storage, network,
+  capabilities), `get_app_details` (details or permissions) and `get_model_performance`. Their
+  answers come from the phone's readings through fixed rules: why it is hot and what to do, the
+  battery drain rate (with the battery history on) and today's screen time per app (with usage
+  access; Android doesn't let apps read other apps' battery use, and the answer says so), memory
+  pressure, the biggest apps, Wi-Fi signal, whether the phone suits gaming, what slows the AI. A
+  reading Android doesn't give is named as such instead of guessed. Common questions ("why is my
+  phone so hot?", "what's draining my battery?", "is Instagram allowed to use my camera?", "how
+  much space does WhatsApp take up?", "why is the AI so slow?") go straight to the right tool.
+- **A sturdier tool pipeline.** Every tool has a time limit (15 s for actions, 30 s for reading);
+  a reading tool that fails is tried once more; failures reach the model as codes
+  (`not_found`, `permission_needed`, `not_available`, `timeout`) with what the user can do. An
+  alarm is called *set* only when Android's next alarm shows it ("Asked the Clock app to set an
+  alarm…" otherwise), Do Not Disturb is read back after a change, and a call the model repeats in
+  one reply runs once.
+- **Model Lab** (Settings ▸ On-device AI, or Android Lab). Compatibility checks with their reasons
+  (64-bit Arm, RAM, storage, dot-product and i8mm instructions, Vulkan); a SHA-256 check of the
+  model file against its published checksum; reply profiles *Fast*, *Balanced* (Qwen3's
+  recommended settings), *Quality* and *Custom* (temperature, top-p, top-k, longest reply), which
+  change sampling and length only, never the context or the tools; and benchmarks that load the
+  model fresh on the CPU or the GPU and write 64 tokens for a fixed prompt, with load time,
+  prompt and writing speed, first word, peak memory and temperature, kept on the phone and
+  compared ("The GPU writes 1.3× faster here").
+- **Inference Monitor.** What the engine is doing now (loading, reading the prompt, writing), its
+  live speed with a one-minute graph, tokens written, time to the first word, the last reply's
+  numbers (prompt tokens reused from the cache, reading and writing speed, total time), where
+  the model runs, and AI Launcher's memory and thermal state. A Stop button ends a reply. Prompts
+  and replies are never shown or stored there.
 
 ---
 
@@ -758,12 +805,17 @@ use, and grouped `<tool_response>` turns. It is verified against fixtures render
 | `contact_action` | `action` (call, sms, whatsapp), `contactName`, `message?` | Contacts provider → `ACTION_CALL` (or `ACTION_DIAL` without `CALL_PHONE`), `smsto:`, WhatsApp |
 | `get_device_info` | none (read-only; `BETTER_ANSWERS` builds only) | the System info page's reader (`Build`, `/proc`, memory, storage, battery, GPU) plus a verdict per model from `ModelAdvice`, fed back to the model |
 | `manage_memory` | `action` (save, list, forget), `text?` (`ASSISTANT_MEMORY` builds, 4096-token context) | Room `MemoryEntity`; list is read-only and fed back, save runs at once, forget asks first |
+| `get_system_health` | `topic` (overview, cpu, memory, battery, thermal, storage, network, capabilities) (read-only; `AI_CORE` builds, 4096-token context) | System info's readers, battery history, storage analyser, usage stats → `HealthReport` findings, fed back to the model |
+| `get_app_details` | `appName`, `aspect?` (details, permissions) (read-only; `AI_CORE`) | fuzzy match → the App Inspector's reader → `AppToolReport` |
+| `get_model_performance` | none (read-only; `AI_CORE`) | the engine's live state, last reply's stats and Model Lab benchmarks → `ModelPerformanceReport` |
 
 **Token budget.** The full tool block is ~1,730 tokens, so it is used when the context is ≥ 3072
 tokens. *Auto* context (the new default) is 4096 on phones with 6 GB+ RAM and 2048 otherwise; at
 2048 a compact profile with the original seven tools plus `manage_todo` (~1,060 tokens) keeps
 room for the conversation. The system prompt still contains no clock, so the prefix KV cache keeps
-follow-up turns fast.
+follow-up turns fast. With `AI_CORE` the three troubleshooting tools add about 250 tokens (a
+typical request's prompt goes from ~2,170 to ~2,420 tokens), and memories ride on the latest user
+turn instead of the system prompt, so saving one doesn't invalidate the cache.
 
 **Argument grounding.** Replaying the real model showed slot errors a 1.7B model makes: "tomorrow"
 scheduled for today, "two months" as 2 days, a hallucinated list name. `ArgumentGrounding` lets

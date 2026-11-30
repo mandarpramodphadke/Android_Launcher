@@ -43,6 +43,23 @@ Google Play doesn't allow, such as all-files access, stay in the full version.
 | 1.9 | Notification digest: keep for 6 h / 24 h / 3 days, pause, apps left out | `NOTIFICATION_CONTROLS` | Full only: waiting for a phone test |
 | 1.10 | Device dashboard: module pages, battery and temperature history, storage analyser, sensor lab, diagnostic report | `SYSTEM_DASHBOARD` | Full only: waiting for a phone test (needs `SYSTEM_INFO` first) |
 | 1.11 | Android Lab: System Explorer, App Inspector, Log Center, Android Environment | `DEVELOPER_MODE` | Full only: waiting for a phone test |
+| 1.12 | AI core: contextual memory, troubleshooting tools, sturdier tool pipeline, Model Lab, Inference Monitor | `AI_CORE` | Full only: waiting for a phone test (Model Lab's Android Lab entry needs `DEVELOPER_MODE`) |
+
+Policy check for 1.12: no new permission, and nothing new leaves the phone.
+- The troubleshooting tools read what System info and Android Lab already read (and today's
+  screen time through usage access, which the full version already asks for). The answer is
+  written on the phone; no data leaves the device, so the Data safety answers don't change.
+  `get_app_details` uses package visibility as it is (no `QUERY_ALL_PACKAGES`).
+- Memories stay in the app's database (out of cloud backup). Exporting writes a JSON file only
+  where the user chooses with the system file picker. Secrets (passwords, PINs, card numbers)
+  are refused.
+- Model Lab's SHA-256 check reads the model file on the phone; "Download again" uses the existing
+  model download (already in the privacy policy). Benchmarks stay in the database.
+- AI-generated content: unchanged. Replies still carry the AI disclosure and the report button;
+  the tools only give the model facts measured on the phone, which lowers made-up answers.
+- When graduating: the battery-drain finding needs the battery history and the storage topic's
+  file categories need MediaStore access (the Play version searches only picked folders); both
+  already say what they can't read instead of guessing.
 
 Policy check for 1.11: no new permission, and nothing new leaves the phone.
 - *App Inspector* uses package visibility as it is: the launcher's existing `<queries>` for

@@ -29,6 +29,7 @@ import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SegmentedButton
@@ -203,7 +204,7 @@ internal fun <T> CardSegments(options: List<Pair<T, String>>, selected: T, onSel
                 shape = SegmentedButtonDefaults.itemShape(index, options.size),
                 // Four or more labels only fit without the check mark.
                 icon = { if (checkMark) SegmentedButtonDefaults.Icon(value == selected) },
-            ) { Text(label, maxLines = 1) }
+            ) { Text(label, maxLines = 1, style = if (options.size >= 4) MaterialTheme.typography.labelMedium else LocalTextStyle.current) }
         }
     }
 }
