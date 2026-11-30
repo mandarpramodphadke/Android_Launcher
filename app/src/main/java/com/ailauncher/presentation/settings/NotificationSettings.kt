@@ -75,7 +75,7 @@ internal fun retentionLabel(hours: Int): String = when {
 internal fun digestOnSubtitle(settings: LauncherSettings): String {
     if (!BuildConfig.NOTIFICATION_CONTROLS) return "On-device only · deleted after 24 hours"
     val kept = "deleted after ${retentionLabel(settings.digestRetentionHours)}"
-    return if (settings.digestPaused) "Paused · nothing new is recorded · $kept" else "On-device only · $kept"
+    return if (settings.digestPaused) "Paused · $kept" else "On-device only · $kept"
 }
 
 /** Checkboxes for the apps the digest leaves out; leaving one out deletes what it stored. */

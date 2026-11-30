@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.text.input.rememberTextFieldState
@@ -44,6 +45,7 @@ import coil3.annotation.ExperimentalCoilApi
 import coil3.asImage
 import coil3.compose.AsyncImagePreviewHandler
 import coil3.compose.LocalAsyncImagePreviewHandler
+import com.ailauncher.BuildConfig
 import com.ailauncher.data.media.NowPlaying
 import com.ailauncher.data.packages.AppIconData
 import com.ailauncher.domain.ai.ToolNames
@@ -119,7 +121,12 @@ import com.ailauncher.presentation.home.HomeContent
 import com.ailauncher.presentation.home.HomeUiState
 import com.ailauncher.presentation.home.InstantResults
 import com.ailauncher.presentation.home.LauncherWidgetData
+import com.ailauncher.presentation.settings.ActionSetting
+import com.ailauncher.presentation.settings.SectionTitle
+import com.ailauncher.presentation.settings.SwitchSetting
 import com.ailauncher.presentation.settings.ThemePicker
+import com.ailauncher.presentation.settings.digestOnSubtitle
+import com.ailauncher.presentation.settings.notificationControlSettings
 import com.ailauncher.presentation.system.SystemInfoContent
 import com.ailauncher.presentation.system.SystemInfoUiState
 import com.ailauncher.presentation.theme.AiLauncherTheme
@@ -247,6 +254,15 @@ class ThemeScreenshotTest {
             add(Shot("chat-customize-material-you-dark") { Customize(settings(AppTheme.MATERIAL_YOU, ThemeMode.DARK)) })
             add(Shot("calendars-classic-light") { Calendars(settings(AppTheme.CLASSIC, ThemeMode.LIGHT)) })
 
+            // 1.9 (full version): the notification digest's controls.
+            if (BuildConfig.NOTIFICATION_CONTROLS) {
+                add(Shot("settings-notifications-material-you-dark") {
+                    NotificationControls(settings(AppTheme.MATERIAL_YOU, ThemeMode.DARK).copy(digestRetentionHours = 72, digestBlockedApps = setOf("com.bank")))
+                })
+                add(Shot("settings-notifications-paused-classic-light") {
+                    NotificationControls(settings(AppTheme.CLASSIC, ThemeMode.LIGHT).copy(digestRetentionHours = 6, digestPaused = true))
+                })
+            }
             add(Shot("settings-theme-picker-light") { Picker(settings(AppTheme.COLORFUL, ThemeMode.LIGHT)) })
             add(Shot("settings-theme-picker-dark") { Picker(settings(AppTheme.NEON, ThemeMode.DARK)) })
         }
@@ -491,6 +507,22 @@ class ThemeScreenshotTest {
                 onCopy = {},
                 listState = rememberLazyListState(initialFirstVisibleItemIndex = firstItem),
             )
+        }
+    }
+
+    @Composable
+    private fun NotificationControls(settings: LauncherSettings) {
+        val digestOn = settings.copy(notificationDigestEnabled = true)
+        AiLauncherTheme(digestOn) {
+            Surface(color = MaterialTheme.colorScheme.surface, modifier = Modifier.fillMaxSize()) {
+                LazyColumn(Modifier.statusBarsPadding()) {
+                    item { SectionTitle("Notifications") }
+                    item { SwitchSetting("Notification digest", digestOnSubtitle(digestOn), checked = true) {} }
+                    item { SwitchSetting("Unread badges", "Counts on app icons", checked = true) {} }
+                    notificationControlSettings(digestOn, onRetention = {}, onPause = {}, onPickApps = {})
+                    item { ActionSetting("Clear digest now", null) {} }
+                }
+            }
         }
     }
 
