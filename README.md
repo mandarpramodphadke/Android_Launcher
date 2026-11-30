@@ -841,6 +841,23 @@ build/host/llm_host_harness --model /path/to/model.gguf app/build/prompt-fixture
 
 ## Verification performed
 
+1.10.0 (full version: the device dashboard):
+
+- `assembleFullRelease` builds a **20.5 MB APK**, version 1.10.0 (13), signed with the same key,
+  16 KB aligned, with **the same permissions as 1.9.0**. Both versions pass `verify…NoTracking`
+  (225 libraries); the Play version passes `verifyPlayReleasePlayPolicy`. Zero Kotlin compiler
+  warnings; lint is clean on both versions except for `OldTargetApi`. **250 JVM unit tests pass on
+  both versions** (1 JNI host test skipped unless configured).
+- New tests: the dashboard rules (core roles, load average, memory pressure, Wi-Fi bands and
+  standards, HDR names, thermal sensors and advice), the battery history (what is recorded,
+  charging sessions, a gap ending a session, discharge rate), storage categories, duplicates (only
+  same-size files hashed, only equal hashes grouped, the oldest copy kept), sensor units, the
+  report in three formats (Markdown escaping, repeated JSON labels kept), the dashboard rows
+  ("Not available" instead of hidden or zero, no network name, no identifiers in the report), the
+  5 → 6 migration with the history repository through Room, and seven screenshots.
+- Not checked here: readings on a real phone (sysfs access, Wi-Fi details and sensors differ by
+  maker), the overheating notification, and Android's delete dialog.
+
 1.9.0 (both versions; the notification controls in the full version):
 
 - `assembleFullRelease` builds a **20.4 MB APK** (1.8.1: 24.1 MB), version 1.9.0 (12), signed with

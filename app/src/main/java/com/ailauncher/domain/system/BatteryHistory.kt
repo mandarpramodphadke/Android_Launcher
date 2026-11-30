@@ -104,11 +104,13 @@ object BatteryHistory {
             start--
         }
         val first = sorted[start]
-        val drop = (first.levelPercent ?: return null) - (last.levelPercent ?: return null)
+        val startLevel = first.levelPercent ?: return null
+        val endLevel = last.levelPercent ?: return null
+        val drop = startLevel - endLevel
         val hours = (last.takenAtMillis - first.takenAtMillis) / 3_600_000f
         if (hours < 0.5f || drop < 2) return null
         val rate = drop / hours
-        return DischargeRate(rate, first.takenAtMillis, last.levelPercent?.let { it / rate })
+        return DischargeRate(rate, first.takenAtMillis, endLevel / rate)
     }
 
     /** The highest battery temperature in [samples], with its time. */
