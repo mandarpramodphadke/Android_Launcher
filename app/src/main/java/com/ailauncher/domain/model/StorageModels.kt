@@ -94,3 +94,41 @@ data class UnusedApp(
     val sizeBytes: Long?,
     val installedAtMillis: Long,
 )
+
+/** SYSTEM_DASHBOARD: storage analyser categories, in the order the page shows them. */
+enum class StorageCategory(val label: String) {
+    IMAGES("Images"),
+    VIDEOS("Videos"),
+    AUDIO("Audio"),
+    DOCUMENTS("Documents"),
+    ARCHIVES("Archives"),
+    APPS("App installers (APK)"),
+    OTHER("Other files"),
+}
+
+data class StorageCategoryUsage(val category: StorageCategory, val bytes: Long, val files: Int)
+
+/**
+ * What shared storage holds, by category, as far as the app may see. With media access only,
+ * documents and archives are invisible, so [access] tells the page to say so.
+ */
+data class StorageBreakdown(
+    val categories: List<StorageCategoryUsage>,
+    val downloadsBytes: Long,
+    val downloadsFiles: Int,
+    val access: FileAccessLevel,
+) {
+    val totalBytes: Long get() = categories.sumOf { it.bytes }
+    val totalFiles: Int get() = categories.sumOf { it.files }
+}
+
+/** Files with identical content (same size and SHA-256). */
+data class DuplicateGroup(val sizeBytes: Long, val files: List<FileEntry>) {
+    /** Space freed by keeping one copy. */
+    val wastedBytes: Long get() = sizeBytes * (files.size - 1).coerceAtLeast(0)
+}
+
+sealed interface DuplicateScan {
+    data class Checking(val done: Int, val total: Int) : DuplicateScan
+    data class Done(val groups: List<DuplicateGroup>, val checked: Int, val skippedLarge: Int, val access: FileAccessLevel) : DuplicateScan
+}

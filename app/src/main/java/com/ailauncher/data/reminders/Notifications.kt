@@ -11,12 +11,15 @@ import android.os.Build
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
+import com.ailauncher.BuildConfig
 import com.ailauncher.R
 import com.ailauncher.presentation.MainActivity
 
 object Notifications {
     const val CHANNEL_REMINDERS = "reminders"
     const val CHANNEL_DOWNLOADS = "model_downloads"
+    const val CHANNEL_DEVICE_HEALTH = "device_health"
+    private const val OVERHEATING_ID = 7_001
     const val DOWNLOAD_NOTIFICATION_ID = 1001
 
     fun createChannels(context: Context) {
@@ -29,6 +32,36 @@ object Notifications {
                     .apply { description = context.getString(R.string.channel_downloads_description) },
             ),
         )
+        if (BuildConfig.SYSTEM_DASHBOARD) {
+            manager.createNotificationChannel(
+                NotificationChannel(CHANNEL_DEVICE_HEALTH, context.getString(R.string.channel_device_health_name), NotificationManager.IMPORTANCE_DEFAULT)
+                    .apply { description = context.getString(R.string.channel_device_health_description) },
+            )
+        }
+    }
+
+    /** SYSTEM_DASHBOARD: the opt-in overheating warning. */
+    fun showOverheating(context: Context, text: String) {
+        if (!canPost(context)) return
+        val open = PendingIntent.getActivity(
+            context,
+            OVERHEATING_ID,
+            Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+        )
+        val notification = NotificationCompat.Builder(context, CHANNEL_DEVICE_HEALTH)
+            .setSmallIcon(R.drawable.ic_stat_sparkle)
+            .setContentTitle("Your phone is hot")
+            .setContentText(text)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(text))
+            .setContentIntent(open)
+            .setAutoCancel(true)
+            .build()
+        try {
+            NotificationManagerCompat.from(context).notify(OVERHEATING_ID, notification)
+        } catch (_: SecurityException) {
+            // Permission revoked between the check and the call.
+        }
     }
 
     fun canPost(context: Context): Boolean {

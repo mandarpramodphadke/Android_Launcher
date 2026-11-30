@@ -247,6 +247,14 @@ class FileRepositoryImpl @Inject constructor(
         ).files
     }
 
+    /** SYSTEM_DASHBOARD: every file of at least [minBytes] that MediaStore shows the app, biggest first. */
+    internal suspend fun filesAtLeast(minBytes: Long, limit: Int): FileQueryResult =
+        if (usesPickedFolders) {
+            fromFolders { files -> files.filter { it.sizeBytes >= minBytes }.sortedByDescending { it.sizeBytes }.take(limit) }
+        } else {
+            query("${MediaStore.MediaColumns.SIZE} >= ?", listOf(minBytes.toString()), "${MediaStore.MediaColumns.SIZE} DESC", limit)
+        }
+
     // ------------------------------------------------------------------------------------------ //
 
     private suspend fun query(selection: String, args: List<String>, sortOrder: String, limit: Int): FileQueryResult =

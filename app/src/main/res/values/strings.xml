@@ -18,6 +18,8 @@
     <string name="channel_reminders_description">Reminders you created with the AI assistant.</string>
     <string name="channel_downloads_name">Model downloads</string>
     <string name="channel_downloads_description">Progress of the on-device AI model download.</string>
+    <string name="channel_device_health_name">Phone temperature</string>
+    <string name="channel_device_health_description">Warns you when the phone gets too hot. Turn it on or off in System info ▸ Temperature.</string>
 
     <!-- Model download notification -->
     <string name="download_notification_title">Downloading on-device AI model</string>

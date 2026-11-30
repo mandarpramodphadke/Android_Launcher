@@ -62,8 +62,8 @@ android {
         applicationId = "com.ailauncher"
         minSdk = libs.versions.minSdk.get().toInt()
         targetSdk = libs.versions.targetSdk.get().toInt()
-        versionCode = 12
-        versionName = "1.9.0"
+        versionCode = 13
+        versionName = "1.10.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables.useSupportLibrary = true
@@ -121,6 +121,8 @@ android {
     // app name size and font).
     // 1.9: NOTIFICATION_CONTROLS (how long the notification digest keeps notifications, pausing it,
     // and apps it leaves out).
+    // 1.10: SYSTEM_DASHBOARD (the System info page as a device dashboard: per-module pages, live
+    // graphs, battery and temperature history, storage analyser, sensor lab, diagnostic reports).
     flavorDimensions += "distribution"
     productFlavors {
         create("full") {
@@ -145,6 +147,7 @@ android {
             buildConfigField("boolean", "CUSTOM_GESTURES", "true")
             buildConfigField("boolean", "DOCK_AND_GRID", "true")
             buildConfigField("boolean", "NOTIFICATION_CONTROLS", "true")
+            buildConfigField("boolean", "SYSTEM_DASHBOARD", "true")
         }
         create("play") {
             dimension = "distribution"
@@ -170,6 +173,7 @@ android {
             buildConfigField("boolean", "CUSTOM_GESTURES", "false")
             buildConfigField("boolean", "DOCK_AND_GRID", "false")
             buildConfigField("boolean", "NOTIFICATION_CONTROLS", "false")
+            buildConfigField("boolean", "SYSTEM_DASHBOARD", "false")
         }
     }
 

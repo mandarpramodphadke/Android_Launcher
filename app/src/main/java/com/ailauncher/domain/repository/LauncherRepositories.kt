@@ -8,6 +8,7 @@ import com.ailauncher.domain.model.ContactMatch
 import com.ailauncher.domain.model.DeviceCalendar
 import com.ailauncher.domain.model.CustomFolder
 import com.ailauncher.domain.model.DockEntry
+import com.ailauncher.domain.model.DuplicateScan
 import com.ailauncher.domain.model.FileAccessLevel
 import com.ailauncher.domain.model.FileEntry
 import com.ailauncher.domain.model.FileQueryResult
@@ -22,12 +23,15 @@ import com.ailauncher.domain.model.GridPosition
 import com.ailauncher.domain.model.HomeItem
 import com.ailauncher.domain.model.NotificationDigestItem
 import com.ailauncher.domain.model.PlannerBlock
+import com.ailauncher.domain.model.SensorReading
 import com.ailauncher.domain.model.SmartPill
+import com.ailauncher.domain.model.StorageBreakdown
 import com.ailauncher.domain.model.SystemDetails
 import com.ailauncher.domain.model.LiveSystemStatus
 import com.ailauncher.domain.model.TodoItem
 import com.ailauncher.domain.model.TodoPriority
 import com.ailauncher.domain.suggestions.LaunchSignal
+import com.ailauncher.domain.system.BatterySample
 import kotlinx.coroutines.flow.Flow
 import java.time.LocalDate
 
@@ -209,6 +213,35 @@ interface SystemInfoRepository {
 
     /** Battery, memory, storage, CPU speeds and so on, every [intervalMillis] while collected. */
     fun live(intervalMillis: Long = 1_000L): Flow<LiveSystemStatus>
+}
+
+/** SYSTEM_DASHBOARD: the opt-in battery and temperature history, kept on the phone for 7 days. */
+interface BatteryHistoryRepository {
+    /** The last 7 days, oldest first. Empty while the history is off. */
+    val samples: Flow<List<BatterySample>>
+    suspend fun clear()
+}
+
+/** SYSTEM_DASHBOARD: live readings of one sensor, only while collected (the Sensor lab page). */
+interface SensorLab {
+    fun readings(sensorId: Int): Flow<SensorReading>
+}
+
+/**
+ * SYSTEM_DASHBOARD: where storage goes, read on the phone through MediaStore (what the full
+ * version's media or all-files access allows). Nothing is deleted here: deleting goes through
+ * Android's own confirmation, started by the page.
+ */
+interface StorageAnalyzer {
+    suspend fun breakdown(): StorageBreakdown
+
+    /** Files with the same size are hashed (SHA-256) to find exact copies; started by the user. */
+    fun findDuplicates(): Flow<DuplicateScan>
+}
+
+/** Writes text to a document the user picked (Storage Access Framework). */
+interface DocumentWriter {
+    suspend fun writeText(uri: String, text: String): Boolean
 }
 
 /**

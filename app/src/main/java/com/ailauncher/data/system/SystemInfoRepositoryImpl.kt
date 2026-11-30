@@ -7,6 +7,7 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.FeatureInfo
 import android.content.pm.PackageManager
+import android.content.res.Configuration
 import android.hardware.Sensor
 import android.hardware.SensorManager
 import android.hardware.camera2.CameraCharacteristics
@@ -14,16 +15,19 @@ import android.hardware.camera2.CameraManager
 import android.hardware.display.DisplayManager
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
+import android.net.wifi.WifiInfo
 import android.opengl.EGL14
 import android.opengl.EGLConfig
 import android.opengl.GLES20
 import android.os.BatteryManager
 import android.os.Build
+import android.os.Debug
 import android.os.Environment
 import android.os.PowerManager
 import android.os.StatFs
 import android.os.SystemClock
 import android.os.storage.StorageManager
+import android.provider.Settings
 import android.view.Display
 import androidx.core.content.ContextCompat
 import com.ailauncher.domain.model.BatteryStatus
@@ -32,6 +36,7 @@ import com.ailauncher.domain.model.CpuCoreStatus
 import com.ailauncher.domain.model.CpuDetails
 import com.ailauncher.domain.model.DeviceDetails
 import com.ailauncher.domain.model.DisplayDetails
+import com.ailauncher.domain.model.DisplayStatus
 import com.ailauncher.domain.model.GpuDetails
 import com.ailauncher.domain.model.LiveSystemStatus
 import com.ailauncher.domain.model.MemoryStatus
@@ -40,10 +45,15 @@ import com.ailauncher.domain.model.SensorDetails
 import com.ailauncher.domain.model.StorageStatus
 import com.ailauncher.domain.model.SystemDetails
 import com.ailauncher.domain.model.ThermalStatus
+import com.ailauncher.domain.model.ThermalZoneReading
+import com.ailauncher.domain.model.WifiStatus
 import com.ailauncher.domain.repository.SystemInfoRepository
 import com.ailauncher.domain.system.CpuClusters
 import com.ailauncher.domain.system.CpuInfoParser
+import com.ailauncher.domain.system.DisplayNames
+import com.ailauncher.domain.system.LoadAverageParser
 import com.ailauncher.domain.system.SystemFormat
+import com.ailauncher.domain.system.ThermalZones
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -54,10 +64,11 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.io.File
+import java.net.Inet4Address
+import java.net.Inet6Address
 import java.util.Locale
 import javax.inject.Inject
 import javax.inject.Singleton
-import kotlin.math.abs
 import kotlin.math.sqrt
 
 /**
@@ -118,6 +129,60 @@ class SystemInfoRepositoryImpl @Inject constructor(
             thermal = runCatching { thermal() }.getOrNull(),
             network = runCatching { network() }.getOrNull(),
             uptimeMillis = SystemClock.elapsedRealtime(),
+            loadAverage = LoadAverageParser.parse(readText("/proc/loadavg")),
+            appMemoryBytes = runCatching { appMemory() }.getOrNull(),
+            thermalZones = runCatching { thermalZones() }.getOrDefault(emptyList()),
+            display = runCatching { displayStatus() }.getOrNull(),
+        )
+    }
+
+    // ------------------------------------------------------------------ SYSTEM_DASHBOARD extras
+
+    @Volatile private var pssReadAt = 0L
+
+    @Volatile private var pssBytes: Long? = null
+
+    /** This process's PSS. Reading it walks /proc/self/smaps, so at most every few seconds. */
+    private fun appMemory(): Long? {
+        val now = SystemClock.elapsedRealtime()
+        if (pssBytes == null || now - pssReadAt >= PSS_INTERVAL_MILLIS) {
+            pssBytes = Debug.getPss().takeIf { it > 0 }?.let { it * 1024 }
+            pssReadAt = now
+        }
+        return pssBytes
+    }
+
+    /** Readable zones, found once: phones have dozens, and most keep them private. */
+    @Volatile private var zoneFiles: List<Pair<String, File>>? = null
+
+    private fun thermalZones(): List<ThermalZoneReading> {
+        val zones = zoneFiles ?: runCatching {
+            File(THERMAL_DIR).listFiles { file -> file.name.startsWith("thermal_zone") }.orEmpty()
+                .sortedBy { it.name.removePrefix("thermal_zone").toIntOrNull() ?: Int.MAX_VALUE }
+                .mapNotNull { dir ->
+                    val type = readText("${dir.path}/type")?.trim()?.takeIf { it.isNotEmpty() } ?: return@mapNotNull null
+                    val temp = File(dir, "temp").takeIf { it.canRead() } ?: return@mapNotNull null
+                    type to temp
+                }
+                .take(MAX_THERMAL_ZONES)
+        }.getOrDefault(emptyList()).also { zoneFiles = it }
+        return zones.mapNotNull { (type, file) ->
+            ThermalZones.reading(type, runCatching { file.readText().trim().toLong() }.getOrNull())
+        }
+    }
+
+    private fun displayStatus(): DisplayStatus {
+        val resolver = context.contentResolver
+        val brightness = runCatching { Settings.System.getInt(resolver, Settings.System.SCREEN_BRIGHTNESS) }.getOrNull()?.takeIf { it in 0..255 }
+        val auto = runCatching {
+            Settings.System.getInt(resolver, Settings.System.SCREEN_BRIGHTNESS_MODE) == Settings.System.SCREEN_BRIGHTNESS_MODE_AUTOMATIC
+        }.getOrNull()
+        val configuration = context.resources.configuration
+        return DisplayStatus(
+            brightness = brightness,
+            autoBrightness = auto,
+            darkTheme = configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES,
+            fontScale = configuration.fontScale,
         )
     }
 
@@ -198,11 +263,12 @@ class SystemInfoRepositoryImpl @Inject constructor(
             vendor = gl?.vendor,
             openGlVersion = gl?.version ?: glEs?.let { "OpenGL ES $it" },
             vulkanVersion = vulkan,
-            extensions = gl?.extensions,
+            extensions = gl?.extensions?.size,
+            extensionNames = gl?.extensions.orEmpty(),
         )
     }
 
-    private class GlStrings(val renderer: String?, val vendor: String?, val version: String?, val extensions: Int?)
+    private class GlStrings(val renderer: String?, val vendor: String?, val version: String?, val extensions: List<String>?)
 
     /**
      * Asks OpenGL ES for the GPU's name with a 1×1 offscreen context on this thread, then releases
@@ -231,7 +297,7 @@ class SystemInfoRepositoryImpl @Inject constructor(
                 renderer = GLES20.glGetString(GLES20.GL_RENDERER).known(),
                 vendor = GLES20.glGetString(GLES20.GL_VENDOR).known(),
                 version = GLES20.glGetString(GLES20.GL_VERSION).known(),
-                extensions = GLES20.glGetString(GLES20.GL_EXTENSIONS)?.split(' ')?.count { it.isNotBlank() },
+                extensions = GLES20.glGetString(GLES20.GL_EXTENSIONS)?.split(' ')?.filter { it.isNotBlank() }?.distinct()?.sorted(),
             )
         } finally {
             EGL14.eglMakeCurrent(display, EGL14.EGL_NO_SURFACE, EGL14.EGL_NO_SURFACE, EGL14.EGL_NO_CONTEXT)
@@ -252,56 +318,7 @@ class SystemInfoRepositoryImpl @Inject constructor(
     private fun battery(): BatteryStatus? {
         val intent = ContextCompat.registerReceiver(context, null, IntentFilter(Intent.ACTION_BATTERY_CHANGED), ContextCompat.RECEIVER_NOT_EXPORTED)
             ?: return null
-        val level = intent.getIntExtra(BatteryManager.EXTRA_LEVEL, -1)
-        val scale = intent.getIntExtra(BatteryManager.EXTRA_SCALE, -1)
-        val state = when (intent.getIntExtra(BatteryManager.EXTRA_STATUS, -1)) {
-            BatteryManager.BATTERY_STATUS_CHARGING -> "Charging"
-            BatteryManager.BATTERY_STATUS_DISCHARGING -> "Discharging"
-            BatteryManager.BATTERY_STATUS_FULL -> "Full"
-            BatteryManager.BATTERY_STATUS_NOT_CHARGING -> "Not charging"
-            else -> "Unknown"
-        }
-        val plugged = when (intent.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0)) {
-            BatteryManager.BATTERY_PLUGGED_AC -> "AC charger"
-            BatteryManager.BATTERY_PLUGGED_USB -> "USB"
-            BatteryManager.BATTERY_PLUGGED_WIRELESS -> "Wireless"
-            PLUGGED_DOCK -> "Dock"
-            else -> null
-        }
-        val health = when (intent.getIntExtra(BatteryManager.EXTRA_HEALTH, -1)) {
-            BatteryManager.BATTERY_HEALTH_GOOD -> "Good"
-            BatteryManager.BATTERY_HEALTH_OVERHEAT -> "Overheating"
-            BatteryManager.BATTERY_HEALTH_DEAD -> "Dead"
-            BatteryManager.BATTERY_HEALTH_OVER_VOLTAGE -> "Over voltage"
-            BatteryManager.BATTERY_HEALTH_UNSPECIFIED_FAILURE -> "Failure"
-            BatteryManager.BATTERY_HEALTH_COLD -> "Cold"
-            else -> null
-        }
-        val cycles = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-            intent.getIntExtra(BatteryManager.EXTRA_CYCLE_COUNT, -1).takeIf { it >= 0 }
-        } else {
-            null
-        }
-        // Units vary by maker: most report µA / µAh as documented, some report mA / mAh.
-        val current = batteryManager?.getIntProperty(BatteryManager.BATTERY_PROPERTY_CURRENT_NOW)
-            ?.takeIf { it != Int.MIN_VALUE && it != 0 }
-            ?.let { if (abs(it) > 20_000) it / 1000 else it }
-        val counter = batteryManager?.getIntProperty(BatteryManager.BATTERY_PROPERTY_CHARGE_COUNTER)
-            ?.takeIf { it != Int.MIN_VALUE && it > 0 }
-            ?.let { if (it > 100_000) it / 1000 else it }
-        return BatteryStatus(
-            levelPercent = if (level >= 0 && scale > 0) level * 100 / scale else null,
-            state = state,
-            plugged = plugged,
-            health = health,
-            temperatureC = intent.getIntExtra(BatteryManager.EXTRA_TEMPERATURE, Int.MIN_VALUE).takeIf { it != Int.MIN_VALUE }?.let { it / 10f },
-            voltageMv = intent.getIntExtra(BatteryManager.EXTRA_VOLTAGE, -1).takeIf { it > 0 },
-            technology = intent.getStringExtra(BatteryManager.EXTRA_TECHNOLOGY).known(),
-            currentMilliAmps = current,
-            chargeCounterMah = counter,
-            cycleCount = cycles,
-            chargeTimeRemainingMillis = batteryManager?.computeChargeTimeRemaining()?.takeIf { it > 0 },
-        )
+        return BatteryReader.status(intent, batteryManager)
     }
 
     // ----------------------------------------------------------------------- memory, storage
@@ -360,7 +377,7 @@ class SystemInfoRepositoryImpl @Inject constructor(
         } else {
             null
         }
-        return ThermalStatus(status, headroom, manager.isPowerSaveMode)
+        return ThermalStatus(status, headroom, manager.isPowerSaveMode, level = manager.currentThermalStatus.coerceIn(0, 6))
     }
 
     private fun network(): NetworkStatus {
@@ -375,14 +392,31 @@ class SystemInfoRepositoryImpl @Inject constructor(
             caps.hasTransport(NetworkCapabilities.TRANSPORT_BLUETOOTH) -> "Bluetooth tethering"
             else -> "Other"
         }
+        val network = manager.activeNetwork
+        // The network's name and the phone's addresses are not read; only whether each kind exists.
+        val link = runCatching { network?.let { manager.getLinkProperties(it) } }.getOrNull()
+        val addresses = link?.linkAddresses.orEmpty().map { it.address }
         return NetworkStatus(
             type = type,
             metered = !caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED),
             validated = caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED),
             downstreamKbps = caps.linkDownstreamBandwidthKbps.takeIf { it > 0 },
             upstreamKbps = caps.linkUpstreamBandwidthKbps.takeIf { it > 0 },
+            vpn = caps.hasTransport(NetworkCapabilities.TRANSPORT_VPN),
+            wifi = if (caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)) (caps.transportInfo as? WifiInfo)?.let(::wifi) else null,
+            privateDns = link?.isPrivateDnsActive,
+            ipv4 = link?.let { addresses.any { it is Inet4Address && !it.isLoopbackAddress } },
+            ipv6 = link?.let { addresses.any { it is Inet6Address && !it.isLoopbackAddress && !it.isLinkLocalAddress } },
         )
     }
+
+    /** Signal, speed and band only: no SSID or BSSID (those need location access). */
+    private fun wifi(info: WifiInfo): WifiStatus = WifiStatus(
+        rssiDbm = info.rssi.takeIf { it in -126..-1 },
+        linkSpeedMbps = info.linkSpeed.takeIf { it > 0 },
+        frequencyMhz = info.frequency.takeIf { it > 0 },
+        standard = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) info.wifiStandard.takeIf { it > 0 } else null,
+    )
 
     // -------------------------------------------------------- display, cameras, sensors, features
 
@@ -399,6 +433,12 @@ class SystemInfoRepositoryImpl @Inject constructor(
         } else {
             null
         }
+        val hdrTypes: IntArray? = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            mode.supportedHdrTypes
+        } else {
+            @Suppress("DEPRECATION")
+            display.hdrCapabilities?.supportedHdrTypes
+        }
         return DisplayDetails(
             widthPx = minOf(width, height),
             heightPx = maxOf(width, height),
@@ -408,6 +448,14 @@ class SystemInfoRepositoryImpl @Inject constructor(
             maxRefreshRateHz = display.supportedModes.maxOfOrNull { it.refreshRate } ?: display.refreshRate,
             hdr = display.isHdr,
             wideColorGamut = display.isWideColorGamut,
+            // Rates at the current resolution (some phones also list lower resolutions).
+            refreshRatesHz = display.supportedModes
+                .filter { it.physicalWidth == width && it.physicalHeight == height }
+                .map { it.refreshRate }.distinct().sorted(),
+            hdrTypes = hdrTypes?.toList()?.mapNotNull(DisplayNames::hdrType)?.distinct().orEmpty(),
+            xdpi = metrics.xdpi.takeIf { it > 0 },
+            ydpi = metrics.ydpi.takeIf { it > 0 },
+            wideColorSpace = runCatching { display.preferredWideGamutColorSpace?.name }.getOrNull(),
         )
     }
 
@@ -434,10 +482,18 @@ class SystemInfoRepositoryImpl @Inject constructor(
 
     private fun sensors(): List<SensorDetails> {
         val manager = context.getSystemService(SensorManager::class.java) ?: return emptyList()
-        return manager.getSensorList(Sensor.TYPE_ALL).map { sensor ->
+        return manager.getSensorList(Sensor.TYPE_ALL).mapIndexed { index, sensor ->
             val type = sensor.stringType.orEmpty().substringAfterLast('.').replace('_', ' ')
                 .replaceFirstChar { it.titlecase(Locale.getDefault()) }
-            SensorDetails(sensor.name.orEmpty(), sensor.vendor.orEmpty(), type)
+            SensorDetails(
+                name = sensor.name.orEmpty(),
+                vendor = sensor.vendor.orEmpty(),
+                type = type,
+                // The index in this list is how the Sensor lab finds it again (SensorLabImpl).
+                id = index,
+                typeId = sensor.type,
+                streams = sensor.reportingMode != Sensor.REPORTING_MODE_ONE_SHOT && sensor.reportingMode != Sensor.REPORTING_MODE_SPECIAL_TRIGGER,
+            )
         }.distinctBy { it.name to it.type }
     }
 
@@ -475,9 +531,9 @@ class SystemInfoRepositoryImpl @Inject constructor(
     private companion object {
         const val CPU_DIR = "/sys/devices/system/cpu"
         const val KGSL = "/sys/class/kgsl/kgsl-3d0"
-
-        /** BatteryManager.BATTERY_PLUGGED_DOCK (API 33). */
-        const val PLUGGED_DOCK = 8
+        const val THERMAL_DIR = "/sys/class/thermal"
+        const val MAX_THERMAL_ZONES = 80
+        const val PSS_INTERVAL_MILLIS = 5_000L
 
         const val FEATURE_UWB = "android.hardware.uwb"
     }

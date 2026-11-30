@@ -7,6 +7,7 @@ import android.graphics.Paint
 import android.graphics.Typeface
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -46,6 +47,7 @@ import coil3.asImage
 import coil3.compose.AsyncImagePreviewHandler
 import coil3.compose.LocalAsyncImagePreviewHandler
 import com.ailauncher.BuildConfig
+import com.ailauncher.data.download.ModelCatalog
 import com.ailauncher.data.media.NowPlaying
 import com.ailauncher.data.packages.AppIconData
 import com.ailauncher.domain.ai.ToolNames
@@ -70,7 +72,10 @@ import com.ailauncher.domain.model.DockEntry
 import com.ailauncher.domain.model.DockStyle
 import com.ailauncher.domain.model.DrawerLayout
 import com.ailauncher.domain.model.DrawerTab
+import com.ailauncher.domain.model.DuplicateGroup
+import com.ailauncher.domain.model.DuplicateScan
 import com.ailauncher.domain.model.EngineState
+import com.ailauncher.domain.model.FileAccessLevel
 import com.ailauncher.domain.model.FileEntry
 import com.ailauncher.domain.model.FolderAccent
 import com.ailauncher.domain.model.FolderRule
@@ -84,12 +89,17 @@ import com.ailauncher.domain.model.LabelSize
 import com.ailauncher.domain.model.LauncherSettings
 import com.ailauncher.domain.model.LauncherWidgetConfig
 import com.ailauncher.domain.model.LauncherWidgetKind
+import com.ailauncher.domain.model.LiveSystemStatus
 import com.ailauncher.domain.model.MessageStatus
 import com.ailauncher.domain.model.ModelRuntimeInfo
 import com.ailauncher.domain.model.PlannerBlock
 import com.ailauncher.domain.model.ResponseLength
+import com.ailauncher.domain.model.SensorReading
 import com.ailauncher.domain.model.SmartExtraction
 import com.ailauncher.domain.model.SmartPill
+import com.ailauncher.domain.model.StorageBreakdown
+import com.ailauncher.domain.model.StorageCategory
+import com.ailauncher.domain.model.StorageCategoryUsage
 import com.ailauncher.domain.model.ThemeMode
 import com.ailauncher.domain.model.TodoItem
 import com.ailauncher.domain.model.TodoPriority
@@ -98,6 +108,7 @@ import com.ailauncher.domain.model.ToolStatus
 import com.ailauncher.domain.model.UpcomingEvent
 import com.ailauncher.domain.search.QuickAnswers
 import com.ailauncher.domain.search.SettingsShortcuts
+import com.ailauncher.domain.system.ModelAdvice
 import com.ailauncher.domain.system.SystemInfoSections
 import com.ailauncher.presentation.calendars.CalendarsContent
 import com.ailauncher.presentation.calendars.CalendarsUiState
@@ -127,6 +138,13 @@ import com.ailauncher.presentation.settings.SwitchSetting
 import com.ailauncher.presentation.settings.ThemePicker
 import com.ailauncher.presentation.settings.digestOnSubtitle
 import com.ailauncher.presentation.settings.notificationControlSettings
+import com.ailauncher.presentation.system.DashboardActions
+import com.ailauncher.presentation.system.DashboardPage
+import com.ailauncher.presentation.system.DashboardPageContent
+import com.ailauncher.presentation.system.SensorLabContent
+import com.ailauncher.presentation.system.SensorWatch
+import com.ailauncher.presentation.system.StorageAnalyzerContent
+import com.ailauncher.presentation.system.StorageAnalyzerUiState
 import com.ailauncher.presentation.system.SystemInfoContent
 import com.ailauncher.presentation.system.SystemInfoUiState
 import com.ailauncher.presentation.theme.AiLauncherTheme
@@ -145,6 +163,7 @@ import org.robolectric.annotation.GraphicsMode
 import java.io.File
 import java.time.ZoneId
 import java.time.ZonedDateTime
+import kotlin.math.sin
 
 /**
  * Renders the home screen, drawer and theme picker in every theme (Robolectric native graphics),
@@ -253,6 +272,21 @@ class ThemeScreenshotTest {
             add(Shot("chat-neon-wallpaper-background") { Chat(settings(AppTheme.NEON), DayPlanConversation, wallpaper = true) })
             add(Shot("chat-customize-material-you-dark") { Customize(settings(AppTheme.MATERIAL_YOU, ThemeMode.DARK)) })
             add(Shot("calendars-classic-light") { Calendars(settings(AppTheme.CLASSIC, ThemeMode.LIGHT)) })
+
+            // 1.10 (full version): the device dashboard.
+            if (BuildConfig.SYSTEM_DASHBOARD) {
+                add(Shot("dashboard-overview-material-you-dark") { DashboardList(settings(AppTheme.MATERIAL_YOU, ThemeMode.DARK), firstItem = 1) })
+                add(Shot("dashboard-cpu-neon") { Dashboard(settings(AppTheme.NEON), DashboardPage.CPU) })
+                add(Shot("dashboard-memory-classic-light") { Dashboard(settings(AppTheme.CLASSIC, ThemeMode.LIGHT), DashboardPage.MEMORY) })
+                add(Shot("dashboard-battery-lab-material-you-dark") {
+                    Dashboard(settings(AppTheme.MATERIAL_YOU, ThemeMode.DARK).copy(batteryHistory = true), DashboardPage.BATTERY, firstItem = 2)
+                })
+                add(Shot("dashboard-thermal-hot-colourful-light") {
+                    Dashboard(settings(AppTheme.COLORFUL, ThemeMode.LIGHT).copy(batteryHistory = true), DashboardPage.THERMAL, live = SystemFixture.hotLive)
+                })
+                add(Shot("dashboard-storage-amoled") { Storage(settings(AppTheme.AMOLED)) })
+                add(Shot("dashboard-sensors-material-you-light") { Sensors(settings(AppTheme.MATERIAL_YOU, ThemeMode.LIGHT)) })
+            }
 
             // 1.9 (full version): the notification digest's controls.
             if (BuildConfig.NOTIFICATION_CONTROLS) {
@@ -507,6 +541,94 @@ class ThemeScreenshotTest {
                 onCopy = {},
                 listState = rememberLazyListState(initialFirstVisibleItemIndex = firstItem),
             )
+        }
+    }
+
+    private fun dashboardState(settings: LauncherSettings, live: LiveSystemStatus = SystemFixture.dashboardLive) = SystemInfoUiState(
+        details = SystemFixture.dashboardDetails,
+        live = live,
+        cpuHistory = SystemFixture.history,
+        ramHistory = SystemFixture.history.map { 0.55f + it * 0.15f },
+        sections = SystemInfoSections.build(SystemFixture.dashboardDetails, live, dashboard = true),
+        coreHistory = live.cpuCores.associate { core -> core.index to SystemFixture.history.map { (it + core.index * 0.07f) % 1f } },
+        settings = settings,
+        batterySamples = if (settings.batteryHistory) SystemFixture.batterySamples else emptyList(),
+        modelFits = ModelAdvice.forDevice(ModelCatalog.all, live.memory.totalBytes, live.storage.first().freeBytes, ModelCatalog.DEFAULT.id),
+    )
+
+    @Composable
+    private fun DashboardList(settings: LauncherSettings, firstItem: Int) {
+        AiLauncherTheme(settings) {
+            SystemInfoContent(
+                state = dashboardState(settings),
+                onBack = {},
+                onCopy = {},
+                listState = rememberLazyListState(initialFirstVisibleItemIndex = firstItem),
+                onOpen = {},
+                onReport = {},
+            )
+        }
+    }
+
+    @Composable
+    private fun Dashboard(settings: LauncherSettings, page: DashboardPage, firstItem: Int = 0, live: LiveSystemStatus = SystemFixture.dashboardLive) {
+        AiLauncherTheme(settings) {
+            DashboardPageContent(page, dashboardState(settings, live), DashboardActions(), onBack = {}, listState = rememberLazyListState(initialFirstVisibleItemIndex = firstItem))
+        }
+    }
+
+    @Composable
+    private fun Storage(settings: LauncherSettings) {
+        fun file(name: String, size: Long, path: String, added: Long = 0) =
+            FileEntry("content://media/$name", name, null, size, null, added, path, isDownload = path.startsWith("Download"))
+        val copies = listOf(file("VID_20260412.mp4", 812_000_000, "DCIM/Camera/", 1), file("VID_20260412(1).mp4", 812_000_000, "Download/", 2))
+        AiLauncherTheme(settings) {
+            Surface(color = MaterialTheme.colorScheme.surface, modifier = Modifier.fillMaxSize()) {
+                StorageAnalyzerContent(
+                    state = StorageAnalyzerUiState(
+                        loading = false,
+                        access = FileAccessLevel.ALL_FILES,
+                        breakdown = StorageBreakdown(
+                            listOf(
+                                StorageCategoryUsage(StorageCategory.IMAGES, 21_400_000_000, 8_412),
+                                StorageCategoryUsage(StorageCategory.VIDEOS, 38_900_000_000, 361),
+                                StorageCategoryUsage(StorageCategory.AUDIO, 2_100_000_000, 540),
+                                StorageCategoryUsage(StorageCategory.DOCUMENTS, 900_000_000, 1_204),
+                                StorageCategoryUsage(StorageCategory.ARCHIVES, 3_200_000_000, 37),
+                                StorageCategoryUsage(StorageCategory.APPS, 1_100_000_000, 9),
+                                StorageCategoryUsage(StorageCategory.OTHER, 4_300_000_000, 2_980),
+                            ),
+                            downloadsBytes = 6_800_000_000,
+                            downloadsFiles = 412,
+                            access = FileAccessLevel.ALL_FILES,
+                        ),
+                        largest = listOf(copies[0], file("Goa trip.zip", 1_900_000_000, "Download/"), file("VID_20251231.mp4", 1_400_000_000, "DCIM/Camera/")),
+                        duplicates = DuplicateScan.Done(listOf(DuplicateGroup(812_000_000, copies)), checked = 46, skippedLarge = 0, access = FileAccessLevel.ALL_FILES),
+                    ),
+                    system = dashboardState(settings),
+                    padding = PaddingValues(top = 32.dp),
+                    onOpen = {},
+                    onDelete = {},
+                    onFindDuplicates = {},
+                    onStopScan = {},
+                )
+            }
+        }
+    }
+
+    @Composable
+    private fun Sensors(settings: LauncherSettings) {
+        val wave = (0 until 120).map { 9.81f + 2.5f * sin(it / 7f) }
+        AiLauncherTheme(settings) {
+            Surface(color = MaterialTheme.colorScheme.surface, modifier = Modifier.fillMaxSize()) {
+                SensorLabContent(
+                    sensors = SystemFixture.dashboardDetails.sensors,
+                    watch = SensorWatch(sensorId = 0, latest = SensorReading(listOf(0.42f, 3.18f, 9.27f), 3, 0L), history = wave),
+                    padding = PaddingValues(top = 32.dp),
+                    onWatch = {},
+                    onStop = {},
+                )
+            }
         }
     }
 

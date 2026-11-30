@@ -79,6 +79,9 @@ internal object SettingsKeys {
     val DIGEST_RETENTION_HOURS = intPreferencesKey("digest_retention_hours")
     val DIGEST_PAUSED = booleanPreferencesKey("digest_paused")
     val DIGEST_BLOCKED_APPS = stringSetPreferencesKey("digest_blocked_apps")
+    val DASHBOARD_REFRESH_MILLIS = intPreferencesKey("dashboard_refresh_millis")
+    val BATTERY_HISTORY = booleanPreferencesKey("battery_history")
+    val OVERHEAT_WARNINGS = booleanPreferencesKey("overheat_warnings")
 
     val CONTEXT_SIZE = intPreferencesKey("model_context_size")
     val THREADS = intPreferencesKey("model_threads")
@@ -159,6 +162,10 @@ internal fun Preferences.toLauncherSettings(): LauncherSettings {
         digestRetentionHours = this[SettingsKeys.DIGEST_RETENTION_HOURS]?.takeIf { it in LauncherSettings.DIGEST_HOUR_CHOICES } ?: defaults.digestRetentionHours,
         digestPaused = this[SettingsKeys.DIGEST_PAUSED] ?: defaults.digestPaused,
         digestBlockedApps = this[SettingsKeys.DIGEST_BLOCKED_APPS] ?: defaults.digestBlockedApps,
+        dashboardRefreshMillis = this[SettingsKeys.DASHBOARD_REFRESH_MILLIS]?.takeIf { it in LauncherSettings.DASHBOARD_REFRESH_CHOICES }
+            ?: defaults.dashboardRefreshMillis,
+        batteryHistory = this[SettingsKeys.BATTERY_HISTORY] ?: defaults.batteryHistory,
+        overheatWarnings = this[SettingsKeys.OVERHEAT_WARNINGS] ?: defaults.overheatWarnings,
     )
 }
 
@@ -227,6 +234,9 @@ internal fun MutablePreferences.writeLauncherSettings(s: LauncherSettings) {
     this[SettingsKeys.DIGEST_RETENTION_HOURS] = s.digestRetentionHours
     this[SettingsKeys.DIGEST_PAUSED] = s.digestPaused
     this[SettingsKeys.DIGEST_BLOCKED_APPS] = s.digestBlockedApps
+    this[SettingsKeys.DASHBOARD_REFRESH_MILLIS] = s.dashboardRefreshMillis
+    this[SettingsKeys.BATTERY_HISTORY] = s.batteryHistory
+    this[SettingsKeys.OVERHEAT_WARNINGS] = s.overheatWarnings
 }
 
 internal fun Preferences.toModelConfig(): ModelConfig {

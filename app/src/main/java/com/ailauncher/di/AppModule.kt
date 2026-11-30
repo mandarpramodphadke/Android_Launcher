@@ -11,13 +11,16 @@ import com.ailauncher.data.categorize.WorkManagerCategorizationScheduler
 import com.ailauncher.data.chat.ChatRepositoryImpl
 import com.ailauncher.data.contacts.ContactRepositoryImpl
 import com.ailauncher.data.download.ModelRepositoryImpl
+import com.ailauncher.data.files.DocumentWriterImpl
 import com.ailauncher.data.files.FileRepositoryImpl
+import com.ailauncher.data.files.StorageAnalyzerImpl
 import com.ailauncher.data.home.DockRepositoryImpl
 import com.ailauncher.data.home.FolderRepositoryImpl
 import com.ailauncher.data.home.HomeLayoutRepositoryImpl
 import com.ailauncher.data.llm.LocalLlmEngine
 import com.ailauncher.data.local.AppDatabase
 import com.ailauncher.data.local.dao.AppDao
+import com.ailauncher.data.local.dao.BatteryHistoryDao
 import com.ailauncher.data.local.dao.CalendarFeedDao
 import com.ailauncher.data.local.dao.ChatDao
 import com.ailauncher.data.local.dao.FileAccessDao
@@ -40,6 +43,8 @@ import com.ailauncher.data.reminders.ReminderRepositoryImpl
 import com.ailauncher.data.reminders.UpcomingEventsProviderImpl
 import com.ailauncher.data.report.ContentReportRepositoryImpl
 import com.ailauncher.data.speech.AndroidSpeechOutput
+import com.ailauncher.data.system.BatteryHistoryRepositoryImpl
+import com.ailauncher.data.system.SensorLabImpl
 import com.ailauncher.data.system.SystemInfoRepositoryImpl
 import com.ailauncher.data.usage.AppUsageRepositoryImpl
 import com.ailauncher.domain.action.ActionExecutor
@@ -49,12 +54,14 @@ import com.ailauncher.domain.model.AssistantFeatures
 import com.ailauncher.domain.repository.AppRepository
 import com.ailauncher.domain.repository.AppUsageRepository
 import com.ailauncher.domain.repository.BackupRepository
+import com.ailauncher.domain.repository.BatteryHistoryRepository
 import com.ailauncher.domain.repository.CalendarSourcesRepository
 import com.ailauncher.domain.repository.CategorizationScheduler
 import com.ailauncher.domain.repository.ChatRepository
 import com.ailauncher.domain.repository.ContactRepository
 import com.ailauncher.domain.repository.ContentReportRepository
 import com.ailauncher.domain.repository.DockRepository
+import com.ailauncher.domain.repository.DocumentWriter
 import com.ailauncher.domain.repository.FileRepository
 import com.ailauncher.domain.repository.FolderRepository
 import com.ailauncher.domain.repository.HomeLayoutRepository
@@ -63,8 +70,10 @@ import com.ailauncher.domain.repository.ModelRepository
 import com.ailauncher.domain.repository.NotificationDigestRepository
 import com.ailauncher.domain.repository.PlannerRepository
 import com.ailauncher.domain.repository.ReminderRepository
+import com.ailauncher.domain.repository.SensorLab
 import com.ailauncher.domain.repository.SettingsRepository
 import com.ailauncher.domain.repository.ShortcutRepository
+import com.ailauncher.domain.repository.StorageAnalyzer
 import com.ailauncher.domain.repository.SystemInfoRepository
 import com.ailauncher.domain.repository.TodoRepository
 import com.ailauncher.domain.repository.UpcomingEventsProvider
@@ -154,6 +163,9 @@ object AppModule {
     @Provides
     fun memoryDao(db: AppDatabase): MemoryDao = db.memoryDao()
 
+    @Provides
+    fun batteryHistoryDao(db: AppDatabase): BatteryHistoryDao = db.batteryHistoryDao()
+
     /** Assistant features that are on in the full version first (see CLAUDE.md). */
     @Provides
     fun assistantFeatures(): AssistantFeatures = AssistantFeatures(
@@ -195,4 +207,10 @@ abstract class BindingsModule {
     @Binds abstract fun speechOutput(impl: AndroidSpeechOutput): SpeechOutput
     @Binds abstract fun systemInfoRepository(impl: SystemInfoRepositoryImpl): SystemInfoRepository
     @Binds abstract fun calendarSourcesRepository(impl: CalendarSourcesRepositoryImpl): CalendarSourcesRepository
+
+    // 1.10: SYSTEM_DASHBOARD
+    @Binds abstract fun batteryHistoryRepository(impl: BatteryHistoryRepositoryImpl): BatteryHistoryRepository
+    @Binds abstract fun sensorLab(impl: SensorLabImpl): SensorLab
+    @Binds abstract fun storageAnalyzer(impl: StorageAnalyzerImpl): StorageAnalyzer
+    @Binds abstract fun documentWriter(impl: DocumentWriterImpl): DocumentWriter
 }

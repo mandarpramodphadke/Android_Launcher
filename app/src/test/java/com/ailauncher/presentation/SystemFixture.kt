@@ -7,6 +7,7 @@ import com.ailauncher.domain.model.CpuCoreStatus
 import com.ailauncher.domain.model.CpuDetails
 import com.ailauncher.domain.model.DeviceDetails
 import com.ailauncher.domain.model.DisplayDetails
+import com.ailauncher.domain.model.DisplayStatus
 import com.ailauncher.domain.model.GpuDetails
 import com.ailauncher.domain.model.LiveSystemStatus
 import com.ailauncher.domain.model.MemoryStatus
@@ -15,6 +16,9 @@ import com.ailauncher.domain.model.SensorDetails
 import com.ailauncher.domain.model.StorageStatus
 import com.ailauncher.domain.model.SystemDetails
 import com.ailauncher.domain.model.ThermalStatus
+import com.ailauncher.domain.model.ThermalZoneReading
+import com.ailauncher.domain.model.WifiStatus
+import com.ailauncher.domain.system.BatterySample
 import kotlin.math.sin
 
 /** A made-up 8-core phone for the System info screenshots. */
@@ -65,4 +69,48 @@ object SystemFixture {
     )
 
     val history: List<Float> = (0 until 60).map { 0.35f + 0.25f * sin(it / 6f) + if (it % 13 == 0) 0.2f else 0f }
+
+    // ------------------------------------------------------------------ SYSTEM_DASHBOARD (1.10)
+
+    private val sensorTypes = listOf(
+        "Accelerometer" to 1, "Gyroscope" to 4, "Magnetic field" to 2, "Light" to 5, "Proximity" to 8, "Pressure" to 6,
+        "Step counter" to 19, "Rotation vector" to 11, "Gravity" to 9, "Significant motion" to 17,
+    )
+
+    val dashboardDetails = details.copy(
+        gpu = details.gpu.copy(extensionNames = listOf("GL_EXT_color_buffer_float", "GL_EXT_texture_format_BGRA8888", "GL_OES_EGL_image", "GL_OES_texture_float")),
+        display = details.display?.copy(refreshRatesHz = listOf(60f, 90f, 120f), hdrTypes = listOf("HDR10", "HLG", "HDR10+"), xdpi = 505f, ydpi = 507f, wideColorSpace = "Display P3"),
+        sensors = sensorTypes.mapIndexed { i, (name, type) -> SensorDetails("$name sensor", "Example", name, id = i, typeId = type, streams = type != 17) },
+    )
+
+    val dashboardLive = live.copy(
+        appMemoryBytes = 1_420_000_000,
+        thermalZones = listOf(
+            ThermalZoneReading("cpu-1-0-usr", 41.3f), ThermalZoneReading("cpu-0-1-usr", 38.9f), ThermalZoneReading("gpuss-0-usr", 37.6f),
+            ThermalZoneReading("skin-msm-therm", 33.1f), ThermalZoneReading("battery", 32.5f),
+        ),
+        display = DisplayStatus(brightness = 140, autoBrightness = true, darkTheme = true, fontScale = 1.0f),
+        network = live.network?.copy(wifi = WifiStatus(-58, 1201, 5500, 6), privateDns = true, ipv4 = true, ipv6 = true),
+    )
+
+    /** The live values of a phone that is hot while charging (the thermal page's advice). */
+    val hotLive = dashboardLive.copy(
+        battery = live.battery?.copy(temperatureC = 46.4f),
+        thermal = ThermalStatus("Hot (severe)", 0.92f, powerSaver = false, level = 3),
+    )
+
+    /** Three days of history at 10-minute steps: overnight charges and daytime use, a warm afternoon. */
+    val batterySamples: List<BatterySample> = run {
+        val end = System.currentTimeMillis()
+        val step = 10 * 60_000L
+        var level = 64
+        (0 until 3 * 24 * 6).map { i ->
+            val at = end - (3 * 24 * 6 - i) * step
+            val hour = java.time.Instant.ofEpochMilli(at).atZone(java.time.ZoneId.systemDefault()).hour
+            val charging = hour in 1..5
+            level = if (charging) minOf(100, level + 3) else maxOf(8, level - if (hour in 8..22) 1 else 0)
+            val warm = if (hour in 14..16) 6f else 0f
+            BatterySample(at, level, charging, if (charging) "AC charger" else null, (if (charging) 34f else 29f) + warm + (i % 5) * 0.3f, 4100, null, 0)
+        }
+    }
 }

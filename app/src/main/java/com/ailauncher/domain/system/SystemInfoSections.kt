@@ -13,11 +13,15 @@ data class InfoSection(val key: SectionKey, val title: String, val rows: List<Pa
 
 /**
  * Turns what the phone reports into the System info page's sections. Pure, so the page and the
- * "Copy all" text always say the same thing. Missing values are left out.
+ * "Copy all" text always say the same thing. Missing values are left out, except with [build]'s
+ * `dashboard` (SYSTEM_DASHBOARD), which adds rows and says "Not available" where a phone keeps a
+ * value private, so that it is never mistaken for zero.
  */
 object SystemInfoSections {
 
-    fun build(details: SystemDetails?, live: LiveSystemStatus?): List<InfoSection> = buildList {
+    const val NOT_AVAILABLE = "Not available on this phone"
+
+    fun build(details: SystemDetails?, live: LiveSystemStatus?, dashboard: Boolean = false): List<InfoSection> = buildList {
         live?.battery?.let { b ->
             add(
                 InfoSection(
@@ -48,13 +52,21 @@ object SystemInfoSections {
                     rows {
                         cpu.name?.let { row("Chip", it) }
                         row("Cores", if (cpu.clusters.size > 1) "${cpu.cores} (${cpu.clusters.joinToString(" + ") { it.cores.toString() }})" else cpu.cores.toString())
-                        cpu.clusters.forEach { cluster ->
+                        val roles = if (dashboard) CpuRoles.labels(cpu.clusters) else cpu.clusters.map { null }
+                        cpu.clusters.forEachIndexed { index, cluster ->
                             val label = "${cluster.cores} × ${cluster.coreName ?: "core"}"
-                            row(label, cluster.maxKhz?.let { "up to ${SystemFormat.frequency(it)}" } ?: "—")
+                            val speed = cluster.maxKhz?.let { "up to ${SystemFormat.frequency(it)}" } ?: "—"
+                            row(label, roles[index]?.let { "$speed · $it" } ?: speed)
                         }
                         val abi = details.device.abis.firstOrNull()
                         (cpu.architecture ?: abi)?.let { row("Architecture", listOfNotNull(cpu.architecture, abi?.takeIf { a -> a != cpu.architecture }).joinToString(" · ")) }
                         cpu.governor?.let { row("Governor", it) }
+                        if (dashboard && live != null) {
+                            row(
+                                "Load average",
+                                live.loadAverage?.let { String.format(Locale.US, "%.2f · %.2f · %.2f (1, 5, 15 min)", it.one, it.five, it.fifteen) } ?: NOT_AVAILABLE,
+                            )
+                        }
                         if (cpu.features.isNotEmpty()) row("Instruction sets", cpu.features.joinToString(" "))
                     },
                 ),
@@ -69,8 +81,13 @@ object SystemInfoSections {
                         gpu.vendor?.let { row("Vendor", it) }
                         gpu.openGlVersion?.let { row("OpenGL ES", it.removePrefix("OpenGL ES ")) }
                         row("Vulkan", gpu.vulkanVersion ?: "Not supported")
-                        live?.gpuBusyPercent?.let { row("Load", "$it%") }
-                        live?.gpuClockMhz?.let { row("Clock", "$it MHz") }
+                        if (dashboard && live != null) {
+                            row("Load", live.gpuBusyPercent?.let { "$it%" } ?: NOT_AVAILABLE)
+                            row("Clock", live.gpuClockMhz?.let { "$it MHz" } ?: NOT_AVAILABLE)
+                        } else {
+                            live?.gpuBusyPercent?.let { row("Load", "$it%") }
+                            live?.gpuClockMhz?.let { row("Clock", "$it MHz") }
+                        }
                         gpu.extensions?.let { row("OpenGL extensions", it.toString()) }
                     },
                 ),
@@ -93,7 +110,12 @@ object SystemInfoSections {
                             row("Swap (zRAM)", "${SystemFormat.memory(used)} of ${SystemFormat.memory(swapTotal)}")
                         }
                         row("Low-memory threshold", SystemFormat.memory(m.lowMemoryThresholdBytes))
-                        if (m.lowMemory) row("State", "Low on memory")
+                        if (dashboard) {
+                            row("Memory pressure", MemoryPressure.of(m).label)
+                            live.appMemoryBytes?.let { row("AI Launcher (with its AI model)", SystemFormat.memory(it)) }
+                        } else if (m.lowMemory) {
+                            row("State", "Low on memory")
+                        }
                         row("Per-app limit", SystemFormat.memory(m.appHeapLimitBytes))
                     },
                 ),
@@ -131,8 +153,23 @@ object SystemInfoSections {
                             val current = d.refreshRateHz.roundToInt()
                             val max = d.maxRefreshRateHz.roundToInt()
                             row("Refresh rate", if (max > current) "$current Hz (up to $max Hz)" else "$current Hz")
-                            row("HDR", if (d.hdr) "Yes" else "No")
-                            row("Wide colour", if (d.wideColorGamut) "Yes" else "No")
+                            if (dashboard) DisplayNames.refreshRates(d.refreshRatesHz)?.let { row("Refresh rates", it) }
+                            row("HDR", if (d.hdr) (if (dashboard && d.hdrTypes.isNotEmpty()) d.hdrTypes.joinToString(", ") else "Yes") else "No")
+                            row("Wide colour", if (d.wideColorGamut) (if (dashboard) d.wideColorSpace ?: "Yes" else "Yes") else "No")
+                            if (dashboard) {
+                                if (d.xdpi != null && d.ydpi != null) row("Pixels per inch", String.format(Locale.US, "%.0f × %.0f", d.xdpi, d.ydpi))
+                                live?.display?.let { s ->
+                                    val level = s.brightness?.let { SystemFormat.percent(it / 255f) }
+                                    val mode = when (s.autoBrightness) {
+                                        true -> "automatic"
+                                        false -> "manual"
+                                        null -> null
+                                    }
+                                    row("Brightness", listOfNotNull(level, mode).joinToString(" · ").ifEmpty { NOT_AVAILABLE })
+                                    row("Dark theme", if (s.darkTheme) "On" else "Off")
+                                    row("Font size", SystemFormat.percent(s.fontScale))
+                                }
+                            }
                         },
                     ),
                 )
@@ -187,6 +224,20 @@ object SystemInfoSections {
                             if (down != null || up != null) {
                                 row("Speed estimate", listOfNotNull(down?.let { "↓ ${speed(it)}" }, up?.let { "↑ ${speed(it)}" }).joinToString("  "))
                             }
+                            if (dashboard) {
+                                row("VPN", if (n.vpn) "On" else "Off")
+                                n.wifi?.let { w ->
+                                    val level = WifiNames.signalLevel(w.rssiDbm)
+                                    w.rssiDbm?.let { row("Wi-Fi signal", listOfNotNull(WifiNames.signalLabel(level), "$it dBm").joinToString(" · ")) }
+                                    val band = WifiNames.band(w.frequencyMhz)
+                                    w.frequencyMhz?.let { row("Wi-Fi band", listOfNotNull(band, "$it MHz").joinToString(" · ")) }
+                                    WifiNames.standard(w.standard, w.frequencyMhz)?.let { row("Wi-Fi standard", it) }
+                                    w.linkSpeedMbps?.let { row("Link speed", "$it Mbps") }
+                                    row("Network name", "Hidden (Android shows it only to apps with location access)")
+                                }
+                                n.privateDns?.let { row("Private DNS", if (it) "On" else "Off") }
+                                n.ipv6?.let { row("IPv6", if (it) "Yes" else "No") }
+                            }
                         }
                     },
                 ),
@@ -201,6 +252,20 @@ object SystemInfoSections {
                     rows {
                         row("Thermal state", t.status)
                         t.headroom?.let { row("Before throttling", "${SystemFormat.percent(1f - it.coerceIn(0f, 1f))} headroom") }
+                        if (dashboard) {
+                            ThermalAdvice.throttling(t.level)?.let { row("Slowing down to cool", it) }
+                            live.battery?.temperatureC?.let { row("Battery", String.format(Locale.US, "%.1f °C", it)) }
+                            // The battery has its own row above (Android's reading), so its zones are left out here.
+                            val groups = ThermalZones.summarize(live.thermalZones).filter { it.name != "Battery" }
+                            if (groups.isEmpty()) {
+                                row("Chip temperatures", NOT_AVAILABLE)
+                            } else {
+                                groups.forEach { g ->
+                                    val sensors = if (g.sensors > 1) " (hottest of ${g.sensors})" else ""
+                                    row(g.name, String.format(Locale.US, "%.1f °C", g.celsius) + sensors)
+                                }
+                            }
+                        }
                         row("Battery saver", if (t.powerSaver) "On" else "Off")
                     },
                 ),

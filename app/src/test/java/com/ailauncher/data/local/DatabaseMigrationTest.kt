@@ -13,7 +13,9 @@ import com.ailauncher.data.local.entity.NotificationDigestEntity
 import com.ailauncher.data.local.entity.PlannerBlockEntity
 import com.ailauncher.data.local.entity.TodoItemEntity
 import com.ailauncher.data.memory.MemoryRepositoryImpl
+import com.ailauncher.data.system.BatteryHistoryRepositoryImpl
 import com.ailauncher.domain.model.Memory
+import com.ailauncher.domain.system.BatterySample
 import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
@@ -186,6 +188,40 @@ class DatabaseMigrationTest {
             repeat(Memory.MAX_COUNT + 3) { memories.remember("Fact number $it") }
             assertThat(memories.all()).hasSize(Memory.MAX_COUNT)
             assertThat(memories.all().first().text).isEqualTo("Fact number ${Memory.MAX_COUNT + 2}")
+        } finally {
+            db.close()
+        }
+    }
+
+    @Test
+    fun migratesVersion5ToVersion6AddingBatteryHistory() = runTest {
+        dbFile.parentFile?.mkdirs()
+        SQLiteDatabase.openOrCreateDatabase(dbFile, null).use { db ->
+            createTables(db, 5)
+            db.execSQL("INSERT INTO memories (id, text, createdAt) VALUES (1, 'My car is on level 3', 1)")
+            db.version = 5
+        }
+        val db = Room.databaseBuilder(context, AppDatabase::class.java, dbFile.absolutePath)
+            .addMigrations(*AppDatabase.MIGRATIONS)
+            .allowMainThreadQueries()
+            .build()
+        try {
+            // Nothing that was there is lost.
+            assertThat(MemoryRepositoryImpl(db.memoryDao()).all().map { it.text }).containsExactly("My car is on level 3")
+            val history = BatteryHistoryRepositoryImpl(db.batteryHistoryDao())
+            val now = System.currentTimeMillis()
+            fun sample(minutesAgo: Long, level: Int, charging: Boolean) =
+                BatterySample(now - minutesAgo * 60_000, level, charging, if (charging) "USB" else null, 31.5f, 4100, 900, 0)
+            // Older than 7 days: dropped as soon as a new sample is recorded.
+            history.record(sample(8 * 24 * 60, 90, charging = false))
+            history.record(sample(60, 40, charging = true))
+            history.record(sample(0, 70, charging = true))
+            val kept = history.samples.first()
+            assertThat(kept.map { it.levelPercent }).containsExactly(40, 70).inOrder()
+            assertThat(kept.last().plugged).isEqualTo("USB")
+            assertThat(history.latest()?.levelPercent).isEqualTo(70)
+            history.clear()
+            assertThat(history.samples.first()).isEmpty()
         } finally {
             db.close()
         }

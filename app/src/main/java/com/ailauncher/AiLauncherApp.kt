@@ -18,6 +18,7 @@ import com.ailauncher.data.packages.PackageRepository
 import com.ailauncher.data.packages.ShortcutIconFetcher
 import com.ailauncher.data.packages.ShortcutRepositoryImpl
 import com.ailauncher.data.reminders.Notifications
+import com.ailauncher.data.system.BatteryHistoryRecorder
 import com.ailauncher.di.ApplicationScope
 import com.ailauncher.domain.ai.LlmEngine
 import com.ailauncher.domain.repository.ChatRepository
@@ -40,6 +41,7 @@ class AiLauncherApp : Application(), Configuration.Provider, SingletonImageLoade
     @Inject lateinit var llmEngine: LlmEngine
     @Inject lateinit var shortcutRepository: ShortcutRepositoryImpl
     @Inject lateinit var notificationDigest: NotificationDigestRepositoryImpl
+    @Inject lateinit var batteryHistory: BatteryHistoryRecorder
     @Inject lateinit var iconPacks: IconPackRepository
 
     @Inject @ApplicationScope
@@ -78,6 +80,9 @@ class AiLauncherApp : Application(), Configuration.Provider, SingletonImageLoade
             PackageChangeReceiver.intentFilter(),
             ContextCompat.RECEIVER_NOT_EXPORTED,
         )
+
+        // SYSTEM_DASHBOARD: only listens while the user has turned battery history or warnings on.
+        batteryHistory.start()
 
         appScope.launch {
             chatRepository.recoverInterruptedMessages()

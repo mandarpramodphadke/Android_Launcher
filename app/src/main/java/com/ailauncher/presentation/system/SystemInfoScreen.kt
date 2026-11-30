@@ -2,6 +2,8 @@ package com.ailauncher.presentation.system
 
 import android.content.ClipData
 import android.content.ClipboardManager
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
@@ -23,6 +25,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.BatteryChargingFull
 import androidx.compose.material.icons.rounded.CameraAlt
 import androidx.compose.material.icons.rounded.ContentCopy
@@ -30,10 +33,11 @@ import androidx.compose.material.icons.rounded.DeveloperBoard
 import androidx.compose.material.icons.rounded.Memory
 import androidx.compose.material.icons.rounded.NetworkCheck
 import androidx.compose.material.icons.rounded.PhoneAndroid
-import androidx.compose.material.icons.rounded.Sensors
 import androidx.compose.material.icons.rounded.SdStorage
+import androidx.compose.material.icons.rounded.Sensors
 import androidx.compose.material.icons.rounded.Smartphone
 import androidx.compose.material.icons.rounded.Storage
+import androidx.compose.material.icons.rounded.Summarize
 import androidx.compose.material.icons.rounded.Thermostat
 import androidx.compose.material.icons.rounded.Tv
 import androidx.compose.material.icons.rounded.ViewInAr
@@ -50,6 +54,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -59,7 +64,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -72,9 +76,11 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.ailauncher.BuildConfig
 import com.ailauncher.domain.model.CpuCoreStatus
 import com.ailauncher.domain.system.CpuClusters
 import com.ailauncher.domain.system.InfoSection
+import com.ailauncher.domain.system.ReportFormat
 import com.ailauncher.domain.system.SectionKey
 import com.ailauncher.domain.system.SystemFormat
 import com.ailauncher.presentation.components.SwipeDirection
@@ -100,18 +106,64 @@ fun SystemInfoScreen(
     val scope = rememberCoroutineScope()
     if (!asPanel) ThemedSystemBarIcons()
     val swipeBack = rememberSwipeAction(onBack)
-    SystemInfoContent(
-        state = state,
-        onBack = onBack,
-        onCopy = {
-            context.getSystemService(ClipboardManager::class.java)
-                ?.setPrimaryClip(ClipData.newPlainText("System info", viewModel.reportText()))
-            scope.launch { snackbar.showSnackbar("System info copied") }
-        },
-        snackbar = snackbar,
-        // Swipe right (the way you came) goes back to the assistant.
-        modifier = if (asPanel) Modifier else Modifier.horizontalSwipe(SwipeDirection.RIGHT, swipeBack),
-    )
+    // Swipe right (the way you came) goes back to the assistant.
+    val modifier = if (asPanel) Modifier else Modifier.horizontalSwipe(SwipeDirection.RIGHT, swipeBack)
+    LaunchedEffect(viewModel) { viewModel.messages.collect { snackbar.showSnackbar(it) } }
+
+    // SYSTEM_DASHBOARD: a module page in place of the list, and the diagnostic report.
+    var page by rememberSaveable { mutableStateOf<DashboardPage?>(null) }
+    var showReport by rememberSaveable { mutableStateOf(false) }
+    var savingFormat by rememberSaveable { mutableStateOf(ReportFormat.TEXT) }
+    val saveText = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(ReportFormat.TEXT.mimeType)) { uri -> uri?.let { viewModel.saveReport(it.toString(), savingFormat) } }
+    val saveMarkdown = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(ReportFormat.MARKDOWN.mimeType)) { uri -> uri?.let { viewModel.saveReport(it.toString(), savingFormat) } }
+    val saveJson = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(ReportFormat.JSON.mimeType)) { uri -> uri?.let { viewModel.saveReport(it.toString(), savingFormat) } }
+
+    val current = page
+    if (BuildConfig.SYSTEM_DASHBOARD && current != null) {
+        DashboardPageContent(
+            page = current,
+            state = state,
+            actions = DashboardActions(
+                onRefresh = viewModel::setRefresh,
+                onBatteryHistory = viewModel::setBatteryHistory,
+                onOverheatWarnings = viewModel::setOverheatWarnings,
+            ),
+            onBack = { page = null },
+            snackbar = snackbar,
+            modifier = modifier,
+        )
+    } else {
+        SystemInfoContent(
+            state = state,
+            onBack = onBack,
+            onCopy = {
+                context.getSystemService(ClipboardManager::class.java)
+                    ?.setPrimaryClip(ClipData.newPlainText("System info", viewModel.reportText()))
+                scope.launch { snackbar.showSnackbar("System info copied") }
+            },
+            snackbar = snackbar,
+            modifier = modifier,
+            onOpen = if (BuildConfig.SYSTEM_DASHBOARD) ({ page = it }) else null,
+            onReport = if (BuildConfig.SYSTEM_DASHBOARD) ({ showReport = true }) else null,
+        )
+    }
+    if (showReport) {
+        DiagnosticReportDialog(
+            onSave = { format ->
+                showReport = false
+                savingFormat = format
+                val name = viewModel.reportFileName(format)
+                runCatching {
+                    when (format) {
+                        ReportFormat.TEXT -> saveText.launch(name)
+                        ReportFormat.MARKDOWN -> saveMarkdown.launch(name)
+                        ReportFormat.JSON -> saveJson.launch(name)
+                    }
+                }.onFailure { scope.launch { snackbar.showSnackbar("No file picker is available") } }
+            },
+            onDismiss = { showReport = false },
+        )
+    }
 }
 
 /** The page itself, stateless (the screenshot test renders it with fixed values). */
@@ -123,6 +175,10 @@ internal fun SystemInfoContent(
     modifier: Modifier = Modifier,
     snackbar: SnackbarHostState = remember { SnackbarHostState() },
     listState: LazyListState = rememberLazyListState(),
+    /** SYSTEM_DASHBOARD: opens a module page; null hides the buttons. */
+    onOpen: ((DashboardPage) -> Unit)? = null,
+    /** SYSTEM_DASHBOARD: the diagnostic report. */
+    onReport: (() -> Unit)? = null,
 ) {
     Scaffold(
         modifier = modifier,
@@ -131,6 +187,9 @@ internal fun SystemInfoContent(
                 navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Back to the assistant") } },
                 title = { Text("System info") },
                 actions = {
+                    if (onReport != null) {
+                        IconButton(onClick = onReport, enabled = state.sections.isNotEmpty()) { Icon(Icons.Rounded.Summarize, "Diagnostic report") }
+                    }
                     IconButton(onClick = onCopy, enabled = state.sections.isNotEmpty()) { Icon(Icons.Rounded.ContentCopy, "Copy all") }
                 },
             )
@@ -150,7 +209,7 @@ internal fun SystemInfoContent(
             modifier = Modifier.fillMaxSize(),
         ) {
             item(key = "overview") { Overview(state) }
-            items(state.sections, key = { it.key.name }) { section -> SectionCard(section, state) }
+            items(state.sections, key = { it.key.name }) { section -> SectionCard(section, state, onOpen) }
             item(key = "footer") {
                 Text(
                     "Read on this phone only. Nothing is saved or sent anywhere.",
@@ -258,7 +317,7 @@ private val SectionKey.icon: ImageVector
     }
 
 @Composable
-private fun SectionCard(section: InfoSection, state: SystemInfoUiState) {
+private fun SectionCard(section: InfoSection, state: SystemInfoUiState, onOpen: ((DashboardPage) -> Unit)?) {
     var expanded by rememberSaveable(section.key) { mutableStateOf(false) }
     val collapsible = section.key == SectionKey.SENSORS && section.rows.size > COLLAPSED_ROWS
     Surface(shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surfaceContainer, modifier = Modifier.animateContentSize()) {
@@ -291,9 +350,19 @@ private fun SectionCard(section: InfoSection, state: SystemInfoUiState) {
             }
             val rows = if (collapsible && !expanded) section.rows.take(COLLAPSED_ROWS) else section.rows
             rows.forEach { (label, value) -> InfoRow(label, value) }
-            if (collapsible) {
-                TextButton(onClick = { expanded = !expanded }) {
-                    Text(if (expanded) "Show fewer" else "Show all ${section.rows.size}")
+            val page = onOpen?.let { DashboardPage.of(section.key) }
+            if (collapsible || page != null) {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    if (collapsible) {
+                        TextButton(onClick = { expanded = !expanded }) { Text(if (expanded) "Show fewer" else "Show all ${section.rows.size}") }
+                    }
+                    Spacer(Modifier.weight(1f))
+                    if (page != null) {
+                        TextButton(onClick = { onOpen(page) }) {
+                            Text(page.action)
+                            Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, Modifier.size(18.dp))
+                        }
+                    }
                 }
             }
         }
@@ -301,7 +370,7 @@ private fun SectionCard(section: InfoSection, state: SystemInfoUiState) {
 }
 
 @Composable
-private fun InfoRow(label: String, value: String) {
+internal fun InfoRow(label: String, value: String) {
     Row(Modifier.fillMaxWidth().padding(vertical = 5.dp), verticalAlignment = Alignment.Top) {
         Text(
             label,
@@ -367,31 +436,6 @@ private fun CoreBar(core: CpuCoreStatus, modifier: Modifier = Modifier) {
             drawStopIndicator = {},
             gapSize = 0.dp,
         )
-    }
-}
-
-/** A small line chart of 0..1 values (the newest on the right). */
-@Composable
-private fun Sparkline(values: List<Float>, modifier: Modifier = Modifier) {
-    val line = MaterialTheme.colorScheme.primary
-    val fill = MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)
-    Canvas(modifier) {
-        if (values.size < 2) return@Canvas
-        val step = size.width / (SystemInfoUiState.HISTORY - 1)
-        val start = size.width - step * (values.size - 1)
-        val points = values.mapIndexed { i, v -> Offset(start + i * step, size.height * (1f - v.coerceIn(0f, 1f))) }
-        val stroke = Path().apply {
-            moveTo(points.first().x, points.first().y)
-            points.drop(1).forEach { lineTo(it.x, it.y) }
-        }
-        val area = Path().apply {
-            addPath(stroke)
-            lineTo(points.last().x, size.height)
-            lineTo(points.first().x, size.height)
-            close()
-        }
-        drawPath(area, fill)
-        drawPath(stroke, line, style = Stroke(width = 2.dp.toPx(), cap = StrokeCap.Round))
     }
 }
 

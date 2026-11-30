@@ -205,6 +205,12 @@ data class LauncherSettings(
     val digestPaused: Boolean = false,
     /** NOTIFICATION_CONTROLS: packages whose notifications are never recorded. */
     val digestBlockedApps: Set<String> = emptySet(),
+    /** SYSTEM_DASHBOARD: how often the System info page reads live values ([DASHBOARD_REFRESH_CHOICES]). */
+    val dashboardRefreshMillis: Int = DEFAULT_DASHBOARD_REFRESH,
+    /** SYSTEM_DASHBOARD: keep a 7-day battery and temperature history on the phone (opt-in). */
+    val batteryHistory: Boolean = false,
+    /** SYSTEM_DASHBOARD: a notification when the phone overheats (opt-in). */
+    val overheatWarnings: Boolean = false,
 ) {
     companion object {
         const val DEFAULT_CHAT_DIM = 0.55f
@@ -214,6 +220,8 @@ data class LauncherSettings(
         val HOME_ROW_CHOICES = 4..7
         const val DEFAULT_DIGEST_HOURS = 24
         val DIGEST_HOUR_CHOICES = listOf(6, 24, 72)
+        const val DEFAULT_DASHBOARD_REFRESH = 1_000
+        val DASHBOARD_REFRESH_CHOICES = listOf(500, 1_000, 2_000, 5_000)
     }
 }
 

@@ -6,6 +6,7 @@ import androidx.room.TypeConverters
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 import com.ailauncher.data.local.dao.AppDao
+import com.ailauncher.data.local.dao.BatteryHistoryDao
 import com.ailauncher.data.local.dao.CalendarFeedDao
 import com.ailauncher.data.local.dao.ChatDao
 import com.ailauncher.data.local.dao.FileAccessDao
@@ -20,6 +21,7 @@ import com.ailauncher.data.local.entity.AppAliasEntity
 import com.ailauncher.data.local.entity.AppCategoryEntity
 import com.ailauncher.data.local.entity.AppEntity
 import com.ailauncher.data.local.entity.AppPrefsEntity
+import com.ailauncher.data.local.entity.BatterySampleEntity
 import com.ailauncher.data.local.entity.CalendarFeedEntity
 import com.ailauncher.data.local.entity.ChatMessageEntity
 import com.ailauncher.data.local.entity.CustomFolderEntity
@@ -52,8 +54,10 @@ import com.ailauncher.data.local.entity.TodoItemEntity
         FeedEventEntity::class,
         // v5
         MemoryEntity::class,
+        // v6
+        BatterySampleEntity::class,
     ],
-    version = 5,
+    version = 6,
     exportSchema = true,
 )
 @TypeConverters(Converters::class)
@@ -69,12 +73,13 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun notificationDao(): NotificationDao
     abstract fun calendarFeedDao(): CalendarFeedDao
     abstract fun memoryDao(): MemoryDao
+    abstract fun batteryHistoryDao(): BatteryHistoryDao
 
     companion object {
         /** Also referenced by res/xml backup rules. */
         const val NAME = "ai_launcher.db"
 
-        val MIGRATIONS: Array<Migration> = arrayOf(Migration1To2, Migration2To3, Migration3To4, Migration4To5)
+        val MIGRATIONS: Array<Migration> = arrayOf(Migration1To2, Migration2To3, Migration3To4, Migration4To5, Migration5To6)
     }
 }
 
@@ -182,5 +187,17 @@ object Migration3To4 : Migration(3, 4) {
 object Migration4To5 : Migration(4, 5) {
     override fun migrate(db: SupportSQLiteDatabase) {
         db.execSQL("CREATE TABLE IF NOT EXISTS `memories` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `text` TEXT NOT NULL, `createdAt` INTEGER NOT NULL)")
+    }
+}
+
+/** v5 → v6: the opt-in battery history (SYSTEM_DASHBOARD). One new table; nothing else changes. */
+object Migration5To6 : Migration(5, 6) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS `battery_samples` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `takenAt` INTEGER NOT NULL, " +
+                "`level` INTEGER, `charging` INTEGER NOT NULL, `plugged` TEXT, `temperatureC` REAL, `voltageMv` INTEGER, " +
+                "`currentMa` INTEGER, `thermalLevel` INTEGER)",
+        )
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_battery_samples_takenAt` ON `battery_samples` (`takenAt`)")
     }
 }

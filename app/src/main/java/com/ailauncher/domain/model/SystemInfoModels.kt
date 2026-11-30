@@ -55,6 +55,8 @@ data class GpuDetails(
     val openGlVersion: String?,
     val vulkanVersion: String?,
     val extensions: Int?,
+    /** SYSTEM_DASHBOARD: the OpenGL ES extensions themselves, sorted. */
+    val extensionNames: List<String> = emptyList(),
 )
 
 data class DisplayDetails(
@@ -66,11 +68,32 @@ data class DisplayDetails(
     val maxRefreshRateHz: Float,
     val hdr: Boolean,
     val wideColorGamut: Boolean,
+    /** SYSTEM_DASHBOARD: every refresh rate the screen offers, lowest first. */
+    val refreshRatesHz: List<Float> = emptyList(),
+    /** "HDR10", "HLG", "HDR10+", "Dolby Vision". */
+    val hdrTypes: List<String> = emptyList(),
+    val xdpi: Float? = null,
+    val ydpi: Float? = null,
+    /** The wide colour space apps get when they ask for one ("Display P3"). */
+    val wideColorSpace: String? = null,
 )
 
 data class CameraDetails(val facing: String, val megapixels: Float?, val focalLengthsMm: List<Float>, val hasFlash: Boolean)
 
-data class SensorDetails(val name: String, val vendor: String, val type: String)
+data class SensorDetails(
+    val name: String,
+    val vendor: String,
+    val type: String,
+    /** SYSTEM_DASHBOARD: the sensor's position in Android's list, for [SensorLab]; -1 if unknown. */
+    val id: Int = -1,
+    /** Android's Sensor.TYPE_* value. */
+    val typeId: Int = 0,
+    /** Whether it reports continuously or on change (not a one-shot trigger). */
+    val streams: Boolean = false,
+)
+
+/** One reading from a sensor: its raw values in the sensor's units ([com.ailauncher.domain.system.SensorUnits]). */
+data class SensorReading(val values: List<Float>, val accuracy: Int, val timestampNanos: Long)
 
 /** Values that change while the page is open, read about once a second. */
 data class LiveSystemStatus(
@@ -83,6 +106,28 @@ data class LiveSystemStatus(
     val thermal: ThermalStatus?,
     val network: NetworkStatus?,
     val uptimeMillis: Long,
+    /** SYSTEM_DASHBOARD: /proc/loadavg, when the phone lets apps read it. */
+    val loadAverage: LoadAverage? = null,
+    /** This app's own memory (PSS), which includes the parts of a loaded AI model in RAM. */
+    val appMemoryBytes: Long? = null,
+    /** Temperature sensors the phone lets apps read (often none). */
+    val thermalZones: List<ThermalZoneReading> = emptyList(),
+    val display: DisplayStatus? = null,
+)
+
+/** Run-queue length averaged over 1, 5 and 15 minutes. */
+data class LoadAverage(val one: Float, val five: Float, val fifteen: Float)
+
+/** One readable /sys/class/thermal zone: its type as the maker named it, in °C. */
+data class ThermalZoneReading(val type: String, val celsius: Float)
+
+/** Screen settings that can change while the page is open. */
+data class DisplayStatus(
+    /** The brightness setting, 0..255, or null where it isn't readable. */
+    val brightness: Int?,
+    val autoBrightness: Boolean?,
+    val darkTheme: Boolean,
+    val fontScale: Float,
 )
 
 data class BatteryStatus(
@@ -143,6 +188,8 @@ data class ThermalStatus(
     /** 0 = cool, 1 = about to throttle (Android 11+). */
     val headroom: Float?,
     val powerSaver: Boolean,
+    /** Android's level: 0 none, 1 light, 2 moderate, 3 severe, 4 critical, 5 emergency, 6 shutdown. */
+    val level: Int = 0,
 )
 
 data class NetworkStatus(
@@ -152,4 +199,22 @@ data class NetworkStatus(
     val validated: Boolean,
     val downstreamKbps: Int?,
     val upstreamKbps: Int?,
+    /** SYSTEM_DASHBOARD: a VPN carries the traffic. */
+    val vpn: Boolean = false,
+    val wifi: WifiStatus? = null,
+    val privateDns: Boolean? = null,
+    val ipv4: Boolean? = null,
+    val ipv6: Boolean? = null,
+)
+
+/**
+ * The connected Wi-Fi network without its name: Android shows the name (SSID) only to apps with
+ * location access, which this app doesn't ask for.
+ */
+data class WifiStatus(
+    val rssiDbm: Int?,
+    val linkSpeedMbps: Int?,
+    val frequencyMhz: Int?,
+    /** Android's WIFI_STANDARD_* value (Android 11+). */
+    val standard: Int?,
 )
