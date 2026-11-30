@@ -3,8 +3,8 @@
     xmlns:tools="http://schemas.android.com/tools">
 
     <!-- ===================================================================================== -->
-    <!-- Network: used ONLY for the one-time model download (Hugging Face) and the optional     -->
-    <!-- Firebase backup. All LLM inference runs 100% on-device.                               -->
+    <!-- Network: used ONLY for model downloads (Hugging Face), calendar links the user added   -->
+    <!-- and AI-reply reports the user sends. All LLM inference runs 100% on-device.            -->
     <!-- ===================================================================================== -->
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />

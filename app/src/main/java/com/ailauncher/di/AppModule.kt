@@ -5,7 +5,6 @@ import androidx.room.Room
 import androidx.work.WorkManager
 import com.ailauncher.BuildConfig
 import com.ailauncher.data.actions.AndroidActionExecutor
-import com.ailauncher.data.auth.GoogleAuthRepository
 import com.ailauncher.data.backup.BackupRepositoryImpl
 import com.ailauncher.data.calendar.CalendarSourcesRepositoryImpl
 import com.ailauncher.data.categorize.WorkManagerCategorizationScheduler
@@ -49,7 +48,6 @@ import com.ailauncher.domain.ai.LlmEngine
 import com.ailauncher.domain.model.AssistantFeatures
 import com.ailauncher.domain.repository.AppRepository
 import com.ailauncher.domain.repository.AppUsageRepository
-import com.ailauncher.domain.repository.AuthRepository
 import com.ailauncher.domain.repository.BackupRepository
 import com.ailauncher.domain.repository.CalendarSourcesRepository
 import com.ailauncher.domain.repository.CategorizationScheduler
@@ -172,7 +170,6 @@ abstract class BindingsModule {
     @Binds abstract fun chatRepository(impl: ChatRepositoryImpl): ChatRepository
     @Binds abstract fun reminderRepository(impl: ReminderRepositoryImpl): ReminderRepository
     @Binds abstract fun settingsRepository(impl: DataStoreSettingsRepository): SettingsRepository
-    @Binds abstract fun authRepository(impl: GoogleAuthRepository): AuthRepository
     @Binds abstract fun backupRepository(impl: BackupRepositoryImpl): BackupRepository
     @Binds abstract fun modelRepository(impl: ModelRepositoryImpl): ModelRepository
     @Binds abstract fun llmEngine(impl: LocalLlmEngine): LlmEngine

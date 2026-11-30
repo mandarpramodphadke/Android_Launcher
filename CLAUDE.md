@@ -19,7 +19,7 @@ README.md describes the app; docs/PLAY_RELEASE.md describes the Play version and
 - If Google Play doesn't allow a feature, it stays full-only. Tell the owner why, and what change
   would make it allowed.
 - Gate a new feature with a BuildConfig flag declared in both flavors in `app/build.gradle.kts`:
-  `true` in `full`, `false` in `play`, like `BROAD_FILE_ACCESS` and `CLOUD_FEATURES`. When it
+  `true` in `full`, `false` in `play`, like `BROAD_FILE_ACCESS` and `NOTIFICATION_CONTROLS`. When it
   graduates, set it to `true` for `play` (or remove the flag).
 - A new permission goes in `src/main/AndroidManifest.xml` only if Play allows it for this app.
   Otherwise, also remove it in `src/play/AndroidManifest.xml`. Manifest additions for a full-only
@@ -42,6 +42,10 @@ README.md describes the app; docs/PLAY_RELEASE.md describes the Play version and
 - Inference is 100% on-device. User data never goes over the network; the only exceptions are the
   model download, an AI-reply report that the user chooses to send, and downloading calendars from
   links the user added.
+- No accounts, Firebase, Google Play services, analytics, crash-reporting or ad SDKs, in either
+  flavor (removed in 1.9). `verifyFullReleaseNoTracking` and `verifyPlayReleaseNoTracking` fail a
+  release build if one appears; never weaken them. App data stays out of Android's cloud backup
+  (`data_extraction_rules.xml`, `backup_rules.xml`; `BackupRulesTest`).
 - Keep `SystemPrompts` free of timestamps (the prefix KV cache depends on it) and keep existing tool
   names and arguments.
 - Keep lint clean apart from `OldTargetApi`, and keep zero Kotlin compiler warnings.
@@ -75,7 +79,8 @@ README.md describes the app; docs/PLAY_RELEASE.md describes the Play version and
   `SMART_FOLDERS` (1.4), `SYSTEM_INFO` (1.5), `CHAT_PANELS`, `CHAT_CUSTOMIZATION` and
   `MORE_CALENDARS` (1.6), `BETTER_ANSWERS` (1.6.1), `ICON_CUSTOMIZATION`, `CLOCK_STYLES`,
   `BLUR_EFFECTS`, `MEDIA_CONTROLS` and `INSTANT_SEARCH` (1.7), `ASSISTANT_MEMORY`, `SPOKEN_REPLIES`,
-  `CUSTOM_GESTURES` and `DOCK_AND_GRID` (1.8); table in docs/PLAY_RELEASE.md. Their policy check passed: no new
+  `CUSTOM_GESTURES` and `DOCK_AND_GRID` (1.8), `NOTIFICATION_CONTROLS` (1.9); table in
+  docs/PLAY_RELEASE.md. Their policy check passed: no new
   permission, no device identifiers. The only new network use is downloading a calendar from a
   link the user added (described in the privacy policy).
 - Before the first Play submission, set `report.form.url` (Google Form, see docs/report-form.md).

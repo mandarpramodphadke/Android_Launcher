@@ -8,12 +8,13 @@ files, spots unused apps, summarizes notifications, calls and messages contacts,
 questions. Inference never uses the network, and no user data is ever sent anywhere.
 
 Built with Kotlin, Jetpack Compose (Material 3), MVVM + Clean Architecture, Hilt, Room, DataStore,
-WorkManager, Navigation Compose, Coil, Credential Manager (Google Sign-In) and optional Firebase.
+WorkManager, Navigation Compose and Coil. No account, no Google Play services, no analytics.
 
 ---
 
 ## Contents
 
+1. [What's new in 1.9: privacy first, no account](#whats-new-in-19-privacy-first-no-account)
 1. [What's new in 1.8: memory, spoken replies, gestures, dock and grid](#whats-new-in-18-memory-spoken-replies-gestures-dock-and-grid)
 1. [What's new in 1.7: icon packs, clock styles, blur, music and instant search](#whats-new-in-17-icon-packs-clock-styles-blur-music-and-instant-search)
 1. [What's new in 1.6.1: better answers to general questions](#whats-new-in-161-better-answers-to-general-questions)
@@ -25,14 +26,50 @@ WorkManager, Navigation Compose, Coil, Credential Manager (Google Sign-In) and o
 1. [Features](#features)
 2. [Architecture](#architecture)
 3. [Getting started](#getting-started)
-4. [Google Sign-In & Firebase (optional)](#google-sign-in--firebase-optional)
-5. [The on-device AI engine](#the-on-device-ai-engine)
-6. [Tools & prompting](#tools--prompting)
-7. [Permissions](#permissions)
-8. [Testing](#testing)
-9. [Verification performed](#verification-performed)
-10. [Known limitations](#known-limitations)
-11. [Deliverables map](#deliverables-map)
+4. [The on-device AI engine](#the-on-device-ai-engine)
+5. [Tools & prompting](#tools--prompting)
+6. [Permissions](#permissions)
+7. [Testing](#testing)
+8. [Verification performed](#verification-performed)
+9. [Known limitations](#known-limitations)
+10. [Deliverables map](#deliverables-map)
+
+---
+
+## What's new in 1.9: privacy first, no account
+
+The first step of the 2.0 plan, in both versions. The notification controls are full version first
+(flag `NOTIFICATION_CONTROLS`).
+
+- **No account and no Google services.** Google sign-in, Firebase and the cloud backup are gone
+  from both versions, and with them Credential Manager, Google Play services and the Firebase
+  activities, provider and `READ_GSERVICES` permission they added to the manifest. Onboarding is
+  one *Get started* button. On the first start, what an earlier version's sign-in left on the
+  phone is deleted: the saved profile (name, email, photo link), Firebase's saved sign-in, its
+  installation ID and Firestore's cache. The encrypted backup file in Settings ▸ Backup & restore
+  stays.
+- **Nothing in Google Drive backups.** Android's cloud backup leaves out everything the app stores:
+  settings, chats, memories, the database and files. A phone-to-phone transfer that you start still
+  copies everything (on Android 10 and 11, everything but the AI models). `BackupRulesTest` reads
+  both rule files and the manifest to keep it that way.
+- **Private notifications stay private.** A notification its app marks as secret (hidden even on
+  the lock screen) is never recorded in the digest.
+- **Notification controls.** Settings ▸ Notifications, while the digest is on:
+  - keep notifications for 6 hours, 24 hours (as before) or 3 days;
+  - pause the digest: nothing new is recorded, and what is there expires as usual;
+  - leave apps out: their notifications are never recorded, and what was kept from them is
+    deleted at once.
+
+  "What did I miss?" follows the shorter time. The Play version keeps 24 hours for everything.
+- **Fewer logs.** Release builds strip debug and info log calls, and a failed shortcut query no
+  longer logs the app's package name. Debug builds turn on StrictMode.
+- **A tracking-library check.** `verifyFullReleaseNoTracking` and `verifyPlayReleaseNoTracking`
+  walk every library in the release build and fail if Firebase, Google Play services, or an
+  analytics, crash-reporting or advertising SDK ever appears. Every release APK and bundle runs
+  them; the report is in `app/build/outputs/privacy/`.
+
+The network is used only to download AI models, to download calendar links you added (full
+version), and to send an AI-reply report when you choose to.
 
 ---
 
@@ -439,15 +476,13 @@ category colours, and the home chips over black, grey and white wallpaper.
   - thermal and battery-saver thread throttling
   - foreground requests pre-empt background categorization
 
-### Account & backup
-- **Google Sign-In** with Credential Manager + `GetGoogleIdOption`: previously authorised accounts
-  are offered silently first, then the full account picker. The ID token is optionally exchanged
-  with Firebase Auth.
-- **Guest mode** ("Continue offline") never requires the network or an account.
-- **Encrypted backup** of settings, dock, hidden apps, aliases and AI categories:
+### Backup
+- **No account.** Nothing needs the network or a sign-in (removed in 1.9, with Firebase).
+- **Encrypted backup file** of settings, dock, hidden apps, aliases, AI categories and memories:
   - Encryption: PBKDF2-HMAC-SHA256 (600k iterations) feeding AES-256-GCM, keyed by your passphrase.
-  - Destinations: a local file (Storage Access Framework) or Firestore at
-    `users/{uid}/backups/latest`, which stores ciphertext only (see `firestore.rules`).
+  - Destination: a file you pick (Storage Access Framework). Nothing is uploaded.
+- **Android backup:** nothing goes to the Google Drive backup; a phone-to-phone transfer copies
+  everything (`data_extraction_rules.xml`, `backup_rules.xml`).
 
 ---
 
@@ -479,7 +514,7 @@ data/                  Android implementations
   packages/            PackageRepository, PackageChangeReceiver, Coil icon fetchers, shortcuts
   home/ widgets/       home layout, folders, dock, LauncherWidgetHost
   usage/ files/ notifications/ contacts/ productivity/ share/
-  auth/ backup/ chat/ reminders/ download/ categorize/ actions/ system/
+  backup/ chat/ reminders/ download/ categorize/ actions/ system/
         │
         ▼ JNI
 app/src/main/cpp/      llama_jni.cpp (JNI bridge) → llm_engine.cpp (C++ engine) → llama.cpp b12651
@@ -554,7 +589,6 @@ optimised, even for debug builds, because llama.cpp is unusably slow at `-O0`.
 
 ```properties
 sdk.dir=/path/to/Android/sdk
-google.web.client.id=1234567890-abc.apps.googleusercontent.com
 llama.cpp.dir=/path/to/llama.cpp
 ggml.vulkan=true                                  # false = CPU-only native build
 vulkan.headers.dir=/path/to/Vulkan-Headers        # offline builds; default: fetch tag v1.4.369
@@ -569,31 +603,7 @@ release.key.password=…
 ```
 
 The same keys can be passed as `-P` Gradle properties or environment variables
-(`GOOGLE_WEB_CLIENT_ID`, …).
-
----
-
-## Google Sign-In & Firebase (optional)
-
-The launcher and all AI features work without either; the sign-in button is hidden when it is not
-configured.
-
-1. **OAuth clients** (Google Cloud Console ▸ APIs & Services ▸ Credentials):
-   - a **Web application** client: put its client ID in `google.web.client.id`. Credential Manager
-     needs it as the `serverClientId`.
-   - an **Android** client for package `com.ailauncher` with your signing certificate's SHA-1
-     (`./gradlew signingReport`).
-2. **Firebase** (for cloud backup):
-   - Create a project and add the Android app `com.ailauncher`.
-   - Download `google-services.json` into `app/`. The Google Services plugin is applied
-     automatically when this file exists, and `default_web_client_id` is then used if
-     `google.web.client.id` is not set.
-   - Enable **Authentication ▸ Google** and create a **Cloud Firestore** database.
-   - Deploy the rules (shown below).
-
-```bash
-firebase deploy --only firestore:rules
-```
+(`RELEASE_STORE_FILE`, …).
 
 ---
 
@@ -603,7 +613,7 @@ firebase deploy --only firestore:rules
 |---|---|
 | Models | Qwen3-0.6B Q4_K_M (396,705,472 bytes, SHA-256 `ac2d9771…524a`, commit `50968a44`) · **Qwen3-1.7B Q4_K_M (default)** (1,107,409,472 bytes, `b139949c…1897`, commit `d7f544ee`) · Qwen3-4B Q4_K_M (2,497,281,312 bytes, `f6f85177…813a`, commit `22c9fc8a`) |
 | Source | `huggingface.co/unsloth/Qwen3-*-GGUF`, each pinned to a commit. The official Qwen repos publish no Q4_K_M for these sizes. |
-| Location | `filesDir/models/<id>.gguf`, imports in `filesDir/models/imported/`. Excluded from cloud backup; included in device-to-device transfer. |
+| Location | `filesDir/models/<id>.gguf`, imports in `filesDir/models/imported/`. Never in the cloud backup; copied by a phone-to-phone transfer on Android 12+. |
 | Runtime | llama.cpp **b12651** using the `llama_batch_ext` / `llama_process` API; CPU by default, Vulkan when GPU offload is on |
 
 **Runtime CPU dispatch.** arm64 builds use `GGML_BACKEND_DL` + `GGML_CPU_ALL_VARIANTS`: ggml ships
@@ -706,7 +716,7 @@ real model:
 
 | Permission | Why |
 |---|---|
-| `INTERNET`, `ACCESS_NETWORK_STATE` | One-time model download, optional Firebase backup. Inference is offline. |
+| `INTERNET`, `ACCESS_NETWORK_STATE` | Model downloads, calendar links you add, AI-reply reports you send. Inference is offline. |
 | `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_DATA_SYNC`, `WAKE_LOCK` | Resumable model download worker |
 | `SET_ALARM` | `set_alarm` / `set_timer` through the clock app |
 | `SCHEDULE_EXACT_ALARM`, `POST_NOTIFICATIONS`, `RECEIVE_BOOT_COMPLETED` | Local reminders (inexact fallback if exact alarms are denied) |
@@ -906,8 +916,7 @@ All of the following was run while building 1.3.0:
 **Not verified here**: running on a physical device or emulator (this build machine has no
 KVM/device, and no GPU). Before shipping, test on real arm64 hardware: home role, gestures,
 widgets (bind and configure flows), the drawer drag, download foreground service, reminders after
-reboot, the notification listener, share sheet, BiometricPrompt, Google Sign-In with your OAuth
-clients, on-device tok/s on CPU, GPU offload on a few Adreno / Mali / Xclipse devices, and in the
+reboot, the notification listener, share sheet, BiometricPrompt, on-device tok/s on CPU, GPU offload on a few Adreno / Mali / Xclipse devices, and in the
 Play version the folder picker, folder search and Report (email draft). Google Play's internal
 testing track is the easiest way to do this.
 
@@ -947,7 +956,7 @@ testing track is the easiest way to do this.
 |---|---|
 | 1. Gradle & manifest | `gradle/libs.versions.toml`, `build.gradle.kts`, `app/build.gradle.kts`, `settings.gradle.kts`, `app/src/main/AndroidManifest.xml`, `app/proguard-rules.pro` |
 | 2. Native JNI bridge | `app/src/main/cpp/CMakeLists.txt`, `llama_jni.cpp` (`loadModel`, `generateStream`, `stopGeneration`, `unloadModel`, …), `llm_engine.{h,cpp}` |
-| 3. Data layer | `data/local` (`AppEntity`, `ChatMessageEntity`, `ReminderEntity`, DAOs, `AppDatabase`), `data/preferences`, `data/auth/GoogleAuthRepository.kt`, `data/packages/PackageRepository.kt` |
+| 3. Data layer | `data/local` (`AppEntity`, `ChatMessageEntity`, `ReminderEntity`, DAOs, `AppDatabase`), `data/preferences`, `data/packages/PackageRepository.kt` |
 | 4. Domain & AI engine | `data/llm/LocalLlmEngine.kt`, `domain/ai/Qwen3PromptBuilder.kt`, `domain/ai/ModelOutputParser.kt`, `domain/ai/ToolRouter.kt`, `domain/action/ActionExecutor.kt` + `data/actions/AndroidActionExecutor.kt`, `domain/usecase/ChatAgent.kt` |
 | 5. Presentation | `presentation/home/LauncherHomeScreen.kt`, `drawer/AppDrawerScreen.kt`, `chat/AiChatScreen.kt`, `model/ModelDownloadScreen.kt`, `settings/SettingsScreen.kt`, `onboarding/OnboardingScreen.kt` |
 | v2 UI | `components/LauncherTextField.kt`, `LaunchAnimations.kt`, `home/HomeContent.kt`, `HomeGrid.kt`, `HomeSheets.kt`, `HomeEffects.kt`, `folders/`, `planner/`, `drawer/PrivateSpace.kt`, `chat/ToolResultCards.kt`, `navigation/LauncherNavHost.kt` |

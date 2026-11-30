@@ -1,13 +1,11 @@
 package com.ailauncher.presentation.settings
 
-import android.app.Activity
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.ailauncher.BuildConfig
-import com.ailauncher.data.auth.GoogleAuthRepository
 import com.ailauncher.data.backup.BackupCrypto
 import com.ailauncher.data.llm.DeviceResources
 import com.ailauncher.data.llm.GpuOffloadGuard
@@ -26,7 +24,6 @@ import com.ailauncher.domain.model.ModelConfig
 import com.ailauncher.domain.model.ModelFileState
 import com.ailauncher.domain.model.ModelSpec
 import com.ailauncher.domain.model.SearchFolder
-import com.ailauncher.domain.model.UserProfile
 import com.ailauncher.domain.repository.AppRepository
 import com.ailauncher.domain.repository.AppUsageRepository
 import com.ailauncher.domain.repository.BackupRepository
@@ -57,8 +54,6 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
-import java.text.DateFormat
-import java.util.Date
 import javax.inject.Inject
 
 data class SystemStatus(
@@ -75,9 +70,6 @@ data class SystemStatus(
 )
 
 data class SettingsUiState(
-    val profile: UserProfile? = null,
-    val googleSignInConfigured: Boolean = false,
-    val cloudBackupAvailable: Boolean = false,
     val settings: LauncherSettings = LauncherSettings(),
     val modelConfig: ModelConfig = ModelConfig(),
     val engine: EngineState = EngineState.Unloaded,
@@ -95,7 +87,6 @@ data class SettingsUiState(
 @HiltViewModel
 class SettingsViewModel @Inject constructor(
     @ApplicationContext private val context: Context,
-    private val auth: GoogleAuthRepository,
     private val settingsRepository: SettingsRepository,
     private val appRepository: AppRepository,
     private val backupRepository: BackupRepository,
@@ -125,6 +116,11 @@ class SettingsViewModel @Inject constructor(
         (if (BuildConfig.CUSTOM_GESTURES) appRepository.apps.map { apps -> apps.filterNot { it.isHidden }.sortedBy { it.label.lowercase() } } else flowOf(emptyList()))
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
+    /** NOTIFICATION_CONTROLS: one row per app, hidden apps included (their notifications count too). */
+    val digestApps: StateFlow<List<AppInfo>> =
+        (if (BuildConfig.NOTIFICATION_CONTROLS) appRepository.apps.map { apps -> apps.distinctBy { it.packageName }.sortedBy { it.label.lowercase() } } else flowOf(emptyList()))
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
     fun deleteMemory(memory: Memory) {
         viewModelScope.launch { memoryRepository.delete(memory.id) }
     }
@@ -150,16 +146,13 @@ class SettingsViewModel @Inject constructor(
     private val hiddenApps: Flow<List<AppInfo>> = appRepository.apps.map { apps -> apps.filter { it.isHidden } }
 
     val uiState: StateFlow<SettingsUiState> = combine(
-        combine(auth.profile, settingsRepository.launcherSettings, settingsRepository.modelConfig, ::Triple),
+        combine(settingsRepository.launcherSettings, settingsRepository.modelConfig, ::Pair),
         combine(llm.state, modelRepository.fileState, modelRepository.options, ::Triple),
         system,
         combine(hiddenApps, files.searchFolders, ::Pair),
         busy,
-    ) { (profile, settings, config), (engine, file, options), sys, (hidden, folders), isBusy ->
+    ) { (settings, config), (engine, file, options), sys, (hidden, folders), isBusy ->
         SettingsUiState(
-            profile = profile,
-            googleSignInConfigured = auth.isGoogleSignInConfigured,
-            cloudBackupAvailable = auth.isCloudBackupAvailable,
             settings = settings,
             modelConfig = config,
             engine = engine,
@@ -219,6 +212,26 @@ class SettingsViewModel @Inject constructor(
         _messages.trySend(text)
     }
 
+    fun setDigestRetention(hours: Int) {
+        viewModelScope.launch {
+            settingsRepository.updateLauncherSettings { it.copy(digestRetentionHours = hours) }
+            notifications.purgeExpired()
+        }
+    }
+
+    fun setDigestPaused(paused: Boolean) {
+        viewModelScope.launch { settingsRepository.updateLauncherSettings { it.copy(digestPaused = paused) } }
+    }
+
+    fun setDigestAppLeftOut(packageName: String, leftOut: Boolean) {
+        viewModelScope.launch {
+            settingsRepository.updateLauncherSettings {
+                it.copy(digestBlockedApps = if (leftOut) it.digestBlockedApps + packageName else it.digestBlockedApps - packageName)
+            }
+            if (leftOut) notifications.forgetApp(packageName)
+        }
+    }
+
     fun clearNotificationDigest() {
         viewModelScope.launch {
             notifications.clear()
@@ -243,21 +256,6 @@ class SettingsViewModel @Inject constructor(
 
     fun updateModelConfig(transform: (ModelConfig) -> ModelConfig) {
         viewModelScope.launch { settingsRepository.updateModelConfig(transform) }
-    }
-
-    fun signIn(activity: Activity) {
-        viewModelScope.launch {
-            auth.signIn(activity)
-                .onSuccess { _messages.send("Signed in as ${it.displayName}") }
-                .onFailure { if (it !is GoogleAuthRepository.SignInCancelledException) _messages.send(it.message ?: "Sign-in failed") }
-        }
-    }
-
-    fun signOut() {
-        viewModelScope.launch {
-            auth.signOut()
-            _messages.send("Signed out. The launcher keeps working offline.")
-        }
     }
 
     fun unhide(app: AppInfo) {
@@ -306,15 +304,6 @@ class SettingsViewModel @Inject constructor(
                 ?: throw IllegalStateException("Cannot read the backup file")
         }
         describeRestore(backupRepository.import(bytes, passphrase))
-    }
-
-    fun uploadToCloud(passphrase: CharArray) = runBusy {
-        val createdAt = backupRepository.uploadToCloud(passphrase).getOrThrow()
-        "Backed up to your account at ${DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(createdAt))}"
-    }
-
-    fun restoreFromCloud(passphrase: CharArray) = runBusy {
-        describeRestore(backupRepository.restoreFromCloud(passphrase).getOrThrow())
     }
 
     private fun describeRestore(summary: BackupSummary): String =

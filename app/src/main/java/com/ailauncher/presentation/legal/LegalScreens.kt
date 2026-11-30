@@ -70,7 +70,6 @@ private val COMPONENTS = listOf(
     Component("Dagger and Hilt", "The Dagger authors", "Apache License 2.0", "legal/licenses/Apache-2.0.txt"),
     Component("OkHttp and Okio", "Square, Inc.", "Apache License 2.0", "legal/licenses/Apache-2.0.txt"),
     Component("Coil", "Coil contributors", "Apache License 2.0", "legal/licenses/Apache-2.0.txt"),
-    Component("Credential Manager, Google Identity Services, Firebase SDKs", "Google", "Apache License 2.0", "legal/licenses/Apache-2.0.txt"),
 )
 
 /** Settings ▸ Open-source licences. */

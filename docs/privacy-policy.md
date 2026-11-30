@@ -1,6 +1,6 @@
 # AI Launcher privacy policy
 
-*Effective 26 November 2026*
+*Effective 30 November 2026*
 
 AI Launcher is an Android home-screen app with a built-in AI assistant called Aura. The assistant's
 AI model runs **on your phone**. This policy explains what the app uses, why, and the few cases
@@ -10,11 +10,11 @@ where anything leaves your device. "We" means the developer of AI Launcher.
 
 - Your conversations with the assistant, and everything it works with (your apps, calendar,
   contacts, files, notifications, to-dos), are processed **on your phone**. We do not receive them.
-- The Google Play version has **no accounts, no ads, no analytics and no trackers**, and we run no
-  servers that collect your data.
+- AI Launcher has **no accounts, no ads, no analytics and no trackers**, and it contains no
+  Google Play services or Firebase code. We run no servers that collect your data.
 - Something leaves your phone only when you start it: downloading an AI model, sending a report
-  about an AI reply, or asking another app to do something (open a link, share a file, place a
-  call).
+  about an AI reply, downloading a calendar from a link you added, or asking another app to do
+  something (open a link, share a file, place a call).
 
 ## What the app uses on your phone, and why
 
@@ -37,7 +37,10 @@ use the feature that needs them, and you can withdraw them at any time in Androi
   reads the title and text of notifications you receive to show unread badges, one-tap codes,
   meeting links and parcel tracking, and to answer "what did I miss?". This data is stored only on
   your phone, deleted automatically after 24 hours, and deleted immediately if you turn the digest
-  off.
+  off. Notifications that their app marks as private (hidden even on the lock screen) are never
+  recorded. In the version installed outside Google Play you can also choose to keep notifications
+  for 6 hours or 3 days instead, pause the digest, and leave apps out; leaving an app out deletes
+  what was kept from it.
 - **Files.** In the Google Play version, the file tools (largest files, old files, recent changes)
   only look inside folders you pick with Android's folder picker; you can remove them in Settings.
   In the version installed outside Google Play, you can instead allow access to photos, videos,
@@ -63,11 +66,13 @@ Assistant chats, to-dos, planner blocks, folders, your home-screen layout, setti
 assistant's name and the instructions you give it), what you ask the assistant to remember, app
 categories, subscribed calendars, the chat background photo and the notification digest are kept
 in the app's private storage, protected by Android. You can see and delete what the assistant
-remembers in Settings. You can
-clear the chat history in Settings, and uninstalling the app deletes all of it. If you use
-Android's own backup, it may save your launcher settings to your Google account; chats, to-dos,
-notifications and AI models are excluded. A phone-to-phone transfer that you start copies
-everything.
+remembers in Settings. You can clear the chat history in Settings, and uninstalling the app
+deletes all of it.
+
+None of it is included in Android's backup to your Google account. A phone-to-phone transfer that
+you start copies everything (on Android 10 and 11, everything except AI models). You can also save
+an encrypted backup file yourself in Settings ▸ Backup & restore; it is protected by a passphrase
+only you know, and it goes only where you save it.
 
 ## What leaves your phone
 
@@ -90,11 +95,6 @@ everything.
 - **Things you ask another app to do.** Opening a link, sharing or opening a file, calling or
   messaging someone, or setting an alarm hands that request to the app you choose (browser, phone,
   messaging app, clock). Those apps' own policies apply.
-- **Optional cloud backup (only in the version installed outside Google Play).** If you sign in
-  with Google and turn on cloud backup, a backup of your settings, dock, hidden apps and app
-  categories is stored in Google Firebase. It is encrypted on your phone with a passphrase only you
-  know before it is uploaded, so we cannot read it. The Google Play version has no sign-in or cloud
-  backup.
 
 We do not sell your data, share it with third parties, or use it for advertising.
 
@@ -111,7 +111,8 @@ your fingerprint, face or screen lock. Reports are sent over an encrypted (HTTPS
 ## Your choices
 
 - Withdraw any optional permission or special access in Android Settings.
-- Turn off the notification digest to delete its data.
+- Turn off the notification digest to delete its data. In the version installed outside Google
+  Play, you can also shorten how long it keeps notifications, pause it, or leave apps out.
 - Clear the assistant's chat history in Settings, or uninstall the app to delete everything.
 - Contact us to ask about, or delete, a report you sent.
 

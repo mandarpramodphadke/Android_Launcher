@@ -18,13 +18,12 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material.icons.rounded.AccountCircle
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Home
+import androidx.compose.material.icons.rounded.WifiOff
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -55,14 +54,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import coil3.compose.AsyncImage
 import com.ailauncher.BuildConfig
 import com.ailauncher.data.system.LockMethod
 import com.ailauncher.domain.model.DrawerTab
@@ -92,7 +89,7 @@ import com.ailauncher.presentation.drawer.PrivateSpaceAuth
 import com.ailauncher.presentation.drawer.authenticatePrivateSpace
 import java.time.LocalDate
 
-private enum class BackupFlow { EXPORT, IMPORT, CLOUD_UP, CLOUD_DOWN }
+private enum class BackupFlow { EXPORT, IMPORT }
 
 @Composable
 fun SettingsScreen(
@@ -120,6 +117,8 @@ fun SettingsScreen(
     val memories by viewModel.memories.collectAsStateWithLifecycle()
     var showMemories by remember { mutableStateOf(false) }
     val gestureApps by viewModel.gestureApps.collectAsStateWithLifecycle()
+    val digestApps by viewModel.digestApps.collectAsStateWithLifecycle()
+    var showDigestApps by remember { mutableStateOf(false) }
     var pickingAppFor by remember { mutableStateOf<HomeGesture?>(null) }
     OnResume {
         viewModel.refreshSystemStatus()
@@ -166,14 +165,8 @@ fun SettingsScreen(
         LazyColumn(contentPadding = PaddingValues(bottom = 32.dp), modifier = Modifier.fillMaxSize().padding(padding)) {
             if (state.busy) item { LinearProgressIndicator(Modifier.fillMaxWidth()) }
 
-            // ---------------------------------------------------------------- Account
-            item {
-                ProfileCard(
-                    state = state,
-                    onSignIn = { context.findActivity()?.let(viewModel::signIn) },
-                    onSignOut = viewModel::signOut,
-                )
-            }
+            // ---------------------------------------------------------------- Offline
+            item { OfflineCard() }
 
             // ---------------------------------------------------------------- Default launcher
             item {
@@ -466,7 +459,7 @@ fun SettingsScreen(
                     when {
                         !state.settings.notificationDigestEnabled -> "Off. Badges, smart pills and \"what did I miss?\" need it"
                         !state.system.notificationListener -> "Waiting for notification access · tap to allow"
-                        else -> "On-device only · deleted after 24 hours"
+                        else -> digestOnSubtitle(state.settings)
                     },
                     state.settings.notificationDigestEnabled,
                 ) { on -> if (on) showDigestDisclosure = true else viewModel.setNotificationDigest(false) }
@@ -484,6 +477,12 @@ fun SettingsScreen(
                         viewModel.updateSettings { it.copy(notificationBadges = on) }
                     }
                 }
+                notificationControlSettings(
+                    settings = state.settings,
+                    onRetention = viewModel::setDigestRetention,
+                    onPause = viewModel::setDigestPaused,
+                    onPickApps = { showDigestApps = true },
+                )
                 item { ActionSetting("Clear digest now", null, onClick = viewModel::clearNotificationDigest) }
             }
 
@@ -541,15 +540,11 @@ fun SettingsScreen(
             // ---------------------------------------------------------------- Backup
             item { SectionTitle("Backup & restore") }
             item {
-                ActionSetting("Export encrypted backup", "Settings, dock, hidden apps and AI categories") {
+                ActionSetting("Export encrypted backup", "Settings, dock, hidden apps, AI categories and memories, to a file you choose") {
                     exportLauncher.launch("ai-launcher-backup-${LocalDate.now()}.json")
                 }
             }
             item { ActionSetting("Import backup", null) { importLauncher.launch(arrayOf("application/json", "*/*")) } }
-            if (state.cloudBackupAvailable) {
-                item { ActionSetting("Back up to your Google account", "End-to-end encrypted in Firebase") { passphraseFor = BackupFlow.CLOUD_UP } }
-                item { ActionSetting("Restore from your Google account", null) { passphraseFor = BackupFlow.CLOUD_DOWN } }
-            }
 
             // ---------------------------------------------------------------- About
             item { SectionTitle("About") }
@@ -571,6 +566,15 @@ fun SettingsScreen(
                 runCatching { context.startActivity(viewModel.accessibilitySettingsIntent()) }
             },
             onDismiss = { showAccessibilityDisclosure = false },
+        )
+    }
+
+    if (showDigestApps) {
+        DigestAppsDialog(
+            apps = digestApps,
+            blocked = state.settings.digestBlockedApps,
+            onToggle = viewModel::setDigestAppLeftOut,
+            onDismiss = { showDigestApps = false },
         )
     }
 
@@ -638,10 +642,8 @@ fun SettingsScreen(
             title = when (flow) {
                 BackupFlow.EXPORT -> "Encrypt backup"
                 BackupFlow.IMPORT -> "Decrypt backup"
-                BackupFlow.CLOUD_UP -> "Encrypt cloud backup"
-                BackupFlow.CLOUD_DOWN -> "Decrypt cloud backup"
             },
-            confirm = flow == BackupFlow.EXPORT || flow == BackupFlow.CLOUD_UP,
+            confirm = flow == BackupFlow.EXPORT,
             onDismiss = {
                 passphraseFor = null
                 pendingUri = null
@@ -651,8 +653,6 @@ fun SettingsScreen(
                 when (flow) {
                     BackupFlow.EXPORT -> uri?.let { viewModel.exportBackup(it, passphrase) }
                     BackupFlow.IMPORT -> uri?.let { viewModel.importBackup(it, passphrase) }
-                    BackupFlow.CLOUD_UP -> viewModel.uploadToCloud(passphrase)
-                    BackupFlow.CLOUD_DOWN -> viewModel.restoreFromCloud(passphrase)
                 }
                 passphraseFor = null
                 pendingUri = null
@@ -661,39 +661,20 @@ fun SettingsScreen(
     }
 }
 
+/** There is no account: the launcher, its assistant and its data live on this phone only. */
 @Composable
-private fun ProfileCard(state: SettingsUiState, onSignIn: () -> Unit, onSignOut: () -> Unit) {
-    val profile = state.profile
+private fun OfflineCard() {
     Card(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
         Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(52.dp).clip(CircleShape), contentAlignment = Alignment.Center) {
-                if (profile?.photoUrl != null) {
-                    AsyncImage(model = profile.photoUrl, contentDescription = "Profile photo", modifier = Modifier.size(52.dp))
-                } else {
-                    Icon(Icons.Rounded.AccountCircle, null, Modifier.size(52.dp), tint = MaterialTheme.colorScheme.primary)
-                }
-            }
+            Icon(Icons.Rounded.WifiOff, null, Modifier.size(40.dp), tint = MaterialTheme.colorScheme.primary)
             Spacer(Modifier.width(16.dp))
             Column(Modifier.weight(1f)) {
+                Text("No account needed", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                 Text(
-                    if (profile == null || profile.isGuest) "Guest" else profile.displayName,
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold,
-                )
-                Text(
-                    when {
-                        profile == null || profile.isGuest -> "Offline mode · everything stays on this phone"
-                        profile.firebaseLinked -> (profile.email ?: "") + " · cloud backup on"
-                        else -> profile.email ?: "Signed in"
-                    },
+                    "Your settings, chats and notes stay on this phone. Back them up below, to a file you choose.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-            }
-            if (profile == null || profile.isGuest) {
-                if (state.googleSignInConfigured) Button(onClick = onSignIn) { Text("Sign in") }
-            } else {
-                TextButton(onClick = onSignOut) { Text("Sign out") }
             }
         }
     }

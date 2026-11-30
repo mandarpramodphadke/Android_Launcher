@@ -18,16 +18,13 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.AccountCircle
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Category
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.WifiOff
 import androidx.compose.material3.Button
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -37,13 +34,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.ailauncher.presentation.components.ThemedSystemBarIcons
-import com.ailauncher.presentation.components.findActivity
 
 @Composable
 fun OnboardingScreen(
@@ -51,7 +46,6 @@ fun OnboardingScreen(
     viewModel: OnboardingViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
-    val context = LocalContext.current
     LaunchedEffect(state.finished) { if (state.finished) onFinished() }
     ThemedSystemBarIcons()
 
@@ -95,40 +89,15 @@ fun OnboardingScreen(
             Spacer(Modifier.weight(1f, fill = true))
             Spacer(Modifier.height(32.dp))
 
-            if (state.googleSignInConfigured) {
-                Button(
-                    onClick = { context.findActivity()?.let(viewModel::signIn) },
-                    enabled = !state.signingIn,
-                    modifier = Modifier.fillMaxWidth().height(52.dp),
-                ) {
-                    if (state.signingIn) {
-                        CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
-                    } else {
-                        Icon(Icons.Rounded.AccountCircle, null)
-                        Spacer(Modifier.width(8.dp))
-                        Text("Sign in with Google")
-                    }
-                }
-                Spacer(Modifier.height(12.dp))
-            }
-            OutlinedButton(
-                onClick = viewModel::continueAsGuest,
-                enabled = !state.signingIn,
-                modifier = Modifier.fillMaxWidth().height(52.dp),
-            ) {
-                Text("Continue offline (guest mode)")
-            }
-            state.error?.let {
-                Spacer(Modifier.height(12.dp))
-                Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.Center)
+            Button(onClick = viewModel::start, modifier = Modifier.fillMaxWidth().height(52.dp)) {
+                Text("Get started")
             }
             Spacer(Modifier.height(16.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Rounded.Lock, null, Modifier.size(14.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
                 Spacer(Modifier.width(6.dp))
                 Text(
-                    if (state.googleSignInConfigured) "Signing in only enables optional encrypted backups."
-                    else "Google Sign-In is not configured in this build.",
+                    "No account. Everything stays on this phone.",
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )

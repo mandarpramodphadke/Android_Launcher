@@ -9,10 +9,10 @@ build/
 .kotlin/
 .DS_Store
 
-# Local, machine-specific configuration (SDK path, OAuth client id, signing secrets, llama.cpp dir)
+# Local, machine-specific configuration (SDK path, signing secrets, llama.cpp dir)
 local.properties
 
-# Firebase project configuration (project-specific; add your own, see README)
+# Firebase configuration: not used since 1.9, kept ignored so one is never committed
 app/google-services.json
 
 # Signing material

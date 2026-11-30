@@ -68,27 +68,6 @@ data class Reminder(
 
 enum class ReminderStatus { SCHEDULED, FIRED, CANCELLED }
 
-/** A signed-in Google account, or the offline guest profile. */
-data class UserProfile(
-    val uid: String,
-    val displayName: String,
-    val email: String?,
-    val photoUrl: String?,
-    val isGuest: Boolean,
-    val firebaseLinked: Boolean,
-) {
-    companion object {
-        val Guest = UserProfile(
-            uid = "guest",
-            displayName = "Guest",
-            email = null,
-            photoUrl = null,
-            isGuest = true,
-            firebaseLinked = false,
-        )
-    }
-}
-
 /** Upcoming system alarm or app reminder shown as the home-screen pill. */
 data class UpcomingEvent(
     val kind: Kind,

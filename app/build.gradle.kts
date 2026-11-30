@@ -1,5 +1,8 @@
 import com.android.build.api.artifact.SingleArtifact
 import java.util.Properties
+import org.gradle.api.artifacts.component.ModuleComponentIdentifier
+import org.gradle.api.artifacts.result.ResolvedComponentResult
+import org.gradle.api.artifacts.result.ResolvedDependencyResult
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 plugins {
@@ -22,16 +25,6 @@ fun config(key: String, env: String = key.uppercase().replace('.', '_')): String
     (findProperty(key) as String?)?.takeIf { it.isNotBlank() }
         ?: localProperties.getProperty(key)?.takeIf { it.isNotBlank() }
         ?: System.getenv(env)?.takeIf { it.isNotBlank() }
-
-// Firebase is optional: the launcher (and all on-device AI) works without it. Cloud backup is
-// enabled automatically once app/google-services.json is present.
-val firebaseConfigured = file("google-services.json").exists()
-if (firebaseConfigured) {
-    apply(plugin = libs.plugins.google.services.get().pluginId)
-}
-
-// OAuth 2.0 *Web* client ID used as the serverClientId for Sign in with Google.
-val googleWebClientId = config("google.web.client.id").orEmpty()
 
 // Optional path to a llama.cpp checkout. When unset, CMake uses the git submodule at
 // app/src/main/cpp/llama.cpp and, failing that, downloads the pinned release tag.
@@ -69,14 +62,12 @@ android {
         applicationId = "com.ailauncher"
         minSdk = libs.versions.minSdk.get().toInt()
         targetSdk = libs.versions.targetSdk.get().toInt()
-        versionCode = 11
-        versionName = "1.8.1"
+        versionCode = 12
+        versionName = "1.9.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables.useSupportLibrary = true
 
-        buildConfigField("String", "GOOGLE_WEB_CLIENT_ID", "\"$googleWebClientId\"")
-        buildConfigField("boolean", "FIREBASE_CONFIGURED", firebaseConfigured.toString())
         buildConfigField("String", "SUPPORT_EMAIL", buildConfigString(supportEmail))
         buildConfigField("String", "REPORT_FORM_URL", buildConfigString(reportFormUrl))
 
@@ -107,8 +98,9 @@ android {
     }
 
     // full: installed directly from an APK, every feature. play: Google Play policy-safe build with
-    // its own application ID, no broad storage permissions (file tools search folders the user picks)
-    // and no cloud sign-in or backup. Shared code checks the BuildConfig flags below.
+    // its own application ID and no broad storage permissions (file tools search folders the user
+    // picks). Neither has an account or cloud backup (removed in 1.9). Shared code checks the
+    // BuildConfig flags below.
     //
     // New features are tried in the full app first (CLAUDE.md): each has a flag that is true in
     // full and false in play until it has been tested on a phone and checked against Play policy.
@@ -127,13 +119,14 @@ android {
     // read aloud with the phone's text-to-speech), CUSTOM_GESTURES (choose what swipe down, double-tap
     // and a two-finger swipe do), DOCK_AND_GRID (dock looks, command bar in the dock, home rows,
     // app name size and font).
+    // 1.9: NOTIFICATION_CONTROLS (how long the notification digest keeps notifications, pausing it,
+    // and apps it leaves out).
     flavorDimensions += "distribution"
     productFlavors {
         create("full") {
             dimension = "distribution"
             buildConfigField("boolean", "PLAY_BUILD", "false")
             buildConfigField("boolean", "BROAD_FILE_ACCESS", "true")
-            buildConfigField("boolean", "CLOUD_FEATURES", "true")
             buildConfigField("boolean", "TODO_WIDGETS", "true")
             buildConfigField("boolean", "HOME_DRAG_AND_DROP", "true")
             buildConfigField("boolean", "SMART_FOLDERS", "true")
@@ -151,13 +144,13 @@ android {
             buildConfigField("boolean", "SPOKEN_REPLIES", "true")
             buildConfigField("boolean", "CUSTOM_GESTURES", "true")
             buildConfigField("boolean", "DOCK_AND_GRID", "true")
+            buildConfigField("boolean", "NOTIFICATION_CONTROLS", "true")
         }
         create("play") {
             dimension = "distribution"
             applicationId = playApplicationId
             buildConfigField("boolean", "PLAY_BUILD", "true")
             buildConfigField("boolean", "BROAD_FILE_ACCESS", "false")
-            buildConfigField("boolean", "CLOUD_FEATURES", "false")
             // Not yet released on Google Play (see the comment above).
             buildConfigField("boolean", "TODO_WIDGETS", "false")
             buildConfigField("boolean", "HOME_DRAG_AND_DROP", "false")
@@ -176,6 +169,7 @@ android {
             buildConfigField("boolean", "SPOKEN_REPLIES", "false")
             buildConfigField("boolean", "CUSTOM_GESTURES", "false")
             buildConfigField("boolean", "DOCK_AND_GRID", "false")
+            buildConfigField("boolean", "NOTIFICATION_CONTROLS", "false")
         }
     }
 
@@ -193,8 +187,7 @@ android {
 
     buildTypes {
         debug {
-            // No applicationIdSuffix on purpose: google-services.json and the Android OAuth client
-            // used by Sign in with Google are both bound to a single package name.
+            // No applicationIdSuffix: a debug build replaces the installed app and keeps its data.
             versionNameSuffix = "-debug"
         }
         release {
@@ -259,6 +252,56 @@ tasks.withType<Test>().configureEach {
 }
 
 // ---------------------------------------------------------------------------------------------
+// Privacy guard (1.9): fail every release build if a library that tracks users, shows ads or
+// uploads crash reports reaches its runtime classpath, directly or through another library.
+// Google Play services and Firebase were removed in 1.9 and must not come back.
+// ---------------------------------------------------------------------------------------------
+abstract class VerifyNoTrackingTask : DefaultTask() {
+    /** group:name of every external module on the variant's runtime classpath. */
+    @get:Input
+    abstract val modules: ListProperty<String>
+
+    @get:Input
+    abstract val bannedPrefixes: ListProperty<String>
+
+    @get:OutputFile
+    abstract val report: RegularFileProperty
+
+    @TaskAction
+    fun verify() {
+        val banned = bannedPrefixes.get()
+        val found = modules.get().filter { module -> banned.any { module.startsWith(it) } }.sorted()
+        check(found.isEmpty()) {
+            "Tracking, advertising, crash-reporting or Google Play services libraries are not allowed in AI Launcher " +
+                "(privacy, see CLAUDE.md):\n" + found.joinToString("\n")
+        }
+        report.get().asFile.writeText("No tracking libraries among ${modules.get().size} modules.\n")
+    }
+}
+
+/** Every external module reachable from [root]. */
+fun externalModules(root: ResolvedComponentResult): List<String> {
+    val seen = HashSet<Any>()
+    val modules = sortedSetOf<String>()
+    val queue = ArrayDeque(listOf(root))
+    while (queue.isNotEmpty()) {
+        val component = queue.removeFirst()
+        if (!seen.add(component.id)) continue
+        (component.id as? ModuleComponentIdentifier)?.let { modules += "${it.group}:${it.module}" }
+        component.dependencies.filterIsInstance<ResolvedDependencyResult>().forEach { queue += it.selected }
+    }
+    return modules.toList()
+}
+
+val trackingLibraries = listOf(
+    "com.google.firebase:", "com.google.android.gms:", "com.google.android.ump:", "com.google.ads", "com.crashlytics",
+    "io.fabric", "io.sentry", "com.bugsnag", "com.instabug", "io.embrace", "com.microsoft.appcenter", "com.newrelic",
+    "com.datadoghq", "com.mixpanel", "com.amplitude", "com.segment", "com.posthog", "io.heap", "com.flurry", "com.appsflyer",
+    "com.adjust", "io.branch", "com.facebook", "com.onesignal", "com.braze", "com.clevertap", "com.moengage", "com.yandex",
+    "com.applovin", "com.unity3d.ads", "com.ironsource", "com.huawei.hms", "com.smartlook", "com.uxcam",
+)
+
+// ---------------------------------------------------------------------------------------------
 // Google Play guard: fail the Play build if a permission Google Play restricts for this kind of
 // app reaches its merged manifest (for example through a library update).
 // ---------------------------------------------------------------------------------------------
@@ -317,6 +360,15 @@ abstract class CopyLegalDocsTask : DefaultTask() {
 }
 
 androidComponents {
+    onVariants(selector().withBuildType("release")) { variant ->
+        val suffix = variant.name.replaceFirstChar { it.uppercase() }
+        val verify = tasks.register<VerifyNoTrackingTask>("verify${suffix}NoTracking") {
+            modules.set(variant.runtimeConfiguration.incoming.resolutionResult.rootComponent.map(::externalModules))
+            bannedPrefixes.set(trackingLibraries)
+            report.set(layout.buildDirectory.file("outputs/privacy/${variant.name}-no-tracking.txt"))
+        }
+        tasks.matching { it.name == "assemble$suffix" || it.name == "bundle$suffix" }.configureEach { dependsOn(verify) }
+    }
     onVariants { variant ->
         val suffix = variant.name.replaceFirstChar { it.uppercase() }
         val copyLegal = tasks.register<CopyLegalDocsTask>("copy${suffix}LegalDocs") {
@@ -400,20 +452,12 @@ dependencies {
     ksp(libs.androidx.hilt.compiler)
 
     // Google Sign-In (Credential Manager) + optional Firebase cloud backup
-    implementation(libs.androidx.credentials)
-    implementation(libs.androidx.credentials.play.services)
-    implementation(libs.googleid)
-    implementation(platform(libs.firebase.bom))
-    implementation(libs.firebase.auth)
-    implementation(libs.firebase.firestore)
 
     // Kotlin, networking, images
     implementation(libs.kotlinx.coroutines.android)
-    implementation(libs.kotlinx.coroutines.play.services)
     implementation(libs.kotlinx.serialization.json)
     implementation(libs.okhttp)
     implementation(libs.coil.compose)
-    implementation(libs.coil.network.okhttp)
 
     // Tests
     testImplementation(libs.junit)

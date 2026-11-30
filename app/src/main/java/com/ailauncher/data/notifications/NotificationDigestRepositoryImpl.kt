@@ -7,12 +7,15 @@ import android.os.Build
 import android.os.Parcelable
 import android.service.notification.StatusBarNotification
 import androidx.core.app.NotificationManagerCompat
+import com.ailauncher.BuildConfig
 import com.ailauncher.data.local.dao.NotificationDao
 import com.ailauncher.data.local.entity.NotificationDigestEntity
 import com.ailauncher.domain.model.NotificationDigestItem
 import com.ailauncher.domain.model.SmartExtraction
 import com.ailauncher.domain.model.SmartPill
+import com.ailauncher.domain.notifications.DigestRules
 import com.ailauncher.domain.notifications.NotificationSmartExtractor
+import com.ailauncher.domain.notifications.digestRules
 import com.ailauncher.domain.repository.NotificationDigestRepository
 import com.ailauncher.domain.repository.SettingsRepository
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -32,6 +35,9 @@ import javax.inject.Singleton
  * The opt-in notification digest. Notifications are only recorded while the user has turned the
  * digest on in Settings (on top of granting notification access), are stored in the app's private
  * database, are purged after 24 hours, and are never sent anywhere.
+ *
+ * NOTIFICATION_CONTROLS (1.9, full version first): the user picks how long they are kept (6 hours,
+ * 24 hours or 3 days), can pause recording, and can leave apps out; see [DigestRules].
  */
 @Singleton
 class NotificationDigestRepositoryImpl @Inject constructor(
@@ -43,7 +49,12 @@ class NotificationDigestRepositoryImpl @Inject constructor(
     private val json = Json { ignoreUnknownKeys = true }
     private val extractionList = ListSerializer(SmartExtraction.serializer())
 
-    /** Re-evaluates the 24 h window every few minutes so old rows fall off without new posts. */
+    private val rules: Flow<DigestRules> =
+        settings.launcherSettings.map { it.digestRules(BuildConfig.NOTIFICATION_CONTROLS) }.distinctUntilChanged()
+
+    private suspend fun currentRules(): DigestRules = rules.first()
+
+    /** Re-evaluates the retention window every minute so old rows fall off without new posts. */
     private val clock: Flow<Long> = flow {
         while (true) {
             emit(System.currentTimeMillis())
@@ -51,20 +62,20 @@ class NotificationDigestRepositoryImpl @Inject constructor(
         }
     }
 
-    override val digest: Flow<List<NotificationDigestItem>> = combine(dao.observeAll(), clock) { rows, now ->
-        rows.filter { it.postedAt >= now - RETENTION_MILLIS }.map { it.toDomain() }
+    override val digest: Flow<List<NotificationDigestItem>> = combine(dao.observeAll(), clock, rules) { rows, now, rules ->
+        rows.filter { it.postedAt >= now - rules.retentionMillis && it.packageName !in rules.blockedApps }.map { it.toDomain() }
     }.distinctUntilChanged()
 
-    override val badgeCounts: Flow<Map<String, Int>> = dao.observeAll()
-        .map { rows -> rows.filter { it.isActive }.groupingBy { it.packageName }.eachCount() }
-        .distinctUntilChanged()
+    override val badgeCounts: Flow<Map<String, Int>> = combine(dao.observeAll(), rules) { rows, rules ->
+        rows.filter { it.isActive && it.packageName !in rules.blockedApps }.groupingBy { it.packageName }.eachCount()
+    }.distinctUntilChanged()
 
-    override val smartPills: Flow<List<SmartPill>> = combine(dao.observeAll(), clock) { rows, now ->
+    override val smartPills: Flow<List<SmartPill>> = combine(dao.observeAll(), clock, rules) { rows, now, rules ->
         rows.asSequence()
-            .filter { !it.pillDismissed }
+            .filter { !it.pillDismissed && it.packageName !in rules.blockedApps }
             .flatMap { row ->
                 decode(row.extractionsJson).asSequence()
-                    .filter { extraction -> now - row.postedAt <= maxAge(extraction) }
+                    .filter { extraction -> now - row.postedAt <= minOf(maxAge(extraction), rules.retentionMillis) }
                     .map { SmartPill(row.notificationKey, row.appLabel, it, row.postedAt) }
             }
             .sortedByDescending { it.postedAtMillis }
@@ -76,15 +87,24 @@ class NotificationDigestRepositoryImpl @Inject constructor(
     override fun hasListenerAccess(): Boolean =
         NotificationManagerCompat.getEnabledListenerPackages(context).contains(context.packageName)
 
-    override suspend fun recent(sinceMillis: Long): List<NotificationDigestItem> =
-        dao.since(maxOf(sinceMillis, System.currentTimeMillis() - RETENTION_MILLIS)).map { it.toDomain() }
+    override suspend fun recent(sinceMillis: Long): List<NotificationDigestItem> {
+        val rules = currentRules()
+        return dao.since(maxOf(sinceMillis, System.currentTimeMillis() - rules.retentionMillis))
+            .filter { it.packageName !in rules.blockedApps }
+            .map { it.toDomain() }
+    }
 
     override suspend fun dismissPill(notificationKey: String) = dao.dismissPill(notificationKey)
 
     override suspend fun clear() = dao.clear()
 
-    /** Drops entries older than 24 hours (also runs at app start, in case nothing was posted since). */
-    suspend fun purgeExpired() = dao.purgeOlderThan(System.currentTimeMillis() - RETENTION_MILLIS)
+    override suspend fun forgetApp(packageName: String) = dao.deleteApp(packageName)
+
+    /**
+     * Drops entries older than the retention the user chose (also runs at app start, in case
+     * nothing was posted since, and right after the user shortens it).
+     */
+    override suspend fun purgeExpired() = dao.purgeOlderThan(System.currentTimeMillis() - currentRules().retentionMillis)
 
     // ------------------------------------------------------------------ called by the listener
 
@@ -92,9 +112,11 @@ class NotificationDigestRepositoryImpl @Inject constructor(
 
     suspend fun onPosted(sbn: StatusBarNotification) {
         if (!enabled()) return
+        val rules = currentRules()
+        if (!rules.records(sbn.packageName)) return
         val entity = toEntity(sbn, active = true) ?: return
         dao.upsertByKey(entity)
-        dao.purgeOlderThan(System.currentTimeMillis() - RETENTION_MILLIS)
+        dao.purgeOlderThan(System.currentTimeMillis() - rules.retentionMillis)
     }
 
     suspend fun onRemoved(key: String) {
@@ -102,17 +124,26 @@ class NotificationDigestRepositoryImpl @Inject constructor(
         dao.markInactive(key)
     }
 
-    /** On (re)connect: everything still in the shade is active, everything else is not. */
+    /**
+     * On (re)connect: everything still in the shade is active, everything else is not. While the
+     * digest is paused, only notifications it already holds are refreshed; nothing new is added.
+     */
     suspend fun resync(active: List<StatusBarNotification>) {
         if (!enabled()) return
+        val rules = currentRules()
         dao.markAllInactive()
-        active.forEach { sbn -> toEntity(sbn, active = true)?.let { dao.upsertByKey(it) } }
-        dao.purgeOlderThan(System.currentTimeMillis() - RETENTION_MILLIS)
+        active.forEach { sbn ->
+            val known = rules.paused && sbn.packageName !in rules.blockedApps && dao.byKey(sbn.key) != null
+            if (rules.records(sbn.packageName) || known) toEntity(sbn, active = true)?.let { dao.upsertByKey(it) }
+        }
+        dao.purgeOlderThan(System.currentTimeMillis() - rules.retentionMillis)
     }
 
     private fun toEntity(sbn: StatusBarNotification, active: Boolean): NotificationDigestEntity? {
         if (sbn.packageName == context.packageName) return null
         val notification = sbn.notification ?: return null
+        // The app asked for this one never to be shown outside it (not even on the lock screen).
+        if (notification.visibility == Notification.VISIBILITY_SECRET) return null
         if (notification.flags and (Notification.FLAG_ONGOING_EVENT or Notification.FLAG_FOREGROUND_SERVICE or Notification.FLAG_GROUP_SUMMARY) != 0) return null
         if (notification.category in SKIPPED_CATEGORIES) return null
         val extras = notification.extras ?: return null
@@ -177,11 +208,10 @@ class NotificationDigestRepositoryImpl @Inject constructor(
     private fun maxAge(extraction: SmartExtraction): Long = when (extraction) {
         is SmartExtraction.Otp -> OTP_PILL_MILLIS
         is SmartExtraction.MeetingLink -> MEETING_PILL_MILLIS
-        is SmartExtraction.TrackingNumber -> RETENTION_MILLIS
+        is SmartExtraction.TrackingNumber -> DigestRules.DEFAULT_RETENTION_MILLIS
     }
 
     companion object {
-        const val RETENTION_MILLIS = 24L * 3_600_000
         private const val OTP_PILL_MILLIS = 15L * 60_000
         private const val MEETING_PILL_MILLIS = 12L * 3_600_000
         private const val CLOCK_TICK_MILLIS = 60_000L

@@ -1,6 +1,7 @@
 package com.ailauncher
 
 import android.app.Application
+import android.os.StrictMode
 import androidx.core.content.ContextCompat
 import androidx.hilt.work.HiltWorkerFactory
 import androidx.work.Configuration
@@ -8,13 +9,14 @@ import coil3.ImageLoader
 import coil3.PlatformContext
 import coil3.SingletonImageLoader
 import coil3.memory.MemoryCache
+import com.ailauncher.data.backup.LegacyCloudData
 import com.ailauncher.data.notifications.NotificationDigestRepositoryImpl
 import com.ailauncher.data.packages.AppIconFetcher
 import com.ailauncher.data.packages.IconPackRepository
-import com.ailauncher.data.packages.ShortcutIconFetcher
-import com.ailauncher.data.packages.ShortcutRepositoryImpl
 import com.ailauncher.data.packages.PackageChangeReceiver
 import com.ailauncher.data.packages.PackageRepository
+import com.ailauncher.data.packages.ShortcutIconFetcher
+import com.ailauncher.data.packages.ShortcutRepositoryImpl
 import com.ailauncher.data.reminders.Notifications
 import com.ailauncher.di.ApplicationScope
 import com.ailauncher.domain.ai.LlmEngine
@@ -62,6 +64,11 @@ class AiLauncherApp : Application(), Configuration.Provider, SingletonImageLoade
 
     override fun onCreate() {
         super.onCreate()
+        // Debug builds report main-thread disk/network access and leaked resources to Logcat.
+        if (BuildConfig.DEBUG) {
+            StrictMode.setThreadPolicy(StrictMode.ThreadPolicy.Builder().detectAll().penaltyLog().build())
+            StrictMode.setVmPolicy(StrictMode.VmPolicy.Builder().detectAll().penaltyLog().build())
+        }
         Notifications.createChannels(this)
 
         // Implicit package broadcasts only reach runtime-registered receivers on Android 8+.
@@ -78,6 +85,7 @@ class AiLauncherApp : Application(), Configuration.Provider, SingletonImageLoade
             packageRepository.ensureDefaultDock()
             reminderRepository.rescheduleAll()
             notificationDigest.purgeExpired()
+            LegacyCloudData.delete(this@AiLauncherApp)
         }
     }
 

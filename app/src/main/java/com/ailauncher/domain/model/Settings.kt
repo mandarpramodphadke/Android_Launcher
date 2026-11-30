@@ -199,6 +199,12 @@ data class LauncherSettings(
     val labelSize: LabelSize = LabelSize.MEDIUM,
     /** DOCK_AND_GRID: the typeface of app names (the clock's choices). */
     val labelFont: ClockFont = ClockFont.DEFAULT,
+    /** NOTIFICATION_CONTROLS: how long the digest keeps notifications, in hours ([DIGEST_HOUR_CHOICES]). */
+    val digestRetentionHours: Int = DEFAULT_DIGEST_HOURS,
+    /** NOTIFICATION_CONTROLS: stop recording new notifications, keeping what is already there. */
+    val digestPaused: Boolean = false,
+    /** NOTIFICATION_CONTROLS: packages whose notifications are never recorded. */
+    val digestBlockedApps: Set<String> = emptySet(),
 ) {
     companion object {
         const val DEFAULT_CHAT_DIM = 0.55f
@@ -206,6 +212,8 @@ data class LauncherSettings(
         const val MAX_ICON_SIZE = 120
         const val AUTO_ROWS = 0
         val HOME_ROW_CHOICES = 4..7
+        const val DEFAULT_DIGEST_HOURS = 24
+        val DIGEST_HOUR_CHOICES = listOf(6, 24, 72)
     }
 }
 

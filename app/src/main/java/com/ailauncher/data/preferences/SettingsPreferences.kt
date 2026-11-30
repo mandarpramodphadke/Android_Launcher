@@ -76,6 +76,9 @@ internal object SettingsKeys {
     val HOME_ROWS = intPreferencesKey("home_rows")
     val LABEL_SIZE = stringPreferencesKey("label_size")
     val LABEL_FONT = stringPreferencesKey("label_font")
+    val DIGEST_RETENTION_HOURS = intPreferencesKey("digest_retention_hours")
+    val DIGEST_PAUSED = booleanPreferencesKey("digest_paused")
+    val DIGEST_BLOCKED_APPS = stringSetPreferencesKey("digest_blocked_apps")
 
     val CONTEXT_SIZE = intPreferencesKey("model_context_size")
     val THREADS = intPreferencesKey("model_threads")
@@ -153,6 +156,9 @@ internal fun Preferences.toLauncherSettings(): LauncherSettings {
         homeRows = this[SettingsKeys.HOME_ROWS]?.takeIf { it in LauncherSettings.HOME_ROW_CHOICES } ?: LauncherSettings.AUTO_ROWS,
         labelSize = enumOrDefault(this[SettingsKeys.LABEL_SIZE], defaults.labelSize),
         labelFont = enumOrDefault(this[SettingsKeys.LABEL_FONT], defaults.labelFont),
+        digestRetentionHours = this[SettingsKeys.DIGEST_RETENTION_HOURS]?.takeIf { it in LauncherSettings.DIGEST_HOUR_CHOICES } ?: defaults.digestRetentionHours,
+        digestPaused = this[SettingsKeys.DIGEST_PAUSED] ?: defaults.digestPaused,
+        digestBlockedApps = this[SettingsKeys.DIGEST_BLOCKED_APPS] ?: defaults.digestBlockedApps,
     )
 }
 
@@ -218,6 +224,9 @@ internal fun MutablePreferences.writeLauncherSettings(s: LauncherSettings) {
     this[SettingsKeys.HOME_ROWS] = s.homeRows
     this[SettingsKeys.LABEL_SIZE] = s.labelSize.name
     this[SettingsKeys.LABEL_FONT] = s.labelFont.name
+    this[SettingsKeys.DIGEST_RETENTION_HOURS] = s.digestRetentionHours
+    this[SettingsKeys.DIGEST_PAUSED] = s.digestPaused
+    this[SettingsKeys.DIGEST_BLOCKED_APPS] = s.digestBlockedApps
 }
 
 internal fun Preferences.toModelConfig(): ModelConfig {

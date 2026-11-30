@@ -7,7 +7,7 @@ The project builds two versions of the app from the same code:
 | Install | APK, directly (e.g. from GitHub) | Google Play |
 | Application ID | `com.ailauncher` | `io.github.mandarpramodphadke.aura` |
 | File tools | photos, videos, audio, optional all-files access | only folders the user picks (no storage permission) |
-| Google sign-in and cloud backup | optional | not included |
+| Google sign-in, cloud backup, Google Play services | none (removed in 1.9) | none |
 | Camera permission (old OEM torch quirk) | declared | removed |
 
 Everything else (the launcher, the on-device AI, the other tools) is identical. The Play build
@@ -40,6 +40,18 @@ Google Play doesn't allow, such as all-files access, stay in the full version.
 | 1.8 | Replies read aloud, microphone in the chat | `SPOKEN_REPLIES` | Full only: waiting for a phone test |
 | 1.8 | Custom gestures (swipe down, double-tap, two-finger swipe) | `CUSTOM_GESTURES` | Full only: waiting for a phone test |
 | 1.8 | Dock looks, command bar in the dock, home rows, app name size and font | `DOCK_AND_GRID` | Full only: waiting for a phone test |
+| 1.9 | Notification digest: keep for 6 h / 24 h / 3 days, pause, apps left out | `NOTIFICATION_CONTROLS` | Full only: waiting for a phone test |
+
+Policy check for 1.9: no new permission, and less leaves the phone.
+- Both versions lost Google sign-in, Firebase (Auth, Firestore) and Google Play services, and with
+  them the library-added `READ_GSERVICES` permission and the exported Firebase activities. Android's
+  cloud backup now excludes all app data. Nothing changes in the Data safety answers (the Play
+  version never had these), but answer "no" wherever the Play Console asks about sign-in or
+  account creation. `verifyPlayReleaseNoTracking` fails the build if Firebase, Play services or an
+  analytics, crash-reporting or ads SDK comes back through a dependency.
+- *Notification controls* only narrow what the digest keeps, on the phone. When this graduates,
+  update the notification-digest disclosure in the Play listing's description if it names
+  24 hours; the in-app disclosure already describes the choices.
 
 Policy check for 1.8: no new permission and nothing new leaves the phone.
 - *Memory* stores what the user asked to be remembered in the app's database on the phone, shown
@@ -194,6 +206,10 @@ report the user chooses to send:
   - Processed ephemerally: **No**. Required or optional: **Optional** (only when the user taps
     Send report).
   - Purpose: **App functionality** (reviewing reports to make the assistant safer).
+
+The build contains no analytics, crash-reporting or advertising SDK, no Firebase and no Google
+Play services (checked by `verifyPlayReleaseNoTracking` on every release build), and no app data
+is sent to Android's cloud backup.
 
 Not declared, because the user starts them and expects the destination: the AI model download from
 Hugging Face, opening links, sharing files, calls and messages through other apps, and voice

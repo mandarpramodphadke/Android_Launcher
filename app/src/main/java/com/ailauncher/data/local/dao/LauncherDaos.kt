@@ -218,6 +218,9 @@ interface NotificationDao {
     @Query("UPDATE notification_digest SET isActive = 0 WHERE notificationKey = :key")
     suspend fun markInactive(key: String)
 
+    @Query("DELETE FROM notification_digest WHERE packageName = :packageName")
+    suspend fun deleteApp(packageName: String)
+
     @Query("UPDATE notification_digest SET isActive = 0")
     suspend fun markAllInactive()
 

@@ -13,8 +13,7 @@ import javax.crypto.spec.SecretKeySpec
 /**
  * Passphrase-based authenticated encryption for launcher backups:
  * PBKDF2-HMAC-SHA256 (600k iterations, OWASP 2023) -> AES-256-GCM, with the format/version bound
- * as additional authenticated data. The same envelope is used for local files and for Firestore,
- * so cloud copies are end-to-end encrypted: neither Firebase nor the Google UID unlocks them.
+ * as additional authenticated data. The passphrase is never stored; without it the file is unreadable.
  */
 object BackupCrypto {
     const val FORMAT = "ailauncher-backup"

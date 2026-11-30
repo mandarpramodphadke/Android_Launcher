@@ -163,7 +163,7 @@ interface FileRepository {
     suspend fun searchByName(query: String, limit: Int): List<FileEntry> = emptyList()
 }
 
-/** Opt-in, on-device notification digest (auto-purged after 24 h). */
+/** Opt-in, on-device notification digest (auto-purged after 24 h, or as the user chose). */
 interface NotificationDigestRepository {
     val digest: Flow<List<NotificationDigestItem>>
 
@@ -174,6 +174,12 @@ interface NotificationDigestRepository {
     suspend fun recent(sinceMillis: Long): List<NotificationDigestItem>
     suspend fun dismissPill(notificationKey: String)
     suspend fun clear()
+
+    /** Deletes everything stored from [packageName] (when the user leaves that app out). */
+    suspend fun forgetApp(packageName: String)
+
+    /** Deletes what is older than the chosen retention. */
+    suspend fun purgeExpired()
 }
 
 interface ContactRepository {

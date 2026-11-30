@@ -10,16 +10,12 @@ import com.ailauncher.domain.model.AppCategory
 import com.ailauncher.domain.model.CategorySource
 import com.ailauncher.domain.model.LauncherSettings
 import com.ailauncher.domain.model.ModelConfig
-import com.ailauncher.domain.repository.AuthRepository
 import com.ailauncher.domain.repository.BackupRepository
 import com.ailauncher.domain.repository.BackupSummary
 import com.ailauncher.domain.repository.MemoryRepository
 import com.ailauncher.domain.repository.SettingsRepository
-import com.google.firebase.firestore.FirebaseFirestore
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.tasks.await
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -58,15 +54,13 @@ data class CategorySnapshot(val packageName: String, val category: String, val s
 data class AliasSnapshot(val alias: String, val componentKey: String)
 
 /**
- * Encrypted export/import of launcher settings, pinned apps, hidden apps, aliases and AI
- * categories, stored as a local file (Storage Access Framework) or in Firestore at
- * `users/{uid}/backups/latest` (see firestore.rules).
+ * Encrypted export/import of launcher settings, pinned apps, hidden apps, aliases, AI categories
+ * and memories, as a file the user picks (Storage Access Framework). Nothing is uploaded.
  */
 @Singleton
 class BackupRepositoryImpl @Inject constructor(
     private val appDao: AppDao,
     private val settingsRepository: SettingsRepository,
-    private val authRepository: AuthRepository,
     private val memoryRepository: MemoryRepository,
 ) : BackupRepository {
 
@@ -135,42 +129,5 @@ class BackupRepositoryImpl @Inject constructor(
         )
         // Oldest first, so the restored memories keep their order; identical ones are kept once.
         if (BuildConfig.ASSISTANT_MEMORY) payload.memories.asReversed().forEach { memoryRepository.remember(it) }
-    }
-
-    override suspend fun uploadToCloud(passphrase: CharArray): Result<Long> = cloud { uid ->
-        val bytes = export(passphrase)
-        val createdAt = System.currentTimeMillis()
-        document(uid).set(
-            mapOf(
-                "envelope" to bytes.decodeToString(),
-                "createdAt" to createdAt,
-                "device" to "${Build.MANUFACTURER} ${Build.MODEL}",
-                "appVersion" to BuildConfig.VERSION_NAME,
-            ),
-        ).await()
-        createdAt
-    }
-
-    override suspend fun restoreFromCloud(passphrase: CharArray): Result<BackupSummary> = cloud { uid ->
-        val snapshot = document(uid).get().await()
-        val envelope = snapshot.getString("envelope") ?: throw IllegalStateException("No cloud backup found for this account.")
-        import(envelope.toByteArray(), passphrase)
-    }
-
-    private fun document(uid: String) =
-        FirebaseFirestore.getInstance().collection("users").document(uid).collection("backups").document("latest")
-
-    private suspend fun <T> cloud(block: suspend (uid: String) -> T): Result<T> {
-        val profile = authRepository.profile.value
-        if (!authRepository.isCloudBackupAvailable || profile == null || profile.isGuest) {
-            return Result.failure(IllegalStateException("Sign in with Google (with Firebase configured) to use cloud backup."))
-        }
-        return try {
-            Result.success(block(profile.uid))
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            Result.failure(e)
-        }
     }
 }

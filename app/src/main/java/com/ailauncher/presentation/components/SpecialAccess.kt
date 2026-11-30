@@ -69,7 +69,14 @@ fun NotificationDigestDisclosure(onAccept: () -> Unit, onDismiss: () -> Unit) {
                     "one-tap pills (codes, meeting links, parcel tracking) and answer \"what did I miss?\".\n\n" +
                     "• Everything stays on this phone; nothing is uploaded.\n" +
                     "• Ongoing and media notifications are skipped.\n" +
-                    "• Entries are deleted automatically after 24 hours, and you can turn this off at any time in Settings.\n\n" +
+                    (
+                        if (BuildConfig.NOTIFICATION_CONTROLS) {
+                            "• Entries are deleted automatically after 24 hours (you can choose 6 hours or 3 days), you can leave apps out, " +
+                                "and you can pause or turn this off at any time in Settings.\n\n"
+                        } else {
+                            "• Entries are deleted automatically after 24 hours, and you can turn this off at any time in Settings.\n\n"
+                        }
+                    ) +
                     "Next, Android will ask you to allow notification access for AI Launcher.",
             )
         },

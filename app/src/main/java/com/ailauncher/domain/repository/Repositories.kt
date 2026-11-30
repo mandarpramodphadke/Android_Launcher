@@ -15,9 +15,7 @@ import com.ailauncher.domain.model.ModelSpec
 import com.ailauncher.domain.model.Reminder
 import com.ailauncher.domain.model.ToolInvocation
 import com.ailauncher.domain.model.UpcomingEvent
-import com.ailauncher.domain.model.UserProfile
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.StateFlow
 import java.io.File
 
 /** Installed launchable apps, merged with user customisations and AI categories. */
@@ -108,15 +106,6 @@ interface SettingsRepository {
     suspend fun updateModelConfig(transform: (ModelConfig) -> ModelConfig)
 }
 
-interface AuthRepository {
-    /** Null until the user has chosen Google sign-in or guest mode. */
-    val profile: StateFlow<UserProfile?>
-    val isGoogleSignInConfigured: Boolean
-    val isCloudBackupAvailable: Boolean
-    suspend fun continueAsGuest()
-    suspend fun signOut()
-}
-
 /**
  * The on-device models: a small catalog (Qwen3 0.6B / 1.7B / 4B) plus GGUF files the user imported.
  * Exactly one is active ([spec], persisted as ModelConfig.activeModelId); [fileState],
@@ -163,8 +152,6 @@ interface BackupRepository {
     /** Serialises settings, dock, hidden apps, aliases and AI categories, encrypted with [passphrase]. */
     suspend fun export(passphrase: CharArray): ByteArray
     suspend fun import(data: ByteArray, passphrase: CharArray): BackupSummary
-    suspend fun uploadToCloud(passphrase: CharArray): Result<Long>
-    suspend fun restoreFromCloud(passphrase: CharArray): Result<BackupSummary>
 }
 
 /** Things the user asked the assistant to remember (ASSISTANT_MEMORY). Kept on the phone only. */

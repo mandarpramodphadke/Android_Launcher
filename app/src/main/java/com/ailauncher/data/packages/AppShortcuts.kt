@@ -65,7 +65,7 @@ class ShortcutRepositoryImpl @Inject constructor(
             )
         if (ids != null) query.setShortcutIds(ids)
         return runCatching { apps.getShortcuts(query, Process.myUserHandle()).orEmpty() }
-            .onFailure { Log.w(TAG, "Shortcut query failed for $packageName", it) }
+            .onFailure { Log.w(TAG, "Shortcut query failed", it) }
             .getOrDefault(emptyList())
     }
 

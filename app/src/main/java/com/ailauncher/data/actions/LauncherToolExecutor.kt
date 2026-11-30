@@ -8,6 +8,7 @@ import android.content.pm.PackageManager
 import android.net.Uri
 import androidx.core.content.ContextCompat
 import androidx.core.net.toUri
+import com.ailauncher.BuildConfig
 import com.ailauncher.domain.action.ActionResult
 import com.ailauncher.domain.ai.PlannerAction
 import com.ailauncher.domain.ai.TodoAction
@@ -21,6 +22,7 @@ import com.ailauncher.domain.model.PlannerBlock
 import com.ailauncher.domain.model.TodoItem
 import com.ailauncher.domain.model.TodoPriority
 import com.ailauncher.domain.model.UnusedApp
+import com.ailauncher.domain.notifications.digestRules
 import com.ailauncher.domain.repository.AppRepository
 import com.ailauncher.domain.repository.AppUsageRepository
 import com.ailauncher.domain.repository.ContactRepository
@@ -435,21 +437,23 @@ class LauncherToolExecutor @Inject constructor(
     // ============================================================================ notifications
 
     suspend fun summarizeNotifications(c: ToolCommand.SummarizeNotifications): ActionResult {
-        val enabled = settings.launcherSettings.first().notificationDigestEnabled
-        if (!enabled || !notifications.hasListenerAccess()) {
+        val launcherSettings = settings.launcherSettings.first()
+        if (!launcherSettings.notificationDigestEnabled || !notifications.hasListenerAccess()) {
             return ActionResult(
                 success = false,
                 message = "Turn on the notification digest in Settings ▸ Notifications first. It stays on this phone.",
                 display = buildJsonObject { put("needs", NEEDS_NOTIFICATION_ACCESS) },
             )
         }
-        var items = notifications.recent(System.currentTimeMillis() - DAY_MILLIS)
+        // The last day, or less when the user keeps notifications for a shorter time (NOTIFICATION_CONTROLS).
+        val windowHours = minOf(DAY_MILLIS, launcherSettings.digestRules(BuildConfig.NOTIFICATION_CONTROLS).retentionMillis) / 3_600_000L
+        var items = notifications.recent(System.currentTimeMillis() - windowHours * 3_600_000L)
         c.appName?.let { app ->
             val wanted = FuzzyMatcher.normalize(app)
             items = items.filter { FuzzyMatcher.normalize(it.appLabel).contains(wanted) || FuzzyMatcher.normalize(it.packageName).contains(wanted) }
         }
         val apps = items.map { it.appLabel }.distinct()
-        val message = if (items.isEmpty()) "No notifications in the last 24 hours" + (c.appName?.let { " from $it" } ?: "")
+        val message = if (items.isEmpty()) "No notifications in the last $windowHours hours" + (c.appName?.let { " from $it" } ?: "")
         else "${items.size} notification${if (items.size == 1) "" else "s"} from ${apps.size} app${if (apps.size == 1) "" else "s"}"
         val data = buildJsonObject {
             put("count", items.size)

@@ -76,6 +76,23 @@ class SettingsPreferencesTest {
     }
 
     @Test
+    fun roundTripsTheNotificationControlsOf19() {
+        val settings = LauncherSettings(
+            digestRetentionHours = 72,
+            digestPaused = true,
+            digestBlockedApps = setOf("com.whatsapp", "com.tinder"),
+        )
+        val prefs = mutablePreferencesOf().apply { writeLauncherSettings(settings) }
+        assertThat(prefs.toLauncherSettings()).isEqualTo(settings)
+        // Letting every app back in stores an empty set, not the old one.
+        prefs.writeLauncherSettings(settings.copy(digestBlockedApps = emptySet()))
+        assertThat(prefs.toLauncherSettings().digestBlockedApps).isEmpty()
+        // A retention outside the choices (an edited or future backup) reads as 24 hours.
+        prefs.writeLauncherSettings(settings.copy(digestRetentionHours = 1000))
+        assertThat(prefs.toLauncherSettings().digestRetentionHours).isEqualTo(LauncherSettings.DEFAULT_DIGEST_HOURS)
+    }
+
+    @Test
     fun iconSizeIsClampedAndNoPackIsStoredAsAbsent() {
         val prefs = mutablePreferencesOf().apply { writeLauncherSettings(LauncherSettings(iconSizePercent = 300, iconPackPackage = "")) }
         val read = prefs.toLauncherSettings()

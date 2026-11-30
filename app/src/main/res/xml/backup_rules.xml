@@ -1,8 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Auto Backup rules for Android 10/11 (see data_extraction_rules.xml for Android 12+). -->
+<!-- Auto Backup rules for Android 10 and 11 (see data_extraction_rules.xml for Android 12+).
+     Every include needs the device-to-device flag, so nothing goes to Google Drive; a
+     phone-to-phone transfer copies settings, the database and files. Models are left out (large;
+     they can be downloaded again). -->
 <full-backup-content>
+    <include domain="sharedpref" path="." requireFlags="deviceToDeviceTransfer" />
+    <include domain="file" path="." requireFlags="deviceToDeviceTransfer" />
+    <include domain="database" path="." requireFlags="deviceToDeviceTransfer" />
     <exclude domain="file" path="models" />
-    <exclude domain="database" path="ai_launcher.db" />
-    <exclude domain="database" path="ai_launcher.db-wal" />
-    <exclude domain="database" path="ai_launcher.db-shm" />
 </full-backup-content>
