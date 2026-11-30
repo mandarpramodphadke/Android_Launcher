@@ -110,6 +110,15 @@ class EnvironmentRepositoryImpl @Inject constructor(
 
     private fun biometrics(): String {
         val manager = context.getSystemService(BiometricManager::class.java) ?: return "Not available"
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) {
+            // Android 10 has no biometric classes, only "can authenticate or not".
+            @Suppress("DEPRECATION")
+            return when (manager.canAuthenticate()) {
+                BiometricManager.BIOMETRIC_SUCCESS -> "Available"
+                BiometricManager.BIOMETRIC_ERROR_NONE_ENROLLED -> "Supported, none enrolled"
+                else -> "Not available"
+            }
+        }
         fun result(authenticators: Int) = manager.canAuthenticate(authenticators)
         return when {
             result(BiometricManager.Authenticators.BIOMETRIC_STRONG) == BiometricManager.BIOMETRIC_SUCCESS -> "Strong (class 3)"

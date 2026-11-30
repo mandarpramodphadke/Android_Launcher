@@ -1,5 +1,6 @@
 package com.ailauncher.data.lab
 
+import android.annotation.SuppressLint
 import android.app.usage.StorageStatsManager
 import android.content.Context
 import android.content.Intent
@@ -147,6 +148,12 @@ class AppInspectorRepositoryImpl @Inject constructor(
         pm.getPackageInfo(packageName, flags)
     }
 
+    /**
+     * The packages Android lets this app see: launchable apps (the launcher's `<queries>`) and
+     * system packages visible to every app. That is deliberate: the App Inspector doesn't ask for
+     * QUERY_ALL_PACKAGES, which Google Play restricts, and the page says what it can't see.
+     */
+    @SuppressLint("QueryPermissionsNeeded")
     private fun installedPackages(): List<PackageInfo> = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
         pm.getInstalledPackages(PackageManager.PackageInfoFlags.of(0))
     } else {
