@@ -1007,6 +1007,30 @@ build/host/llm_host_harness --model /path/to/model.gguf app/build/prompt-fixture
 
 ## Verification performed
 
+1.14.0 (full version: user profile, and Privacy & data):
+
+- `assembleFullRelease` builds a **22.2 MB APK**, version 1.14.0 (17), signed with the same key,
+  16 KB aligned, with **the same permissions as 1.13.0**. Both versions pass `verify…NoTracking`
+  (225 libraries); the Play version passes `verifyPlayReleasePlayPolicy`. Zero Kotlin compiler
+  warnings; lint is clean on both versions except for `OldTargetApi`. **354 JVM unit tests pass on
+  both versions** (1 JNI host test skipped unless configured).
+- New tests: every setting is in exactly one profile category or deliberately left out; settings
+  round-trip through every category, and bad values are skipped one by one; JSON and XML round
+  trips (including keys that aren't XML names, control characters and backslashes), an empty
+  profile, damaged JSON and XML, a newer schema refused and unknown fields ignored, oversized
+  files, an XML DOCTYPE refused; the Markdown export detected but not importable; encryption
+  round trips for JSON and XML, a wrong passphrase, a changed byte, a changed header or payload
+  type, suspicious iteration counts and algorithms, and fresh salts and nonces; validation
+  (errors block only their category, warnings name what is skipped), imported routines switched
+  off, duplicates ignoring case and spacing, the preview (changes, what is already here, missing
+  apps, icon pack and model notes) and the verifier. Through Room and the real repository:
+  export then replace restores the phone exactly (Android's own widgets kept), merge adds only
+  what is new and joins same-named folders, only chosen categories are imported, missing apps,
+  icon packs and models are skipped, a failure rolls everything back, blocked categories are
+  skipped, snapshots are encrypted, kept to three and restorable, reset keeps data and
+  onboarding, search history and nicknames round-trip, and a 1.8 backup imports. Three
+  screenshots (User profile, an import preview, Privacy & data).
+
 1.13.0 (full version: Smart Routines and universal search):
 
 - `assembleFullRelease` builds a **22.0 MB APK**, version 1.13.0 (16), signed with the same key,
