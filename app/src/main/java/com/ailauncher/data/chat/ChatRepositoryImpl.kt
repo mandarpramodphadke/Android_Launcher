@@ -51,6 +51,13 @@ class ChatRepositoryImpl @Inject constructor(
 
     override suspend fun recoverInterruptedMessages() = dao.markStreamingAsCancelled()
 
+    override suspend fun search(query: String, limit: Int): List<ChatMessage> {
+        // LIKE wildcards typed by the user are matched literally.
+        val escaped = query.trim().replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+        if (escaped.isEmpty()) return emptyList()
+        return dao.search(escaped, limit).map { it.toDomain() }
+    }
+
     private fun ChatMessageEntity.toDomain() = ChatMessage(
         id = id,
         conversationId = conversationId,

@@ -4,7 +4,9 @@ import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.clearText
 import androidx.compose.runtime.snapshotFlow
 import androidx.lifecycle.viewModelScope
+import com.ailauncher.BuildConfig
 import com.ailauncher.data.packages.AppLauncher
+import com.ailauncher.data.search.ContextSignalsReader
 import com.ailauncher.data.usage.AudioRouteDetector
 import com.ailauncher.domain.model.AppCategory
 import com.ailauncher.domain.model.AppInfo
@@ -24,6 +26,7 @@ import com.ailauncher.domain.repository.ModelRepository
 import com.ailauncher.domain.repository.NotificationDigestRepository
 import com.ailauncher.domain.repository.SettingsRepository
 import com.ailauncher.domain.repository.ShortcutRepository
+import com.ailauncher.domain.search.ContextualSuggestions
 import com.ailauncher.domain.search.FuzzyMatcher
 import com.ailauncher.domain.suggestions.AppSuggestionRanker
 import com.ailauncher.domain.suggestions.SuggestionContext
@@ -69,6 +72,8 @@ data class DrawerUiState(
     /** packageName → launchable entries, for folder contents. */
     val appsByPackage: Map<String, List<AppInfo>> = emptyMap(),
     val suggestions: List<AppInfo> = emptyList(),
+    /** UNIVERSAL_SEARCH: why the first suggestions were picked ("In the car"); null for habits alone. */
+    val suggestionReason: String? = null,
     val hiddenApps: List<AppInfo> = emptyList(),
     val badges: Map<String, Int> = emptyMap(),
 ) {
@@ -88,6 +93,7 @@ class AppDrawerViewModel @Inject constructor(
     private val categorizationScheduler: CategorizationScheduler,
     private val usage: AppUsageRepository,
     private val audioRoutes: AudioRouteDetector,
+    private val contextSignals: ContextSignalsReader,
     notifications: NotificationDigestRepository,
     modelRepository: ModelRepository,
 ) : LauncherAppsViewModel(appRepository, appLauncher, dockRepository, homeLayout, folderRepository, shortcutRepository) {
@@ -102,17 +108,22 @@ class AppDrawerViewModel @Inject constructor(
     /** Bumped when the drawer opens, so suggestions follow the time of day and connected audio. */
     private val suggestionRefresh = MutableStateFlow(0)
 
-    private val suggestions: Flow<List<AppInfo>> = combine(visibleApps, suggestionRefresh, settingsRepository.launcherSettings) { apps, _, settings ->
+    private val suggestions: Flow<Pair<String?, List<AppInfo>>> = combine(visibleApps, suggestionRefresh, settingsRepository.launcherSettings) { apps, _, settings ->
         Triple(apps, settings.showSuggestedApps, ZonedDateTime.now())
     }.mapLatest { (apps, enabled, now) ->
-        if (!enabled || apps.isEmpty()) return@mapLatest emptyList()
+        if (!enabled || apps.isEmpty()) return@mapLatest null to emptyList()
         val history = usage.launchHistory(now.minusDays(HISTORY_DAYS).toInstant().toEpochMilli())
-        AppSuggestionRanker.rank(apps, history, SuggestionContext(now, audioRoutes.current()), SUGGESTIONS)
+        val habits = AppSuggestionRanker.rank(apps, history, SuggestionContext(now, audioRoutes.current()), SUGGESTIONS)
+        // UNIVERSAL_SEARCH: what is happening now (car, headphones, a meeting, low battery, a routine) goes first.
+        val hint = if (BuildConfig.UNIVERSAL_SEARCH) ContextualSuggestions.hint(contextSignals.read(now)) else null
+        if (hint == null) return@mapLatest null to habits
+        val fromContext = ContextualSuggestions.apps(hint, apps, CONTEXT_FIRST)
+        if (fromContext.isEmpty()) null to habits else hint.reason to (fromContext + habits).distinctBy { it.packageName }.take(SUGGESTIONS)
     }.flowOn(Dispatchers.IO)
 
     private data class Extras(
         val folders: List<CustomFolder>,
-        val suggestions: List<AppInfo>,
+        val suggestions: Pair<String?, List<AppInfo>>,
         val badges: Map<String, Int>,
         val progress: CategorizationProgress,
         val modelReady: Boolean,
@@ -155,7 +166,8 @@ class AppDrawerViewModel @Inject constructor(
             modelReady = extras.modelReady,
             folders = extras.folders,
             appsByPackage = visible.groupBy { it.packageName },
-            suggestions = if (q.isBlank()) extras.suggestions else emptyList(),
+            suggestions = if (q.isBlank()) extras.suggestions.second else emptyList(),
+            suggestionReason = extras.suggestions.first,
             hiddenApps = apps.filter { it.isHidden }.sortedWith { a, b -> collator.compare(a.label, b.label) },
             badges = if (settings.notificationDigestEnabled && settings.notificationBadges) extras.badges else emptyMap(),
         )
@@ -206,5 +218,6 @@ class AppDrawerViewModel @Inject constructor(
     private companion object {
         const val HISTORY_DAYS = 28L
         const val SUGGESTIONS = 5
+        const val CONTEXT_FIRST = 3
     }
 }

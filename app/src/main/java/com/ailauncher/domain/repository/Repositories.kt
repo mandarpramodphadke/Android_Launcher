@@ -76,6 +76,9 @@ interface ChatRepository {
     /** Messages left STREAMING by a process death are marked as interrupted on start-up. */
     suspend fun recoverInterruptedMessages()
 
+    /** UNIVERSAL_SEARCH: the newest user and assistant messages containing [query]. */
+    suspend fun search(query: String, limit: Int): List<ChatMessage> = emptyList()
+
     companion object {
         const val DEFAULT_CONVERSATION = "default"
     }

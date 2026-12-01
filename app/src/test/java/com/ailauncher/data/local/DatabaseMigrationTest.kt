@@ -5,6 +5,7 @@ import android.database.sqlite.SQLiteDatabase
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.ailauncher.data.automation.RoutineRepositoryImpl
 import com.ailauncher.data.llm.BenchmarkRepositoryImpl
 import com.ailauncher.data.local.entity.AppLogEntity
 import com.ailauncher.data.local.entity.CalendarFeedEntity
@@ -13,10 +14,15 @@ import com.ailauncher.data.local.entity.FeedEventEntity
 import com.ailauncher.data.local.entity.HomeItemEntity
 import com.ailauncher.data.local.entity.NotificationDigestEntity
 import com.ailauncher.data.local.entity.PlannerBlockEntity
+import com.ailauncher.data.local.entity.SearchHistoryEntity
 import com.ailauncher.data.local.entity.TodoItemEntity
 import com.ailauncher.data.memory.MemoryRepositoryImpl
 import com.ailauncher.data.system.BatteryHistoryRepositoryImpl
 import com.ailauncher.domain.ai.BenchmarkResult
+import com.ailauncher.domain.automation.RoutineEngine
+import com.ailauncher.domain.automation.RoutineRules
+import com.ailauncher.domain.automation.RoutineRun
+import com.ailauncher.domain.automation.RunOutcome
 import com.ailauncher.domain.memory.MemoryExport
 import com.ailauncher.domain.model.Memory
 import com.ailauncher.domain.model.MemoryCategory
@@ -323,6 +329,62 @@ class DatabaseMigrationTest {
             assertThat(saved.onGpu).isFalse()
             benchmarks.clear()
             assertThat(benchmarks.results.first()).isEmpty()
+        } finally {
+            db.close()
+        }
+    }
+
+    @Test
+    fun migratesVersion8ToVersion9AddingRoutinesAndSearchHistory() = runTest {
+        dbFile.parentFile?.mkdirs()
+        SQLiteDatabase.openOrCreateDatabase(dbFile, null).use { db ->
+            createTables(db, 8)
+            db.execSQL("INSERT INTO memories (id, text, createdAt, category, importance, expiresAt, updatedAt) VALUES (1, 'I am vegetarian', 5, 'PERSONAL', 1, NULL, 5)")
+            db.execSQL("INSERT INTO benchmarks (at, modelId, modelName, backend, contextSize, threads, loadMillis, promptTokens, promptMillis, generatedTokens, generationMillis) VALUES (1, 'm', 'M', 'CPU', 4096, 4, 900, 100, 1000, 64, 8000)")
+            db.version = 8
+        }
+        val db = Room.databaseBuilder(context, AppDatabase::class.java, dbFile.absolutePath)
+            .addMigrations(*AppDatabase.MIGRATIONS)
+            .allowMainThreadQueries()
+            .build()
+        try {
+            // What was there stays.
+            assertThat(MemoryRepositoryImpl(db.memoryDao()).all().single().text).isEqualTo("I am vegetarian")
+            assertThat(BenchmarkRepositoryImpl(db.benchmarkDao()).results.first()).hasSize(1)
+
+            val routines = RoutineRepositoryImpl(db.routineDao())
+            val template = RoutineRules.templates().first()
+            val id = routines.save(template)
+            val saved = routines.get(id)!!
+            assertThat(saved.trigger).isEqualTo(template.trigger)
+            assertThat(saved.actions).isEqualTo(template.actions)
+            assertThat(saved.createdAt).isGreaterThan(0L)
+            routines.setEnabled(id, false)
+            assertThat(routines.all().single().enabled).isFalse()
+            routines.save(saved.copy(name = "Office"))
+            assertThat(routines.all().single().name).isEqualTo("Office")
+            // A row this version can't read (written by a newer one) is skipped, not lost or crashing.
+            db.openHelper.writableDatabase.execSQL(
+                "INSERT INTO routines (name, enabled, triggerJson, actionsJson, askFirst, createdAt, updatedAt) VALUES ('Future', 1, '{\"type\":\"wifi\"}', '[]', 1, 1, 1)",
+            )
+            assertThat(routines.all().map { it.name }).containsExactly("Office")
+            // History keeps the newest runs only.
+            repeat(RoutineEngine.MAX_HISTORY + 5) { i ->
+                routines.record(RoutineRun(routineId = id, routineName = "Office", atMillis = i.toLong(), trigger = "Run by you", outcome = RunOutcome.DONE))
+            }
+            val history = routines.history.first()
+            assertThat(history).hasSize(RoutineEngine.MAX_HISTORY)
+            assertThat(history.first().atMillis).isEqualTo((RoutineEngine.MAX_HISTORY + 4).toLong())
+            routines.delete(id)
+            routines.clearHistory()
+            assertThat(routines.history.first()).isEmpty()
+
+            val search = db.searchHistoryDao()
+            search.upsert(SearchHistoryEntity("battery", 1, 1))
+            search.upsert(SearchHistoryEntity("battery", 2, 2))
+            assertThat(search.get("battery")?.uses).isEqualTo(2)
+            search.clear()
+            assertThat(search.observe(10).first()).isEmpty()
         } finally {
             db.close()
         }

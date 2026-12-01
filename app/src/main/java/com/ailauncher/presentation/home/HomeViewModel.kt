@@ -16,6 +16,7 @@ import androidx.core.net.toUri
 import androidx.lifecycle.viewModelScope
 import com.ailauncher.BuildConfig
 import com.ailauncher.data.actions.DeviceSettingsController
+import com.ailauncher.data.automation.RoutineSuggestions
 import com.ailauncher.data.media.NowPlaying
 import com.ailauncher.data.media.NowPlayingRepository
 import com.ailauncher.data.packages.AppLauncher
@@ -118,6 +119,8 @@ data class HomeUiState(
     val widgetData: LauncherWidgetData = LauncherWidgetData(),
     /** For the line under the clock (full version: CLOCK_STYLES). */
     val battery: BatteryGlance? = null,
+    /** SMART_ROUTINES: apps a routine suggested for now ("In the car · Maps"). */
+    val contextApps: ContextApps? = null,
 ) {
     /** Apps of a folder, in the folder's order. */
     fun appsOf(folder: CustomFolder): List<AppInfo> {
@@ -139,9 +142,14 @@ data class InstantResults(
     val contacts: List<ContactMatch> = emptyList(),
     val todos: List<TodoItem> = emptyList(),
     val files: List<FileEntry> = emptyList(),
+    /** UNIVERSAL_SEARCH: offer "Search everything for …" (the full search page). */
+    val searchEverything: String? = null,
 ) {
-    val isEmpty: Boolean get() = answer == null && settings.isEmpty() && contacts.isEmpty() && todos.isEmpty() && files.isEmpty()
+    val isEmpty: Boolean get() = answer == null && settings.isEmpty() && contacts.isEmpty() && todos.isEmpty() && files.isEmpty() && searchEverything == null
 }
+
+/** SMART_ROUTINES: apps suggested on the home screen for a while, with why. */
+data class ContextApps(val reason: String, val apps: List<AppInfo>)
 
 /** The home "glance" card: open to-dos and the next planner block. */
 data class Glance(val openTodos: Int = 0, val urgentTodos: Int = 0, val nextBlock: PlannerBlock? = null)
@@ -181,6 +189,7 @@ class HomeViewModel @Inject constructor(
     battery: BatteryMonitor,
     private val voicePrompts: VoicePrompts,
     private val deviceSettings: DeviceSettingsController,
+    private val routineSuggestions: RoutineSuggestions,
 ) : LauncherAppsViewModel(appRepository, appLauncher, dockRepository, homeLayout, folderRepository, shortcutRepository) {
 
     /** The command bar's microphone: the chat then knows this message was spoken (SPOKEN_REPLIES). */
@@ -243,8 +252,8 @@ class HomeViewModel @Inject constructor(
         settingsRepository.launcherSettings,
         appRepository.apps,
         layout,
-        combine(ambient, query) { a, q -> a to q },
-    ) { now, settings, apps, layout, (ctx, q) ->
+        combine(ambient, query, routineSuggestions.current) { a, q, r -> Triple(a, q, r) },
+    ) { now, settings, apps, layout, (ctx, q, routine) ->
         val visible = apps.filter { !it.isHidden }
         HomeUiState(
             now = now,
@@ -262,8 +271,15 @@ class HomeViewModel @Inject constructor(
             settings = settings,
             widgetData = ctx.widgetData,
             battery = ctx.battery,
+            contextApps = routine?.takeIf { BuildConfig.SMART_ROUTINES && it.untilMillis > now.toInstant().toEpochMilli() }?.let { r ->
+                visible.filter { it.category == r.category }.distinctBy { it.packageName }
+                    .sortedByDescending { it.launchCount }.take(MAX_CONTEXT_APPS)
+                    .takeIf { it.isNotEmpty() }?.let { ContextApps(r.reason, it) }
+            },
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), HomeUiState())
+
+    fun dismissContextApps() = routineSuggestions.dismiss()
 
     /** What's playing (full version: MEDIA_CONTROLS), read only while the setting is on. */
     val nowPlaying: StateFlow<NowPlaying?> = settingsRepository.launcherSettings
@@ -301,6 +317,7 @@ class HomeViewModel @Inject constructor(
             contacts = if (contacts.hasPermission() && q.length >= 2) runCatching { contacts.search(q, MAX_INSTANT_CONTACTS) }.getOrDefault(emptyList()) else emptyList(),
             todos = todoMatches,
             files = if (q.length >= 3) runCatching { files.searchByName(q, MAX_INSTANT_FILES) }.getOrDefault(emptyList()) else emptyList(),
+            searchEverything = q.takeIf { BuildConfig.UNIVERSAL_SEARCH },
         )
     }
 
@@ -710,6 +727,7 @@ class HomeViewModel @Inject constructor(
         const val MAX_INSTANT_TODOS = 2
         const val MAX_INSTANT_FILES = 3
         const val MAX_RESULTS = 5
+        const val MAX_CONTEXT_APPS = 3
 
         fun searchNames(app: AppInfo): List<String> =
             listOf(app.label, app.systemLabel, app.packageName.substringAfterLast('.')) + app.aliases

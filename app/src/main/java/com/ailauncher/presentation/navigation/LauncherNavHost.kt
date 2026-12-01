@@ -31,6 +31,7 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
 import com.ailauncher.BuildConfig
 import com.ailauncher.domain.action.LauncherDestination
+import com.ailauncher.domain.search.LauncherSettingsIndex
 import com.ailauncher.presentation.HomePress
 import com.ailauncher.presentation.automation.RoutinesScreen
 import com.ailauncher.presentation.calendars.CalendarsScreen
@@ -54,6 +55,8 @@ import com.ailauncher.presentation.model.ModelDownloadScreen
 import com.ailauncher.presentation.onboarding.OnboardingScreen
 import com.ailauncher.presentation.planner.PlannerScreen
 import com.ailauncher.presentation.planner.PlannerTab
+import com.ailauncher.presentation.search.SearchDestination
+import com.ailauncher.presentation.search.SearchScreen
 import com.ailauncher.presentation.settings.SettingsScreen
 import com.ailauncher.presentation.system.SystemInfoScreen
 import kotlinx.coroutines.flow.Flow
@@ -95,6 +98,8 @@ import kotlinx.serialization.Serializable
 @Serializable data object LabEnvironmentRoute
 
 @Serializable data object RoutinesRoute
+
+@Serializable data class SearchRoute(val query: String? = null)
 
 @Serializable data object ModelLabRoute
 
@@ -231,6 +236,11 @@ fun LauncherNavHost(
                             onChatRequestHandled = { chatRequest = null },
                             onOpenModelSetup = { navController.navigate(ModelSetupRoute()) },
                             onOpenPlannerTab = { tab -> navController.navigate(PlannerRoute(tab.name)) { launchSingleTop = true } },
+                            onOpenSearch = if (BuildConfig.UNIVERSAL_SEARCH) {
+                                { query -> navController.navigate(SearchRoute(query)) { launchSingleTop = true } }
+                            } else {
+                                null
+                            },
                         )
                     }
                 }
@@ -318,6 +328,32 @@ fun LauncherNavHost(
                     }
                     composable<LabEnvironmentRoute>(enterTransition = slideFromEnd, popExitTransition = slideToEnd) {
                         EnvironmentScreen(onBack = { navController.popBackStack() })
+                    }
+                }
+
+                if (BuildConfig.UNIVERSAL_SEARCH) {
+                    composable<SearchRoute>(enterTransition = slideFromEnd, popExitTransition = slideToEnd) { entry ->
+                        SearchScreen(
+                            initialQuery = entry.toRoute<SearchRoute>().query,
+                            onBack = { navController.popBackStack() },
+                            onDestination = { destination ->
+                                val route: Any = when (destination) {
+                                    is SearchDestination.Chat -> ChatRoute(destination.prompt)
+                                    SearchDestination.Planner -> PlannerRoute()
+                                    SearchDestination.Todos -> PlannerRoute(PlannerTab.TODOS.name)
+                                    is SearchDestination.LauncherPage -> when (destination.page) {
+                                        LauncherSettingsIndex.ROUTINES -> RoutinesRoute.takeIf { BuildConfig.SMART_ROUTINES } ?: SettingsRoute
+                                        LauncherSettingsIndex.MODEL_LAB -> ModelLabRoute.takeIf { BuildConfig.AI_CORE } ?: SettingsRoute
+                                        LauncherSettingsIndex.MODEL -> ModelSetupRoute()
+                                        LauncherSettingsIndex.SYSTEM_INFO -> SystemInfoRoute.takeIf { BuildConfig.SYSTEM_INFO } ?: SettingsRoute
+                                        LauncherSettingsIndex.ANDROID_LAB -> AndroidLabRoute.takeIf { BuildConfig.DEVELOPER_MODE } ?: SettingsRoute
+                                        LauncherSettingsIndex.PLANNER -> PlannerRoute()
+                                        else -> SettingsRoute
+                                    }
+                                }
+                                navController.navigate(route) { launchSingleTop = true }
+                            },
+                        )
                     }
                 }
 

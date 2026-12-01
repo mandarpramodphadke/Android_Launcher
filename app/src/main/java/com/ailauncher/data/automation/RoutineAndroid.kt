@@ -133,7 +133,7 @@ class AndroidRoutineDevice @Inject constructor(
             if (intent != null && start(intent)) ActionOutcome(true, "App opened") else ActionOutcome(false, "The app isn't installed or can't be opened")
         }
         is RoutineAction.SuggestApps -> {
-            suggestions.suggest(action.category, action.category.displayName)
+            suggestions.suggest(action.category, "Suggested")
             ActionOutcome(true, "${action.category.displayName} apps suggested on the home screen")
         }
         is RoutineAction.MinimalHome -> {

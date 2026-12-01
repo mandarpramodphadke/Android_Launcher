@@ -64,6 +64,10 @@ internal object SettingsKeys {
     val WALLPAPER_PARALLAX = booleanPreferencesKey("wallpaper_parallax")
     val MEDIA_CONTROLS = booleanPreferencesKey("media_controls")
     val INSTANT_SEARCH = booleanPreferencesKey("instant_search")
+    val SEARCH_HISTORY = booleanPreferencesKey("search_history")
+    val SEARCH_CHATS = booleanPreferencesKey("search_chats")
+    val SEARCH_MEMORIES = booleanPreferencesKey("search_memories")
+    val SEARCH_NOTIFICATIONS = booleanPreferencesKey("search_notifications")
     val ASSISTANT_MEMORY = booleanPreferencesKey("assistant_memory")
     val SPOKEN_REPLIES = stringPreferencesKey("spoken_replies")
     val SWIPE_DOWN_ACTION = stringPreferencesKey("swipe_down_action")
@@ -153,6 +157,10 @@ internal fun Preferences.toLauncherSettings(): LauncherSettings {
         wallpaperParallax = this[SettingsKeys.WALLPAPER_PARALLAX] ?: defaults.wallpaperParallax,
         mediaControls = this[SettingsKeys.MEDIA_CONTROLS] ?: defaults.mediaControls,
         instantSearch = this[SettingsKeys.INSTANT_SEARCH] ?: defaults.instantSearch,
+        searchHistory = this[SettingsKeys.SEARCH_HISTORY] ?: defaults.searchHistory,
+        searchChats = this[SettingsKeys.SEARCH_CHATS] ?: defaults.searchChats,
+        searchMemories = this[SettingsKeys.SEARCH_MEMORIES] ?: defaults.searchMemories,
+        searchNotifications = this[SettingsKeys.SEARCH_NOTIFICATIONS] ?: defaults.searchNotifications,
         assistantMemory = this[SettingsKeys.ASSISTANT_MEMORY] ?: defaults.assistantMemory,
         spokenReplies = enumOrDefault(this[SettingsKeys.SPOKEN_REPLIES], defaults.spokenReplies),
         swipeDownAction = this[SettingsKeys.SWIPE_DOWN_ACTION]?.let { name -> GestureAction.entries.firstOrNull { it.name == name } },
@@ -226,6 +234,10 @@ internal fun MutablePreferences.writeLauncherSettings(s: LauncherSettings) {
     this[SettingsKeys.WALLPAPER_PARALLAX] = s.wallpaperParallax
     this[SettingsKeys.MEDIA_CONTROLS] = s.mediaControls
     this[SettingsKeys.INSTANT_SEARCH] = s.instantSearch
+    this[SettingsKeys.SEARCH_HISTORY] = s.searchHistory
+    this[SettingsKeys.SEARCH_CHATS] = s.searchChats
+    this[SettingsKeys.SEARCH_MEMORIES] = s.searchMemories
+    this[SettingsKeys.SEARCH_NOTIFICATIONS] = s.searchNotifications
     this[SettingsKeys.ASSISTANT_MEMORY] = s.assistantMemory
     this[SettingsKeys.SPOKEN_REPLIES] = s.spokenReplies.name
     setOrRemove(SettingsKeys.SWIPE_DOWN_ACTION, s.swipeDownAction?.name)

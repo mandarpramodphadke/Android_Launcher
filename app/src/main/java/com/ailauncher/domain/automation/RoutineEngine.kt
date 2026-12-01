@@ -65,7 +65,7 @@ class RoutineEngine(
         val runs = repository.all()
             .filter { RoutineRules.matches(it, event, previous) }
             // A Bluetooth device appears as several outputs, and the charger can flicker: once a minute is enough.
-            .filter { userStarted(event) || now - (lastFired[it.id] ?: 0L) >= COOLDOWN_MILLIS }
+            .filter { routine -> userStarted(event) || lastFired[routine.id]?.let { now - it < COOLDOWN_MILLIS } != true }
             .map { routine ->
                 lastFired[routine.id] = now
                 handle(routine, event, now)

@@ -27,6 +27,7 @@ import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.SkipNext
 import androidx.compose.material.icons.rounded.SkipPrevious
@@ -71,6 +72,8 @@ class HomeExtrasCallbacks(
     val onMessageContact: (ContactMatch) -> Unit = {},
     val onTodo: (TodoItem) -> Unit = {},
     val onFile: (FileEntry) -> Unit = {},
+    /** UNIVERSAL_SEARCH: opens the full search page with the typed text. */
+    val onSearchEverything: (String) -> Unit = {},
 )
 
 // ------------------------------------------------------------------------------- music
@@ -234,6 +237,16 @@ internal fun InstantResultsCard(results: InstantResults, callbacks: HomeExtrasCa
                     subtitle = listOfNotNull(file.relativePath?.trimEnd('/'), formatSize(file.sizeBytes)).joinToString(" · "),
                     onClick = { callbacks.onFile(file) },
                     clickLabel = "Open ${file.name}",
+                )
+            }
+            results.searchEverything?.let { query ->
+                Divider()
+                ResultRow(
+                    icon = Icons.Rounded.Search,
+                    title = "Search everything for \"$query\"",
+                    subtitle = "Chats, memories, planner, reminders, settings…",
+                    onClick = { callbacks.onSearchEverything(query) },
+                    clickLabel = "Search everything",
                 )
             }
         }

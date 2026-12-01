@@ -180,6 +180,8 @@ fun LauncherHomeScreen(
     onChatRequestHandled: () -> Unit = {},
     onOpenModelSetup: () -> Unit = {},
     onOpenPlannerTab: (PlannerTab) -> Unit = { onOpenPlanner() },
+    /** UNIVERSAL_SEARCH: the full search page (null when this build doesn't have it). */
+    onOpenSearch: ((String) -> Unit)? = null,
     viewModel: HomeViewModel = hiltViewModel(),
     drawerViewModel: AppDrawerViewModel = hiltViewModel(),
     foldersViewModel: FoldersViewModel = hiltViewModel(),
@@ -526,6 +528,11 @@ fun LauncherHomeScreen(
     }
 
     val extras = HomeExtrasCallbacks(
+        onSearchEverything = { query ->
+            focusManager.clearFocus()
+            viewModel.clearQuery()
+            onOpenSearch?.invoke(query)
+        },
         onMediaPlayPause = viewModel::mediaPlayPause,
         onMediaNext = viewModel::mediaNext,
         onMediaPrevious = viewModel::mediaPrevious,
@@ -583,6 +590,8 @@ fun LauncherHomeScreen(
         onOpenPlanner = onOpenPlanner,
         onPillAction = viewModel::onPillAction,
         onPillDismiss = viewModel::dismissPill,
+        onContextApp = { app -> viewModel.launch(launchFactory(app, androidx.compose.ui.geometry.Rect.Zero)) },
+        onContextDismiss = viewModel::dismissContextApps,
         onClipAction = { insight, action ->
             focusManager.clearFocus()
             viewModel.dismissClip()

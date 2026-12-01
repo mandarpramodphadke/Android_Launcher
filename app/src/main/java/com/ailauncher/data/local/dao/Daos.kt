@@ -136,6 +136,10 @@ interface ChatDao {
 
     @Query("UPDATE chat_messages SET status = 'CANCELLED' WHERE status = 'STREAMING'")
     suspend fun markStreamingAsCancelled()
+
+    /** UNIVERSAL_SEARCH: messages containing [query] (case-insensitive for ASCII, as SQLite's LIKE is). */
+    @Query("SELECT * FROM chat_messages WHERE content LIKE '%' || :query || '%' ESCAPE '\\' AND role IN ('USER', 'ASSISTANT') ORDER BY createdAt DESC LIMIT :limit")
+    suspend fun search(query: String, limit: Int): List<ChatMessageEntity>
 }
 
 @Dao

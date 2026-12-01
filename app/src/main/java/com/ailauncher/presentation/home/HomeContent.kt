@@ -33,6 +33,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Alarm
+import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Checklist
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.ContentCopy
@@ -127,6 +128,9 @@ class HomeCallbacks(
     val onOpenPlanner: () -> Unit = {},
     val onPillAction: (SmartPill) -> Unit = {},
     val onPillDismiss: (SmartPill) -> Unit = {},
+    /** SMART_ROUTINES: an app a routine suggested, and dismissing the suggestion. */
+    val onContextApp: (AppInfo) -> Unit = {},
+    val onContextDismiss: () -> Unit = {},
     val onClipAction: (ClipInsight, ClipAction) -> Unit = { _, _ -> },
     val onClipDismiss: () -> Unit = {},
     val onCommandBarFocus: (Boolean) -> Unit = {},
@@ -364,6 +368,17 @@ private fun HeaderChips(state: HomeUiState, tint: WallpaperTint, callbacks: Home
         nowPlaying?.let { MediaChip(it, tint, extras) }
         state.upcoming?.let { UpcomingPill(it, state.now, state.use24Hour, tint, plain = false, onClick = callbacks.onOpenClock) }
         state.pills.forEach { pill -> SmartPillChip(pill, tint, callbacks) }
+        state.contextApps?.let { suggestion ->
+            suggestion.apps.forEachIndexed { index, app ->
+                WallpaperChip(
+                    icon = { Icon(Icons.Rounded.AutoAwesome, null, Modifier.size(18.dp)) },
+                    text = if (index == 0) "${suggestion.reason} · ${app.label}" else app.label,
+                    tint = tint,
+                    onClick = { callbacks.onContextApp(app) },
+                    onDismiss = if (index == suggestion.apps.lastIndex) callbacks.onContextDismiss else null,
+                )
+            }
+        }
         val glance = state.glance
         if (glance.openTodos > 0 || glance.nextBlock != null) {
             val text = buildList {

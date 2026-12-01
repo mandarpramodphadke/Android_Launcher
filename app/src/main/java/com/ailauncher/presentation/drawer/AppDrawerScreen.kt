@@ -231,7 +231,7 @@ private fun SuggestedRow(state: DrawerUiState, callbacks: DrawerCallbacks) {
     if (state.suggestions.isEmpty()) return
     Column(Modifier.padding(horizontal = 4.dp)) {
         Text(
-            "Suggested",
+            state.suggestionReason?.let { "Suggested · $it" } ?: "Suggested",
             style = MaterialTheme.typography.titleSmall,
             color = MaterialTheme.colorScheme.primary,
             fontWeight = FontWeight.SemiBold,

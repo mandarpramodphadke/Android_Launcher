@@ -185,6 +185,14 @@ data class LauncherSettings(
     val mediaControls: Boolean = true,
     /** Contacts, settings, to-dos, files, sums and unit conversions as you type in the command bar. */
     val instantSearch: Boolean = true,
+    /** UNIVERSAL_SEARCH: keep what the user searched for (on the phone, deletable); off by default. */
+    val searchHistory: Boolean = false,
+    /** UNIVERSAL_SEARCH: include assistant chats in search results. */
+    val searchChats: Boolean = true,
+    /** UNIVERSAL_SEARCH: include saved memories in search results. */
+    val searchMemories: Boolean = true,
+    /** UNIVERSAL_SEARCH: include the notification digest (when it is on) in search results. */
+    val searchNotifications: Boolean = true,
     /** The assistant saves what the user asks it to remember, and uses it in its answers. */
     val assistantMemory: Boolean = true,
     /** Read replies aloud: never, after the user spoke, or always. */
