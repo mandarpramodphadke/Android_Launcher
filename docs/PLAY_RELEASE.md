@@ -44,6 +44,21 @@ Google Play doesn't allow, such as all-files access, stay in the full version.
 | 1.10 | Device dashboard: module pages, battery and temperature history, storage analyser, sensor lab, diagnostic report | `SYSTEM_DASHBOARD` | Full only: waiting for a phone test (needs `SYSTEM_INFO` first) |
 | 1.11 | Android Lab: System Explorer, App Inspector, Log Center, Android Environment | `DEVELOPER_MODE` | Full only: waiting for a phone test |
 | 1.12 | AI core: contextual memory, troubleshooting tools, sturdier tool pipeline, Model Lab, Inference Monitor | `AI_CORE` | Full only: waiting for a phone test (Model Lab's Android Lab entry needs `DEVELOPER_MODE`) |
+| 1.13 | Smart Routines: triggers, actions, ask first, history | `SMART_ROUTINES` | Full only: waiting for a phone test |
+| 1.13 | Universal search, search history (off by default), contextual suggestions | `UNIVERSAL_SEARCH` | Full only: waiting for a phone test |
+
+Policy check for 1.13: no new permission, and nothing new leaves the phone.
+- Smart Routines use `SCHEDULE_EXACT_ALARM` (already declared for reminders) only when Android
+  allows it, and inexact alarms otherwise; the alarm-permission policy is unchanged. Audio devices
+  come from `AudioDeviceCallback` (no Bluetooth permission); battery and charger from runtime
+  broadcasts. The two receivers are in `src/full/AndroidManifest.xml` and not exported; move them
+  to `src/main` when the feature graduates.
+- No routine changes anything without the user creating it; *Ask first* is on by default, and
+  actions that start an activity wait for the user's tap (Android's background activity rules).
+  No automation runs from imported data.
+- Universal search reads data the app already has access to (same permissions). Search history
+  is off by default, stays in the app's database (out of cloud backup) and is deleted when
+  turned off. Data safety: unchanged (no collection, nothing leaves the device).
 
 Policy check for 1.12: no new permission, and nothing new leaves the phone.
 - The troubleshooting tools read what System info and Android Lab already read (and today's

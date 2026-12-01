@@ -268,8 +268,12 @@ object RoutineRules {
         is RoutineTrigger.AtTime -> "At ${twoDigits(trigger.hour)}:${twoDigits(trigger.minute)}" + days(trigger.days)
         is RoutineTrigger.BatteryBelow -> "When the battery drops below ${trigger.percent}%"
         is RoutineTrigger.Charger -> if (trigger.connected) "When the charger is plugged in" else "When the charger is unplugged"
-        is RoutineTrigger.AudioDevice -> "When ${trigger.kind.label.replaceFirstChar { it.lowercase() }} connect" +
-            (trigger.nameContains?.takeIf { it.isNotBlank() }?.let { " (named \"$it\")" } ?: "")
+        is RoutineTrigger.AudioDevice -> when (trigger.kind) {
+            AudioDeviceKind.ANY -> "When headphones or a speaker connect"
+            AudioDeviceKind.HEADPHONES -> "When wired headphones connect"
+            AudioDeviceKind.BLUETOOTH -> "When Bluetooth audio connects"
+            AudioDeviceKind.CAR -> "When the phone connects to the car"
+        } + (trigger.nameContains?.takeIf { it.isNotBlank() }?.let { " (named \"$it\")" } ?: "")
         is RoutineTrigger.BeforeEvent -> "${trigger.minutes} min before a calendar event"
         is RoutineTrigger.AppOpened -> "When you open ${trigger.label} from AI Launcher"
         RoutineTrigger.Manual -> "When you run it"

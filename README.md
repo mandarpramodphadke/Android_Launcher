@@ -14,6 +14,7 @@ WorkManager, Navigation Compose and Coil. No account, no Google Play services, n
 
 ## Contents
 
+1. [What's new in 1.13: Smart Routines and universal search](#whats-new-in-113-smart-routines-and-universal-search)
 1. [What's new in 1.12: AI core (memory, troubleshooting, Model Lab)](#whats-new-in-112-ai-core-memory-troubleshooting-model-lab)
 1. [What's new in 1.11: Android Lab (Developer Mode)](#whats-new-in-111-android-lab-developer-mode)
 1. [What's new in 1.10: the device dashboard](#whats-new-in-110-the-device-dashboard)
@@ -36,6 +37,43 @@ WorkManager, Navigation Compose and Coil. No account, no Google Play services, n
 8. [Verification performed](#verification-performed)
 9. [Known limitations](#known-limitations)
 10. [Deliverables map](#deliverables-map)
+
+---
+
+## What's new in 1.13: Smart Routines and universal search
+
+Phase 5 of the 2.0 plan, full version first (flags `SMART_ROUTINES` and `UNIVERSAL_SEARCH`).
+Details in [docs/AUTOMATION.md](docs/AUTOMATION.md).
+
+- **Smart Routines** (Settings ▸ Automation). "When this happens, do that", on the phone.
+  - Triggers: a time on chosen days; the battery dropping below a level; the charger; headphones,
+    Bluetooth audio or the car; minutes before a calendar event; an app opened from AI Launcher;
+    or only when you run it.
+  - Actions: open a folder or an app; suggest apps of a kind on the home screen; the minimal home
+    screen on or off; Do Not Disturb; a reminder notification; today's agenda; battery saver
+    settings. Up to five per routine.
+  - *Ask first* (on by default) posts a notification with Run and Skip. Android doesn't let apps
+    open things from the background, so a routine that opens something arrives as a notification
+    to tap unless AI Launcher is on screen.
+  - Each routine shows a plain preview ("At 09:00 on weekdays → open the Work folder. Asks
+    first."), its next and last run, and can be run now, edited, switched off or deleted. Six
+    templates to start from. The history keeps the newest 200 runs with what happened.
+  - Battery, charger and audio are listened to only while a routine needs them; there is no
+    polling.
+- **Universal search.** "Search everything" from the home command bar opens one search over
+  apps, contacts, to-dos, the planner, reminders, files, assistant chats, memories, AI Launcher's
+  and the phone's settings, and the notification digest.
+  - Sums and conversions are answered at once; phone numbers put contacts first; questions and
+    commands offer to ask the assistant.
+  - Results are ranked by match quality and recency, grouped by kind, with filter chips; one
+    source can't crowd out the others.
+  - Search history is off by default; when on it keeps the last 20 searches on the phone, each
+    removable, and turning it off deletes them. Chats, memories and notifications can each be
+    left out.
+- **Contextual suggestions.** The drawer's suggestions put what fits the moment first: a
+  routine's suggestion, the car, headphones, a meeting within 30 minutes, low battery ("Suggested
+  · In the car").
+- Database version 9: routines, their history and the search history (new tables only).
 
 ---
 

@@ -110,6 +110,9 @@ import com.ailauncher.domain.search.QuickAnswers
 import com.ailauncher.domain.search.SettingsShortcuts
 import com.ailauncher.domain.system.ModelAdvice
 import com.ailauncher.domain.system.SystemInfoSections
+import com.ailauncher.presentation.automation.RoutineEditorActions
+import com.ailauncher.presentation.automation.RoutineEditorContent
+import com.ailauncher.presentation.automation.RoutinesContent
 import com.ailauncher.presentation.calendars.CalendarsContent
 import com.ailauncher.presentation.calendars.CalendarsUiState
 import com.ailauncher.presentation.chat.ChatBackdrop
@@ -140,6 +143,8 @@ import com.ailauncher.presentation.lab.LogCenterContent
 import com.ailauncher.presentation.lab.ModelLabActions
 import com.ailauncher.presentation.lab.ModelLabContent
 import com.ailauncher.presentation.lab.SectionsContent
+import com.ailauncher.presentation.search.SearchActions
+import com.ailauncher.presentation.search.SearchContent
 import com.ailauncher.presentation.settings.ActionSetting
 import com.ailauncher.presentation.settings.SectionTitle
 import com.ailauncher.presentation.settings.SwitchSetting
@@ -304,6 +309,25 @@ class ThemeScreenshotTest {
                     Lab(settings(AppTheme.AMOLED)) { LogCenterContent(LabFixture.logs, it, {}, {}, {}, {}, {}) }
                 })
                 add(Shot("lab-environment-colourful-light") { Lab(settings(AppTheme.COLORFUL, ThemeMode.LIGHT)) { SectionsContent(LabFixture.environment, it) } })
+            }
+
+            // 1.13 (full version): Smart Routines and universal search.
+            if (BuildConfig.SMART_ROUTINES) {
+                add(Shot("routines-material-you-dark") {
+                    Lab(settings(AppTheme.MATERIAL_YOU, ThemeMode.DARK)) {
+                        RoutinesContent(AutomationFixture.routines, AutomationFixture.history, it, { null }, { _, _ -> }, {}, {}, {})
+                    }
+                })
+                add(Shot("routine-editor-classic-light") {
+                    Lab(settings(AppTheme.CLASSIC, ThemeMode.LIGHT)) {
+                        RoutineEditorContent(AutomationFixture.editing, {}, listOf("Work", "Travel"), emptyList(), AutomationFixture.needs, it, RoutineEditorActions())
+                    }
+                })
+            }
+            if (BuildConfig.UNIVERSAL_SEARCH) {
+                add(Shot("search-results-amoled") {
+                    Lab(settings(AppTheme.AMOLED)) { SearchContent(AutomationFixture.search, emptyList(), null, settings(AppTheme.AMOLED), it, SearchActions()) }
+                })
             }
 
             // 1.12 (full version): Model Lab and Inference Monitor.

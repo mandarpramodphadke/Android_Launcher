@@ -1,6 +1,6 @@
 # AI Launcher privacy policy
 
-*Effective 30 November 2026*
+*Effective 1 December 2026*
 
 AI Launcher is an Android home-screen app with a built-in AI assistant called Aura. The assistant's
 AI model runs **on your phone**. This policy explains what the app uses, why, and the few cases
@@ -91,6 +91,18 @@ use the feature that needs them, and you can withdraw them at any time in Androi
   Android Lab, plus today's screen time per app if you gave usage access, and answers on the
   phone. Model Lab's benchmarks (speeds, memory and temperature during a test run) are kept on
   your phone; you can clear them. Nothing here is sent anywhere.
+- **Smart Routines** (in the version installed outside Google Play for now). Routines you
+  create run on your phone. To start them, the app watches only what your routines need: the time,
+  the battery level and charger, whether headphones, a Bluetooth speaker or your car's audio
+  connect (their name, to tell a car apart), the start time of your next calendar event (with
+  calendar access), and apps you open from AI Launcher. A short history of what each routine did
+  is kept on your phone; you can clear it. Nothing is sent anywhere.
+- **Search** (in the version installed outside Google Play for now). Searching looks through your
+  apps, contacts (with permission), to-dos, planner, reminders, files (with file access),
+  assistant chats, memories, settings and the notification digest on your phone. Remembering
+  your searches is off unless you turn it on; turning it off deletes them. Suggested apps can take
+  the moment into account (headphones, your car, a meeting soon, a low battery); this is worked
+  out on the phone when you open the drawer or search.
 - **Memories** (in the version installed outside Google Play for now). Each memory has a
   category, an importance and, for temporary things ("I parked on level 3 today"), a date after
   which it is deleted by itself. Passwords, PINs and card numbers are not saved. Only the
@@ -101,9 +113,9 @@ use the feature that needs them, and you can withdraw them at any time in Androi
 
 Assistant chats, to-dos, planner blocks, folders, your home-screen layout, settings (including the
 assistant's name and the instructions you give it), what you ask the assistant to remember, app
-categories, subscribed calendars, the chat background photo, Model Lab's benchmark results, the
-notification digest and the battery history (the last two only if you turn them on) are kept in the
-app's private storage,
+categories, subscribed calendars, the chat background photo, Model Lab's benchmark results, your
+routines and their history, the notification digest, the battery history and your recent searches
+(the last three only if you turn them on) are kept in the app's private storage,
 protected by Android. You can see and delete what the assistant
 remembers in Settings. You can clear the chat history in Settings, and uninstalling the app
 deletes all of it.
