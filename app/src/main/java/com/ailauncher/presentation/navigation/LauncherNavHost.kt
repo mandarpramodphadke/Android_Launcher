@@ -32,6 +32,7 @@ import androidx.navigation.toRoute
 import com.ailauncher.BuildConfig
 import com.ailauncher.domain.action.LauncherDestination
 import com.ailauncher.presentation.HomePress
+import com.ailauncher.presentation.automation.RoutinesScreen
 import com.ailauncher.presentation.calendars.CalendarsScreen
 import com.ailauncher.presentation.chat.AiChatScreen
 import com.ailauncher.presentation.components.LocalNavAnimatedVisibilityScope
@@ -92,6 +93,8 @@ import kotlinx.serialization.Serializable
 @Serializable data object LabLogsRoute
 
 @Serializable data object LabEnvironmentRoute
+
+@Serializable data object RoutinesRoute
 
 @Serializable data object ModelLabRoute
 
@@ -263,6 +266,11 @@ fun LauncherNavHost(
                             null
                         },
                         onOpenAndroidLab = openAndroidLab,
+                        onOpenRoutines = if (BuildConfig.SMART_ROUTINES) {
+                            { navController.navigate(RoutinesRoute) { launchSingleTop = true } }
+                        } else {
+                            null
+                        },
                         onOpenModelLab = if (BuildConfig.AI_CORE) {
                             { navController.navigate(ModelLabRoute) { launchSingleTop = true } }
                         } else {
@@ -310,6 +318,12 @@ fun LauncherNavHost(
                     }
                     composable<LabEnvironmentRoute>(enterTransition = slideFromEnd, popExitTransition = slideToEnd) {
                         EnvironmentScreen(onBack = { navController.popBackStack() })
+                    }
+                }
+
+                if (BuildConfig.SMART_ROUTINES) {
+                    composable<RoutinesRoute>(enterTransition = slideFromEnd, popExitTransition = slideToEnd) {
+                        RoutinesScreen(onBack = { navController.popBackStack() })
                     }
                 }
 

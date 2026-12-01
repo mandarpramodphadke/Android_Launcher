@@ -12,8 +12,13 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
+import com.ailauncher.BuildConfig
+import com.ailauncher.data.automation.AppVisibility
+import com.ailauncher.data.automation.RoutineEventSource
+import com.ailauncher.data.automation.RoutineNotifier
 import com.ailauncher.data.share.SharedContentReader
 import com.ailauncher.data.widgets.LauncherWidgetHost
+import com.ailauncher.domain.automation.RoutineEvent
 import com.ailauncher.presentation.chat.SharedContentStore
 import com.ailauncher.presentation.navigation.HomeRoute
 import com.ailauncher.presentation.navigation.LauncherNavHost
@@ -36,6 +41,11 @@ class MainActivity : ComponentActivity() {
     @Inject lateinit var widgetHost: LauncherWidgetHost
     @Inject lateinit var sharedContentReader: SharedContentReader
     @Inject lateinit var sharedContentStore: SharedContentStore
+    @Inject lateinit var visibility: AppVisibility
+    @Inject lateinit var routineEvents: RoutineEventSource
+
+    /** SMART_ROUTINES: a routine the user tapped in a notification, run once AI Launcher is on screen. */
+    private var pendingRoutine: Long? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge(
@@ -43,7 +53,10 @@ class MainActivity : ComponentActivity() {
             navigationBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
         )
         super.onCreate(savedInstanceState)
-        if (savedInstanceState == null) handleShare(intent)
+        if (savedInstanceState == null) {
+            handleShare(intent)
+            takeRoutine(intent)
+        }
         setContent {
             val state by viewModel.uiState.collectAsStateWithLifecycle()
             val ready = state as? MainUiState.Ready ?: return@setContent // DataStore read: ~ms
@@ -66,6 +79,20 @@ class MainActivity : ComponentActivity() {
         widgetHost.startListening()
     }
 
+    override fun onResume() {
+        super.onResume()
+        visibility.onScreen = true
+        pendingRoutine?.let { id ->
+            pendingRoutine = null
+            routineEvents.fire(RoutineEvent.Confirmed(id))
+        }
+    }
+
+    override fun onPause() {
+        visibility.onScreen = false
+        super.onPause()
+    }
+
     override fun onStop() {
         super.onStop()
         widgetHost.stopListening()
@@ -78,9 +105,19 @@ class MainActivity : ComponentActivity() {
             // Launcher3's rule: we were already in front (and not just brought there from an app).
             val alreadyOnHome = hasWindowFocus() && (intent.flags and Intent.FLAG_ACTIVITY_BROUGHT_TO_FRONT) == 0
             viewModel.onHomePressed(alreadyOnHome)
-        } else {
+        } else if (!takeRoutine(intent)) {
             handleShare(intent)
         }
+    }
+
+    private fun takeRoutine(intent: Intent?): Boolean {
+        if (!BuildConfig.SMART_ROUTINES) return false
+        val id = intent?.getLongExtra(RoutineNotifier.EXTRA_ROUTINE_ID, -1L) ?: -1L
+        if (id < 0) return false
+        intent?.removeExtra(RoutineNotifier.EXTRA_ROUTINE_ID)
+        RoutineNotifier.cancel(this, id)
+        pendingRoutine = id
+        return true
     }
 
     /** Widget configuration activities report back here (AppWidgetHost API). */

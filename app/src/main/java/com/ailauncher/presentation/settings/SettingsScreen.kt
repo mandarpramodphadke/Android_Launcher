@@ -103,6 +103,8 @@ fun SettingsScreen(
     onOpenAndroidLab: (() -> Unit)? = null,
     /** AI_CORE: Model Lab (null when this build doesn't have it). */
     onOpenModelLab: (() -> Unit)? = null,
+    /** SMART_ROUTINES: Smart Routines (null when this build doesn't have it). */
+    onOpenRoutines: (() -> Unit)? = null,
     viewModel: SettingsViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -506,6 +508,17 @@ fun SettingsScreen(
             }
 
             // ---------------------------------------------------------------- AI tools
+            if (onOpenRoutines != null) {
+                item { SectionTitle("Automation") }
+                item {
+                    ActionSetting(
+                        "Smart Routines",
+                        "When something happens (a time, low battery, headphones, the car, a meeting), do what you choose. Runs on the phone and asks first.",
+                        onClick = onOpenRoutines,
+                    )
+                }
+            }
+
             item { SectionTitle("AI tools & permissions") }
             item {
                 ChoiceSetting(

@@ -5,6 +5,9 @@ import androidx.room.Room
 import androidx.work.WorkManager
 import com.ailauncher.BuildConfig
 import com.ailauncher.data.actions.AndroidActionExecutor
+import com.ailauncher.data.automation.AlarmRoutineScheduler
+import com.ailauncher.data.automation.AndroidRoutineDevice
+import com.ailauncher.data.automation.RoutineRepositoryImpl
 import com.ailauncher.data.backup.BackupRepositoryImpl
 import com.ailauncher.data.calendar.CalendarSourcesRepositoryImpl
 import com.ailauncher.data.categorize.WorkManagerCategorizationScheduler
@@ -36,6 +39,8 @@ import com.ailauncher.data.local.dao.MemoryDao
 import com.ailauncher.data.local.dao.NotificationDao
 import com.ailauncher.data.local.dao.PlannerDao
 import com.ailauncher.data.local.dao.ReminderDao
+import com.ailauncher.data.local.dao.RoutineDao
+import com.ailauncher.data.local.dao.SearchHistoryDao
 import com.ailauncher.data.local.dao.TodoDao
 import com.ailauncher.data.memory.MemoryRepositoryImpl
 import com.ailauncher.data.notifications.NotificationDigestRepositoryImpl
@@ -57,6 +62,10 @@ import com.ailauncher.domain.action.ActionExecutor
 import com.ailauncher.domain.action.LauncherNavigator
 import com.ailauncher.domain.ai.BenchmarkRepository
 import com.ailauncher.domain.ai.LlmEngine
+import com.ailauncher.domain.automation.RoutineDevice
+import com.ailauncher.domain.automation.RoutineEngine
+import com.ailauncher.domain.automation.RoutineRepository
+import com.ailauncher.domain.automation.RoutineScheduler
 import com.ailauncher.domain.lab.AppInspectorRepository
 import com.ailauncher.domain.lab.AppLog
 import com.ailauncher.domain.lab.EnvironmentRepository
@@ -183,6 +192,18 @@ object AppModule {
     @Provides
     fun benchmarkDao(db: AppDatabase): BenchmarkDao = db.benchmarkDao()
 
+    @Provides
+    fun routineDao(db: AppDatabase): RoutineDao = db.routineDao()
+
+    @Provides
+    fun searchHistoryDao(db: AppDatabase): SearchHistoryDao = db.searchHistoryDao()
+
+    /** SMART_ROUTINES: one engine, so cooldowns and the last battery reading are shared. */
+    @Provides
+    @Singleton
+    fun routineEngine(repository: RoutineRepository, device: RoutineDevice, scheduler: RoutineScheduler): RoutineEngine =
+        RoutineEngine(repository, device, scheduler)
+
     /** Assistant features that are on in the full version first (see CLAUDE.md). */
     @Provides
     fun assistantFeatures(): AssistantFeatures = AssistantFeatures(
@@ -240,4 +261,9 @@ abstract class BindingsModule {
 
     // 1.12: AI_CORE
     @Binds abstract fun benchmarkRepository(impl: BenchmarkRepositoryImpl): BenchmarkRepository
+
+    // 1.13: SMART_ROUTINES
+    @Binds abstract fun routineRepository(impl: RoutineRepositoryImpl): RoutineRepository
+    @Binds abstract fun routineDevice(impl: AndroidRoutineDevice): RoutineDevice
+    @Binds abstract fun routineScheduler(impl: AlarmRoutineScheduler): RoutineScheduler
 }

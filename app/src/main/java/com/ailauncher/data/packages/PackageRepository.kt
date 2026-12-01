@@ -21,6 +21,7 @@ import android.util.Log
 import androidx.core.content.edit
 import androidx.core.net.toUri
 import com.ailauncher.data.home.DockCoordinator
+import com.ailauncher.data.automation.LaunchSignals
 import com.ailauncher.data.local.dao.AppDao
 import com.ailauncher.data.local.entity.AppAliasEntity
 import com.ailauncher.data.local.entity.AppCategoryEntity
@@ -69,6 +70,7 @@ class PackageRepository @Inject constructor(
     private val dockCoordinator: DockCoordinator,
     private val shortcuts: ShortcutRepositoryImpl,
     @ApplicationScope private val scope: CoroutineScope,
+    private val launchSignals: LaunchSignals,
 ) : AppRepository, AppLauncher {
 
     private val pm: PackageManager = context.packageManager
@@ -238,6 +240,8 @@ class PackageRepository @Inject constructor(
         if (appDao.incrementLaunchCount(app.componentKey, now) == 0) {
             appDao.upsertPrefs(AppPrefsEntity(app.componentKey, app.packageName, launchCount = 1, lastLaunchedAt = now))
         }
+        // SMART_ROUTINES: "when I open …" routines.
+        launchSignals.opened(app.packageName)
     }
 
     override fun openAppInfo(packageName: String) {

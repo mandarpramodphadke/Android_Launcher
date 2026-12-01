@@ -31,4 +31,15 @@
             <action android:name="android.speech.RecognitionService" />
         </intent>
     </queries>
+
+    <application>
+        <!-- SMART_ROUTINES: alarms for time and calendar routines, and "Skip" on a routine that
+             asked first. Not exported; only AI Launcher's own PendingIntents reach them. -->
+        <receiver
+            android:name=".data.automation.RoutineAlarmReceiver"
+            android:exported="false" />
+        <receiver
+            android:name=".data.automation.RoutineActionReceiver"
+            android:exported="false" />
+    </application>
 </manifest>

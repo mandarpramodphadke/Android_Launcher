@@ -18,6 +18,8 @@ import com.ailauncher.data.local.dao.MemoryDao
 import com.ailauncher.data.local.dao.NotificationDao
 import com.ailauncher.data.local.dao.PlannerDao
 import com.ailauncher.data.local.dao.ReminderDao
+import com.ailauncher.data.local.dao.RoutineDao
+import com.ailauncher.data.local.dao.SearchHistoryDao
 import com.ailauncher.data.local.dao.TodoDao
 import com.ailauncher.data.local.entity.AppAliasEntity
 import com.ailauncher.data.local.entity.AppCategoryEntity
@@ -36,6 +38,9 @@ import com.ailauncher.data.local.entity.NotificationDigestEntity
 import com.ailauncher.data.local.entity.PlannerBlockEntity
 import com.ailauncher.data.local.entity.RecentFileAccessEntity
 import com.ailauncher.data.local.entity.ReminderEntity
+import com.ailauncher.data.local.entity.RoutineEntity
+import com.ailauncher.data.local.entity.RoutineRunEntity
+import com.ailauncher.data.local.entity.SearchHistoryEntity
 import com.ailauncher.data.local.entity.TodoItemEntity
 
 @Database(
@@ -64,8 +69,12 @@ import com.ailauncher.data.local.entity.TodoItemEntity
         AppLogEntity::class,
         // v8
         BenchmarkEntity::class,
+        // v9
+        RoutineEntity::class,
+        RoutineRunEntity::class,
+        SearchHistoryEntity::class,
     ],
-    version = 8,
+    version = 9,
     exportSchema = true,
 )
 @TypeConverters(Converters::class)
@@ -84,12 +93,14 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun batteryHistoryDao(): BatteryHistoryDao
     abstract fun appLogDao(): AppLogDao
     abstract fun benchmarkDao(): BenchmarkDao
+    abstract fun routineDao(): RoutineDao
+    abstract fun searchHistoryDao(): SearchHistoryDao
 
     companion object {
         /** Also referenced by res/xml backup rules. */
         const val NAME = "ai_launcher.db"
 
-        val MIGRATIONS: Array<Migration> = arrayOf(Migration1To2, Migration2To3, Migration3To4, Migration4To5, Migration5To6, Migration6To7, Migration7To8)
+        val MIGRATIONS: Array<Migration> = arrayOf(Migration1To2, Migration2To3, Migration3To4, Migration4To5, Migration5To6, Migration6To7, Migration7To8, Migration8To9)
     }
 }
 
@@ -241,5 +252,26 @@ object Migration7To8 : Migration(7, 8) {
                 "`firstTokenMillis` INTEGER, `generatedTokens` INTEGER NOT NULL, `generationMillis` INTEGER NOT NULL, `peakRamBytes` INTEGER, " +
                 "`thermalStart` INTEGER, `thermalEnd` INTEGER, `error` TEXT)",
         )
+    }
+}
+
+/**
+ * v8 → v9 (SMART_ROUTINES, UNIVERSAL_SEARCH): routines, their run history and the optional search
+ * history. New tables only; nothing existing is touched.
+ */
+object Migration8To9 : Migration(8, 9) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS `routines` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `name` TEXT NOT NULL, " +
+                "`enabled` INTEGER NOT NULL, `triggerJson` TEXT NOT NULL, `actionsJson` TEXT NOT NULL, `askFirst` INTEGER NOT NULL, " +
+                "`createdAt` INTEGER NOT NULL, `updatedAt` INTEGER NOT NULL, `lastRunAt` INTEGER)",
+        )
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS `routine_runs` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `routineId` INTEGER NOT NULL, " +
+                "`routineName` TEXT NOT NULL, `at` INTEGER NOT NULL, `trigger` TEXT NOT NULL, `outcome` TEXT NOT NULL, `detail` TEXT)",
+        )
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_routine_runs_routineId` ON `routine_runs` (`routineId`)")
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_routine_runs_at` ON `routine_runs` (`at`)")
+        db.execSQL("CREATE TABLE IF NOT EXISTS `search_history` (`query` TEXT NOT NULL, `at` INTEGER NOT NULL, `uses` INTEGER NOT NULL, PRIMARY KEY(`query`))")
     }
 }
