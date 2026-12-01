@@ -14,6 +14,7 @@ WorkManager, Navigation Compose and Coil. No account, no Google Play services, n
 
 ## Contents
 
+1. [What's new in 1.15: technical themes, dashboard widgets, quick controls, Feature Hub](#whats-new-in-115-technical-themes-dashboard-widgets-quick-controls-feature-hub)
 1. [What's new in 1.14: your profile, and Privacy & data](#whats-new-in-114-your-profile-and-privacy--data)
 1. [What's new in 1.13: Smart Routines and universal search](#whats-new-in-113-smart-routines-and-universal-search)
 1. [What's new in 1.12: AI core (memory, troubleshooting, Model Lab)](#whats-new-in-112-ai-core-memory-troubleshooting-model-lab)
@@ -38,6 +39,38 @@ WorkManager, Navigation Compose and Coil. No account, no Google Play services, n
 8. [Verification performed](#verification-performed)
 9. [Known limitations](#known-limitations)
 10. [Deliverables map](#deliverables-map)
+
+---
+
+## What's new in 1.15: technical themes, dashboard widgets, quick controls, Feature Hub
+
+Phase 7 of the 2.0 plan, full version first (flag `TECH_UI`). Details and the design rules:
+[docs/DESIGN_SYSTEM.md](docs/DESIGN_SYSTEM.md). (Translations were left out of this phase, as
+agreed.)
+
+- **Six technical themes:** Cyber Tech, System Monitor, AI Core, Terminal (monospace), Graphite
+  and AMOLED Pro. Colour stands for state (green good, amber warning, red problem), and every
+  theme passes the contrast checks in light and dark.
+- **Home layouts** (Settings ▸ Home screen & gestures): Standard, **Dashboard** (a live status
+  line under the clock: battery, memory, free space, AI) and **Focus** (a larger clock, nothing
+  else). Reminders and suggestions, the status line, page dots and the swipe-up hint can each be
+  switched on or off. **Reduce motion** (or Android's "Remove animations") turns off the home
+  screen's entrance animation.
+- **Dashboard widgets** (long-press the home screen ▸ Widgets): System status (CPU, RAM, battery,
+  storage), AI status (model, loaded or not, last speed, CPU or GPU) and Device health
+  (temperature, storage, memory, battery, worst first). Read every 5 seconds, only while they
+  are on screen.
+- **Quick controls**: flashlight, Do Not Disturb, internet, Bluetooth, volume, display, battery
+  saver, minimal home, dark theme and loading or freeing the AI model, from a gesture, the home
+  screen's menu or Settings.
+- **Feature Hub** (Settings, the home screen's menu ▸ All features, or search "features"): every
+  feature by area, whether this version has it, what it needs, and a way to open it.
+- **Onboarding in four steps:** welcome, pick a look (theme, light or dark, home layout), your
+  privacy (memory and technical log switches), ready.
+- A small design system for the technical screens: status colours and indicators, metric cards,
+  a terminal panel, empty, loading and error states and confirmation dialogs. The new screens use
+  the status colours, indicators, empty state and confirmation dialog; the rest are ready for
+  the next ones.
 
 ---
 

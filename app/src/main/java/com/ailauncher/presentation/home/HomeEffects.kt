@@ -25,14 +25,20 @@ import kotlinx.coroutines.launch
  * one after another (clock → pages → dock → command bar).
  */
 @Composable
-fun rememberHomeEntrance(onScreenOff: () -> Unit): HomeEntrance {
+fun rememberHomeEntrance(onScreenOff: () -> Unit, reduceMotion: Boolean = false): HomeEntrance {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val parts = remember { List(4) { Animatable(1f) } }
     val screenOff by rememberUpdatedState(onScreenOff)
+    val reduced by rememberUpdatedState(reduceMotion)
 
     fun play() {
         if (parts.all { it.value >= 1f && !it.isRunning }) return
+        // TECH_UI: reduce motion shows everything at once.
+        if (reduced) {
+            scope.launch { parts.forEach { it.snapTo(1f) } }
+            return
+        }
         parts.forEachIndexed { index, part ->
             scope.launch {
                 delay(index * STAGGER_MILLIS)
@@ -47,7 +53,7 @@ fun rememberHomeEntrance(onScreenOff: () -> Unit): HomeEntrance {
                 when (intent.action) {
                     Intent.ACTION_SCREEN_OFF -> {
                         screenOff()
-                        scope.launch { parts.forEach { it.snapTo(0f) } }
+                        if (!reduced) scope.launch { parts.forEach { it.snapTo(0f) } }
                     }
                     Intent.ACTION_USER_PRESENT -> play()
                 }

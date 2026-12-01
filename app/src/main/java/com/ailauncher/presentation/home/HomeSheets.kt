@@ -20,6 +20,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.ArrowForward
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Apps
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Checklist
 import androidx.compose.material.icons.rounded.CreateNewFolder
@@ -30,6 +31,7 @@ import androidx.compose.material.icons.rounded.PushPin
 import androidx.compose.material.icons.rounded.RemoveCircleOutline
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.ViewCarousel
 import androidx.compose.material.icons.rounded.Wallpaper
 import androidx.compose.material.icons.rounded.Widgets
@@ -55,13 +57,13 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import com.ailauncher.data.widgets.WidgetProviderEntry
+import com.ailauncher.domain.model.CustomFolder
 import com.ailauncher.domain.model.HomeItem
+import com.ailauncher.domain.model.LauncherWidgetKind
 import com.ailauncher.domain.search.FuzzyMatcher
 import com.ailauncher.presentation.components.AppListItem
-import com.ailauncher.presentation.components.LauncherTextField
-import com.ailauncher.domain.model.CustomFolder
-import com.ailauncher.domain.model.LauncherWidgetKind
 import com.ailauncher.presentation.components.FolderIcon
+import com.ailauncher.presentation.components.LauncherTextField
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -76,9 +78,13 @@ fun HomeMenuSheet(
     onSettings: () -> Unit,
     onAssistant: () -> Unit,
     onDismiss: () -> Unit,
+    /** TECH_UI: quick controls and the Feature Hub (null when this build doesn't have them). */
+    onQuickControls: (() -> Unit)? = null,
+    onFeatureHub: (() -> Unit)? = null,
 ) {
     ModalBottomSheet(onDismissRequest = onDismiss) {
         Column(Modifier.navigationBarsPadding()) {
+            onQuickControls?.let { open -> MenuRow(Icons.Rounded.Tune, "Quick controls") { onDismiss(); open() } }
             MenuRow(Icons.Rounded.Widgets, "Widgets") { onDismiss(); onWidgets() }
             MenuRow(Icons.Rounded.ViewCarousel, "Home pages") { onDismiss(); onPages() }
             MenuRow(Icons.Rounded.CreateNewFolder, "New folder") { onDismiss(); onNewFolder() }
@@ -86,6 +92,7 @@ fun HomeMenuSheet(
             MenuRow(Icons.Rounded.Wallpaper, "Wallpaper") { onDismiss(); onWallpaper() }
             MenuRow(Icons.Rounded.Settings, "Launcher settings") { onDismiss(); onSettings() }
             MenuRow(Icons.Rounded.AutoAwesome, "AI assistant") { onDismiss(); onAssistant() }
+            onFeatureHub?.let { open -> MenuRow(Icons.Rounded.Apps, "All features") { onDismiss(); open() } }
         }
     }
 }

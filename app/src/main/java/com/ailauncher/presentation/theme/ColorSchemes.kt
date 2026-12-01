@@ -28,6 +28,12 @@ object LauncherColorSchemes {
         AppTheme.COLORFUL -> colorful(dark)
         AppTheme.NEON -> neon()
         AppTheme.MONOCHROME -> monochrome(dark)
+        AppTheme.CYBER_TECH -> cyberTech()
+        AppTheme.SYSTEM_MONITOR -> systemMonitor(dark)
+        AppTheme.AI_CORE -> aiCore(dark)
+        AppTheme.TERMINAL -> terminal()
+        AppTheme.GRAPHITE -> graphite(dark)
+        AppTheme.AMOLED_PRO -> amoledPro()
     }
 
     /** Accent per [AppCategory] (by ordinal) for themes that colour-code the drawer, else null. */
@@ -240,4 +246,147 @@ object LauncherColorSchemes {
         check(colorfulCategoriesDark.size == AppCategory.entries.size)
         check(neonCategories.size == AppCategory.entries.size)
     }
+
+    // ------------------------------------------------------------------ TECH_UI (1.15) //
+
+    /** TECH_UI, always dark: deep navy surfaces, teal for actions, sky blue and amber for state. */
+    fun cyberTech(): ColorScheme =
+        darkColorScheme(
+            primary = Color(0xFF2DD4BF), onPrimary = Color(0xFF042F2E), primaryContainer = Color(0xFF134E4A), onPrimaryContainer = Color(0xFFCCFBF1),
+            inversePrimary = Color(0xFF0F766E), secondary = Color(0xFF7DD3FC), onSecondary = Color(0xFF082F49),
+            secondaryContainer = Color(0xFF0C4A6E), onSecondaryContainer = Color(0xFFE0F2FE), tertiary = Color(0xFFFBBF24),
+            onTertiary = Color(0xFF422006), tertiaryContainer = Color(0xFF713F12), onTertiaryContainer = Color(0xFFFEF3C7),
+            background = Color(0xFF0A101C), onBackground = Color(0xFFE2E8F0), surface = Color(0xFF0A101C), onSurface = Color(0xFFE2E8F0),
+            surfaceVariant = Color(0xFF1E293B), onSurfaceVariant = Color(0xFFA3B1C6), surfaceTint = Color(0xFF2DD4BF),
+            inverseSurface = Color(0xFFE2E8F0), inverseOnSurface = Color(0xFF1E293B), error = Color(0xFFFCA5A5), onError = Color(0xFF450A0A),
+            errorContainer = Color(0xFF7F1D1D), onErrorContainer = Color(0xFFFEE2E2), outline = Color(0xFF64748B),
+            outlineVariant = Color(0xFF243247), scrim = Color(0xFF000000), surfaceBright = Color(0xFF2A3850), surfaceDim = Color(0xFF0A101C),
+            surfaceContainerLowest = Color(0xFF060A12), surfaceContainerLow = Color(0xFF0F1726), surfaceContainer = Color(0xFF131C2E),
+            surfaceContainerHigh = Color(0xFF1A2538), surfaceContainerHighest = Color(0xFF223046),
+        )
+
+    /** TECH_UI: graphite surfaces; green, amber and red mean good, warning and problem. */
+    fun systemMonitor(dark: Boolean): ColorScheme = if (dark) {
+        darkColorScheme(
+            primary = Color(0xFF4ADE80), onPrimary = Color(0xFF052E16), primaryContainer = Color(0xFF14532D), onPrimaryContainer = Color(0xFFDCFCE7),
+            inversePrimary = Color(0xFF15803D), secondary = Color(0xFFFBBF24), onSecondary = Color(0xFF422006),
+            secondaryContainer = Color(0xFF713F12), onSecondaryContainer = Color(0xFFFEF3C7), tertiary = Color(0xFFF87171),
+            onTertiary = Color(0xFF450A0A), tertiaryContainer = Color(0xFF7F1D1D), onTertiaryContainer = Color(0xFFFEE2E2),
+            background = Color(0xFF0F1112), onBackground = Color(0xFFE4E7E5), surface = Color(0xFF0F1112), onSurface = Color(0xFFE4E7E5),
+            surfaceVariant = Color(0xFF262B29), onSurfaceVariant = Color(0xFFAEB6B1), surfaceTint = Color(0xFF4ADE80),
+            inverseSurface = Color(0xFFE4E7E5), inverseOnSurface = Color(0xFF222624), error = Color(0xFFFCA5A5), onError = Color(0xFF450A0A),
+            errorContainer = Color(0xFF7F1D1D), onErrorContainer = Color(0xFFFEE2E2), outline = Color(0xFF7A837E),
+            outlineVariant = Color(0xFF2D3330), scrim = Color(0xFF000000), surfaceBright = Color(0xFF343A37), surfaceDim = Color(0xFF0F1112),
+            surfaceContainerLowest = Color(0xFF0A0C0D), surfaceContainerLow = Color(0xFF161A19), surfaceContainer = Color(0xFF1A1E1D),
+            surfaceContainerHigh = Color(0xFF222725), surfaceContainerHighest = Color(0xFF2B302E),
+        )
+    } else {
+        lightColorScheme(
+            primary = Color(0xFF15803D), onPrimary = Color(0xFFFFFFFF), primaryContainer = Color(0xFFDCFCE7), onPrimaryContainer = Color(0xFF052E16),
+            inversePrimary = Color(0xFF4ADE80), secondary = Color(0xFFB45309), onSecondary = Color(0xFFFFFFFF),
+            secondaryContainer = Color(0xFFFEF3C7), onSecondaryContainer = Color(0xFF451A03), tertiary = Color(0xFFB91C1C),
+            onTertiary = Color(0xFFFFFFFF), tertiaryContainer = Color(0xFFFEE2E2), onTertiaryContainer = Color(0xFF450A0A),
+            background = Color(0xFFF7F8F7), onBackground = Color(0xFF171A19), surface = Color(0xFFF7F8F7), onSurface = Color(0xFF171A19),
+            surfaceVariant = Color(0xFFE1E6E3), onSurfaceVariant = Color(0xFF434A46), surfaceTint = Color(0xFF15803D),
+            inverseSurface = Color(0xFF2B302E), inverseOnSurface = Color(0xFFEEF1EF), error = Color(0xFFB3261E), onError = Color(0xFFFFFFFF),
+            errorContainer = Color(0xFFF9DEDC), onErrorContainer = Color(0xFF410E0B), outline = Color(0xFF737B76),
+            outlineVariant = Color(0xFFC5CCC8), scrim = Color(0xFF000000), surfaceBright = Color(0xFFF7F8F7), surfaceDim = Color(0xFFD8DCDA),
+            surfaceContainerLowest = Color(0xFFFFFFFF), surfaceContainerLow = Color(0xFFF1F3F2), surfaceContainer = Color(0xFFEBEEEC),
+            surfaceContainerHigh = Color(0xFFE5E8E6), surfaceContainerHighest = Color(0xFFDFE3E1),
+        )
+    }
+
+    /** TECH_UI: deep violet surfaces with lavender and cyan accents. */
+    fun aiCore(dark: Boolean): ColorScheme = if (dark) {
+        darkColorScheme(
+            primary = Color(0xFFB4A2FF), onPrimary = Color(0xFF24125E), primaryContainer = Color(0xFF3F2A8C), onPrimaryContainer = Color(0xFFEDE7FF),
+            inversePrimary = Color(0xFF6D4FD6), secondary = Color(0xFF67E8F9), onSecondary = Color(0xFF083344),
+            secondaryContainer = Color(0xFF155E75), onSecondaryContainer = Color(0xFFCFFAFE), tertiary = Color(0xFFF0ABFC),
+            onTertiary = Color(0xFF4A044E), tertiaryContainer = Color(0xFF701A75), onTertiaryContainer = Color(0xFFFAE8FF),
+            background = Color(0xFF100C1F), onBackground = Color(0xFFE8E4F5), surface = Color(0xFF100C1F), onSurface = Color(0xFFE8E4F5),
+            surfaceVariant = Color(0xFF2A2440), onSurfaceVariant = Color(0xFFB9B2D3), surfaceTint = Color(0xFFB4A2FF),
+            inverseSurface = Color(0xFFE8E4F5), inverseOnSurface = Color(0xFF241E38), error = Color(0xFFFFB4AB), onError = Color(0xFF690005),
+            errorContainer = Color(0xFF93000A), onErrorContainer = Color(0xFFFFDAD6), outline = Color(0xFF7F77A0),
+            outlineVariant = Color(0xFF2F2848), scrim = Color(0xFF000000), surfaceBright = Color(0xFF373052), surfaceDim = Color(0xFF100C1F),
+            surfaceContainerLowest = Color(0xFF0A0716), surfaceContainerLow = Color(0xFF171229), surfaceContainer = Color(0xFF1B1630),
+            surfaceContainerHigh = Color(0xFF241E3A), surfaceContainerHighest = Color(0xFF2E2746),
+        )
+    } else {
+        lightColorScheme(
+            primary = Color(0xFF5B3CC4), onPrimary = Color(0xFFFFFFFF), primaryContainer = Color(0xFFEDE7FF), onPrimaryContainer = Color(0xFF1D0C55),
+            inversePrimary = Color(0xFFB4A2FF), secondary = Color(0xFF0E7490), onSecondary = Color(0xFFFFFFFF),
+            secondaryContainer = Color(0xFFCFFAFE), onSecondaryContainer = Color(0xFF083344), tertiary = Color(0xFFA21CAF),
+            onTertiary = Color(0xFFFFFFFF), tertiaryContainer = Color(0xFFFAE8FF), onTertiaryContainer = Color(0xFF4A044E),
+            background = Color(0xFFFCFAFF), onBackground = Color(0xFF1B1726), surface = Color(0xFFFCFAFF), onSurface = Color(0xFF1B1726),
+            surfaceVariant = Color(0xFFE7E2F3), onSurfaceVariant = Color(0xFF48435A), surfaceTint = Color(0xFF5B3CC4),
+            inverseSurface = Color(0xFF302B3D), inverseOnSurface = Color(0xFFF4F0FC), error = Color(0xFFBA1A1A), onError = Color(0xFFFFFFFF),
+            errorContainer = Color(0xFFFFDAD6), onErrorContainer = Color(0xFF410002), outline = Color(0xFF79738C),
+            outlineVariant = Color(0xFFCBC5DA), scrim = Color(0xFF000000), surfaceBright = Color(0xFFFCFAFF), surfaceDim = Color(0xFFDDD8E8),
+            surfaceContainerLowest = Color(0xFFFFFFFF), surfaceContainerLow = Color(0xFFF6F2FD), surfaceContainer = Color(0xFFF0ECF8),
+            surfaceContainerHigh = Color(0xFFEAE6F3), surfaceContainerHighest = Color(0xFFE4E0ED),
+        )
+    }
+
+    /** TECH_UI, always dark: near-black with terminal green text and a monospace type scale. */
+    fun terminal(): ColorScheme =
+        darkColorScheme(
+            primary = Color(0xFF3FD068), onPrimary = Color(0xFF03210C), primaryContainer = Color(0xFF0F3B1C), onPrimaryContainer = Color(0xFFBFF5CC),
+            inversePrimary = Color(0xFF1A7F37), secondary = Color(0xFFE3B341), onSecondary = Color(0xFF2E2003),
+            secondaryContainer = Color(0xFF4A3708), onSecondaryContainer = Color(0xFFF8E3AE), tertiary = Color(0xFF6CB6FF),
+            onTertiary = Color(0xFF05213F), tertiaryContainer = Color(0xFF0F3460), onTertiaryContainer = Color(0xFFCDE6FF),
+            background = Color(0xFF050805), onBackground = Color(0xFFC9F2CF), surface = Color(0xFF050805), onSurface = Color(0xFFC9F2CF),
+            surfaceVariant = Color(0xFF132018), onSurfaceVariant = Color(0xFF86B892), surfaceTint = Color(0xFF3FD068),
+            inverseSurface = Color(0xFFC9F2CF), inverseOnSurface = Color(0xFF0E1A11), error = Color(0xFFFF7B72), onError = Color(0xFF3D0300),
+            errorContainer = Color(0xFF5C0B06), onErrorContainer = Color(0xFFFFDCD7), outline = Color(0xFF4F7A5A),
+            outlineVariant = Color(0xFF1B2B20), scrim = Color(0xFF000000), surfaceBright = Color(0xFF1C2B21), surfaceDim = Color(0xFF050805),
+            surfaceContainerLowest = Color(0xFF020402), surfaceContainerLow = Color(0xFF0A100B), surfaceContainer = Color(0xFF0D150F),
+            surfaceContainerHigh = Color(0xFF121C14), surfaceContainerHighest = Color(0xFF18241B),
+        )
+
+    /** TECH_UI: neutral greys with a calm blue accent; the quietest technical theme. */
+    fun graphite(dark: Boolean): ColorScheme = if (dark) {
+        darkColorScheme(
+            primary = Color(0xFF9EC2FF), onPrimary = Color(0xFF0A2A5C), primaryContainer = Color(0xFF1F3F73), onPrimaryContainer = Color(0xFFD8E6FF),
+            inversePrimary = Color(0xFF2E5CA8), secondary = Color(0xFFB8C4D6), onSecondary = Color(0xFF1F2937),
+            secondaryContainer = Color(0xFF374151), onSecondaryContainer = Color(0xFFE5E9F0), tertiary = Color(0xFFF5B97A),
+            onTertiary = Color(0xFF3D2200), tertiaryContainer = Color(0xFF5C3A0E), onTertiaryContainer = Color(0xFFFFE2C2),
+            background = Color(0xFF161718), onBackground = Color(0xFFE3E4E6), surface = Color(0xFF161718), onSurface = Color(0xFFE3E4E6),
+            surfaceVariant = Color(0xFF2C2E31), onSurfaceVariant = Color(0xFFB4B7BC), surfaceTint = Color(0xFF9EC2FF),
+            inverseSurface = Color(0xFFE3E4E6), inverseOnSurface = Color(0xFF2A2B2E), error = Color(0xFFFFB4AB), onError = Color(0xFF690005),
+            errorContainer = Color(0xFF93000A), onErrorContainer = Color(0xFFFFDAD6), outline = Color(0xFF85898F),
+            outlineVariant = Color(0xFF36383C), scrim = Color(0xFF000000), surfaceBright = Color(0xFF3A3C3F), surfaceDim = Color(0xFF161718),
+            surfaceContainerLowest = Color(0xFF101112), surfaceContainerLow = Color(0xFF1C1D1F), surfaceContainer = Color(0xFF202124),
+            surfaceContainerHigh = Color(0xFF2A2B2E), surfaceContainerHighest = Color(0xFF343538),
+        )
+    } else {
+        lightColorScheme(
+            primary = Color(0xFF1F5AB8), onPrimary = Color(0xFFFFFFFF), primaryContainer = Color(0xFFD8E6FF), onPrimaryContainer = Color(0xFF0A2A5C),
+            inversePrimary = Color(0xFF9EC2FF), secondary = Color(0xFF4B5563), onSecondary = Color(0xFFFFFFFF),
+            secondaryContainer = Color(0xFFE5E9F0), onSecondaryContainer = Color(0xFF1F2937), tertiary = Color(0xFF9A4A00),
+            onTertiary = Color(0xFFFFFFFF), tertiaryContainer = Color(0xFFFFE2C2), onTertiaryContainer = Color(0xFF331A00),
+            background = Color(0xFFF8F9FA), onBackground = Color(0xFF1A1B1D), surface = Color(0xFFF8F9FA), onSurface = Color(0xFF1A1B1D),
+            surfaceVariant = Color(0xFFE2E4E8), onSurfaceVariant = Color(0xFF44474C), surfaceTint = Color(0xFF1F5AB8),
+            inverseSurface = Color(0xFF2E3033), inverseOnSurface = Color(0xFFF0F1F3), error = Color(0xFFBA1A1A), onError = Color(0xFFFFFFFF),
+            errorContainer = Color(0xFFFFDAD6), onErrorContainer = Color(0xFF410002), outline = Color(0xFF74777D),
+            outlineVariant = Color(0xFFC6C9CE), scrim = Color(0xFF000000), surfaceBright = Color(0xFFF8F9FA), surfaceDim = Color(0xFFD9DADD),
+            surfaceContainerLowest = Color(0xFFFFFFFF), surfaceContainerLow = Color(0xFFF2F3F5), surfaceContainer = Color(0xFFECEDEF),
+            surfaceContainerHigh = Color(0xFFE6E7EA), surfaceContainerHighest = Color(0xFFE0E2E5),
+        )
+    }
+
+    /** TECH_UI, always dark: true black everywhere, dimmed text and one muted accent for OLED screens at night. */
+    fun amoledPro(): ColorScheme =
+        darkColorScheme(
+            primary = Color(0xFF8AB4F8), onPrimary = Color(0xFF0A2A5C), primaryContainer = Color(0xFF16233A), onPrimaryContainer = Color(0xFFD6E4FF),
+            inversePrimary = Color(0xFF2E5CA8), secondary = Color(0xFFA9B4C2), onSecondary = Color(0xFF1A1F26),
+            secondaryContainer = Color(0xFF1A1F26), onSecondaryContainer = Color(0xFFD9DEE5), tertiary = Color(0xFFE6B87A),
+            onTertiary = Color(0xFF2E1B00), tertiaryContainer = Color(0xFF2A1E0E), onTertiaryContainer = Color(0xFFF5DDBC),
+            background = Color(0xFF000000), onBackground = Color(0xFFD4D4D4), surface = Color(0xFF000000), onSurface = Color(0xFFD4D4D4),
+            surfaceVariant = Color(0xFF141414), onSurfaceVariant = Color(0xFF9E9E9E), surfaceTint = Color(0xFF8AB4F8),
+            inverseSurface = Color(0xFFD4D4D4), inverseOnSurface = Color(0xFF141414), error = Color(0xFFF2B8B5), onError = Color(0xFF601410),
+            errorContainer = Color(0xFF3B0B09), onErrorContainer = Color(0xFFF9DEDC), outline = Color(0xFF6E6E6E),
+            outlineVariant = Color(0xFF1F1F1F), scrim = Color(0xFF000000), surfaceBright = Color(0xFF1F1F1F), surfaceDim = Color(0xFF000000),
+            surfaceContainerLowest = Color(0xFF000000), surfaceContainerLow = Color(0xFF070707), surfaceContainer = Color(0xFF0C0C0C),
+            surfaceContainerHigh = Color(0xFF121212), surfaceContainerHighest = Color(0xFF1A1A1A),
+        )
 }

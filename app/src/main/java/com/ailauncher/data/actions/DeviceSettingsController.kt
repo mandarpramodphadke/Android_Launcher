@@ -65,7 +65,17 @@ class DeviceSettingsController @Inject constructor(
         return target
     }
 
+    /** TECH_UI: whether the flashlight is on (null when the phone has none). */
+    fun torchState(): Boolean? = torchCameraId?.let { torchOn }
+
     fun openInternetPanel() = start(Intent(Settings.Panel.ACTION_INTERNET_CONNECTIVITY))
+
+    /** TECH_UI (quick controls): Android's own volume panel, display and battery saver settings. */
+    fun openVolumePanel() = start(Intent(Settings.Panel.ACTION_VOLUME))
+
+    fun openDisplaySettings() = start(Intent(Settings.ACTION_DISPLAY_SETTINGS))
+
+    fun openBatterySaverSettings() = start(Intent(Settings.ACTION_BATTERY_SAVER_SETTINGS))
 
     fun openBluetoothSettings() = start(Intent(Settings.ACTION_BLUETOOTH_SETTINGS))
 

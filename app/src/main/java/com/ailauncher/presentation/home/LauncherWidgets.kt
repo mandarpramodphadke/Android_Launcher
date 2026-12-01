@@ -22,8 +22,11 @@ import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.AddTask
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Checklist
+import androidx.compose.material.icons.rounded.Memory
+import androidx.compose.material.icons.rounded.MonitorHeart
 import androidx.compose.material.icons.rounded.RadioButtonUnchecked
 import androidx.compose.material.icons.rounded.Schedule
+import androidx.compose.material.icons.rounded.Speed
 import androidx.compose.material.icons.rounded.Today
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -47,6 +50,7 @@ import com.ailauncher.domain.model.LauncherWidgetKind
 import com.ailauncher.domain.model.PlannerBlock
 import com.ailauncher.domain.model.TodoItem
 import com.ailauncher.domain.model.TodoPriority
+import com.ailauncher.domain.system.SystemGlance
 import com.ailauncher.domain.usecase.DueState
 import com.ailauncher.domain.usecase.TodoWidgets
 import java.time.Instant
@@ -58,6 +62,9 @@ import java.time.format.DateTimeFormatter
 data class LauncherWidgetData(
     val todos: List<TodoItem> = emptyList(),
     val todayBlocks: List<PlannerBlock> = emptyList(),
+    /** TECH_UI: live readings for the dashboard widgets (null until read, or when none is placed). */
+    val system: SystemGlance? = null,
+    val ai: AiGlance? = null,
 )
 
 /** What the launcher's widgets can do (wired by [LauncherHomeScreen]). */
@@ -69,6 +76,9 @@ class LauncherWidgetCallbacks(
     val onEditTodo: (TodoItem) -> Unit = {},
     val onOpenTodos: () -> Unit = {},
     val onOpenPlanner: () -> Unit = {},
+    /** TECH_UI: where the dashboard widgets lead. */
+    val onOpenSystemInfo: () -> Unit = {},
+    val onOpenAi: () -> Unit = {},
 )
 
 val LauncherWidgetKind.icon: ImageVector
@@ -76,6 +86,9 @@ val LauncherWidgetKind.icon: ImageVector
         LauncherWidgetKind.TODO_LIST -> Icons.Rounded.Checklist
         LauncherWidgetKind.TODAY -> Icons.Rounded.Today
         LauncherWidgetKind.QUICK_ADD -> Icons.Rounded.AddTask
+        LauncherWidgetKind.SYSTEM_STATUS -> Icons.Rounded.Speed
+        LauncherWidgetKind.AI_STATUS -> Icons.Rounded.Memory
+        LauncherWidgetKind.DEVICE_HEALTH -> Icons.Rounded.MonitorHeart
     }
 
 private val RowHeight = 36.dp
@@ -102,6 +115,8 @@ fun LauncherWidgetView(
         LauncherWidgetKind.TODO_LIST -> callbacks.onOpenTodos
         LauncherWidgetKind.TODAY -> callbacks.onOpenPlanner
         LauncherWidgetKind.QUICK_ADD -> ({ callbacks.onAddTodo(config.listName) })
+        LauncherWidgetKind.SYSTEM_STATUS, LauncherWidgetKind.DEVICE_HEALTH -> callbacks.onOpenSystemInfo
+        LauncherWidgetKind.AI_STATUS -> callbacks.onOpenAi
     }
     Box(modifier.fillMaxSize().padding(4.dp), contentAlignment = Alignment.Center) {
         Surface(
@@ -117,6 +132,8 @@ fun LauncherWidgetView(
                         LauncherWidgetKind.TODO_LIST -> "Open to-dos"
                         LauncherWidgetKind.TODAY -> "Open planner"
                         LauncherWidgetKind.QUICK_ADD -> "Add a to-do"
+                        LauncherWidgetKind.SYSTEM_STATUS, LauncherWidgetKind.DEVICE_HEALTH -> "Open System info"
+                        LauncherWidgetKind.AI_STATUS -> "Open the AI model"
                     },
                     onLongClickLabel = "Edit widget",
                     onClick = primary,
@@ -127,6 +144,9 @@ fun LauncherWidgetView(
                 LauncherWidgetKind.TODO_LIST -> TodoListWidget(config.listName, data, now, use24Hour, callbacks, onLongPress)
                 LauncherWidgetKind.TODAY -> TodayWidget(data, now, use24Hour, callbacks, onLongPress)
                 LauncherWidgetKind.QUICK_ADD -> QuickAddWidget(config.listName, data)
+                LauncherWidgetKind.SYSTEM_STATUS -> SystemStatusWidget(data.system)
+                LauncherWidgetKind.AI_STATUS -> AiStatusWidget(data.ai)
+                LauncherWidgetKind.DEVICE_HEALTH -> DeviceHealthWidget(data.system)
             }
         }
     }
@@ -417,7 +437,8 @@ fun LauncherWidgetPreview(kind: LauncherWidgetKind, modifier: Modifier = Modifie
             val lines = when (kind) {
                 LauncherWidgetKind.TODO_LIST -> 3
                 LauncherWidgetKind.TODAY -> 2
-                LauncherWidgetKind.QUICK_ADD -> 1
+                LauncherWidgetKind.QUICK_ADD, LauncherWidgetKind.AI_STATUS -> 1
+                LauncherWidgetKind.SYSTEM_STATUS, LauncherWidgetKind.DEVICE_HEALTH -> 2
             }
             repeat(lines) { index ->
                 Box(

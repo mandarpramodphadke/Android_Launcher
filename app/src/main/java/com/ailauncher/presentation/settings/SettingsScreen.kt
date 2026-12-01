@@ -87,6 +87,7 @@ import com.ailauncher.presentation.components.findActivity
 import com.ailauncher.presentation.components.formatBytes
 import com.ailauncher.presentation.drawer.PrivateSpaceAuth
 import com.ailauncher.presentation.drawer.authenticatePrivateSpace
+import com.ailauncher.presentation.quick.QuickControlsSheet
 import java.time.LocalDate
 
 private enum class BackupFlow { EXPORT, IMPORT }
@@ -108,6 +109,8 @@ fun SettingsScreen(
     /** USER_PROFILE: Privacy & data and the user profile (null when this build doesn't have them). */
     onOpenPrivacyData: (() -> Unit)? = null,
     onOpenProfile: (() -> Unit)? = null,
+    /** TECH_UI: the Feature Hub (null when this build doesn't have it). */
+    onOpenFeatureHub: (() -> Unit)? = null,
     viewModel: SettingsViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -119,6 +122,7 @@ fun SettingsScreen(
     var showSearchFolders by remember { mutableStateOf(false) }
     var showAccessibilityDisclosure by remember { mutableStateOf(false) }
     var passphraseFor by remember { mutableStateOf<BackupFlow?>(null) }
+    var showQuickControls by remember { mutableStateOf(false) }
     var pendingUri by remember { mutableStateOf<android.net.Uri?>(null) }
 
     ThemedSystemBarIcons()
@@ -205,6 +209,10 @@ fun SettingsScreen(
                         }
                     }
                 }
+            }
+
+            if (onOpenFeatureHub != null) {
+                item { ActionSetting("Feature Hub", "Everything AI Launcher can do, and where to find it", onClick = onOpenFeatureHub) }
             }
 
             // ---------------------------------------------------------------- Appearance
@@ -300,6 +308,7 @@ fun SettingsScreen(
 
             // ---------------------------------------------------------------- Gestures
             item { SectionTitle("Home screen & gestures") }
+            if (BuildConfig.TECH_UI) homeLayoutSettings(state.settings, viewModel::updateSettings, onOpenQuickControls = { showQuickControls = true })
             if (BuildConfig.CUSTOM_GESTURES) {
                 gestureSettings(
                     settings = state.settings,
@@ -712,6 +721,9 @@ fun SettingsScreen(
         )
     }
 
+    if (showQuickControls) {
+        QuickControlsSheet(onDismiss = { showQuickControls = false }, onOpenFeatureHub = { onOpenFeatureHub?.invoke() })
+    }
     passphraseFor?.let { flow ->
         PassphraseDialog(
             title = when (flow) {

@@ -1,0 +1,81 @@
+package com.ailauncher.domain.ui
+
+/*
+ * TECH_UI (1.15): the Feature Hub's catalogue. Every feature of AI Launcher, where it lives and
+ * which build flag turns it on (null = in every version). Which flags are on is the
+ * presentation layer's business (BuildConfig); FeatureCatalogTest checks every flag named here
+ * exists.
+ */
+
+enum class FeatureArea(val title: String) {
+    HOME("Home screen and looks"),
+    ASSISTANT("Assistant"),
+    PRODUCTIVITY("Productivity"),
+    AUTOMATION("Automation"),
+    SYSTEM("System and developer"),
+    PRIVACY("Privacy and data"),
+}
+
+/** Where a feature is opened or set up. */
+enum class FeatureDestination {
+    SETTINGS, CHAT, PLANNER, CALENDARS, SEARCH, ROUTINES, MODEL_LAB, SYSTEM_INFO, ANDROID_LAB, PROFILE, PRIVACY_DATA, QUICK_CONTROLS, HOME_LAYOUT,
+}
+
+data class Feature(
+    val key: String,
+    val area: FeatureArea,
+    val title: String,
+    val description: String,
+    /** The BuildConfig flag that turns it on, or null when every version has it. */
+    val flag: String?,
+    val destination: FeatureDestination,
+    /** What it needs from Android, in words ("Notification access"), or null. */
+    val needs: String? = null,
+)
+
+object FeatureCatalog {
+    val features: List<Feature> = listOf(
+        // Home screen and looks
+        Feature("themes", FeatureArea.HOME, "Themes", "Twelve themes, from Material You to the technical Cyber Tech, System Monitor, AI Core, Terminal, Graphite and AMOLED Pro.", null, FeatureDestination.SETTINGS),
+        Feature("home_layout", FeatureArea.HOME, "Home layout", "Standard, Dashboard or Focus, and which parts of the home screen are shown.", "TECH_UI", FeatureDestination.HOME_LAYOUT),
+        Feature("quick_controls", FeatureArea.HOME, "Quick controls", "Flashlight, Do Not Disturb, internet, Bluetooth, volume, display and AI Launcher's own switches in one panel.", "TECH_UI", FeatureDestination.QUICK_CONTROLS),
+        Feature("dashboard_widgets", FeatureArea.HOME, "Dashboard widgets", "System status, AI status and device health on the home screen (long-press the home screen ▸ Widgets).", "TECH_UI", FeatureDestination.HOME_LAYOUT),
+        Feature("todo_widgets", FeatureArea.HOME, "To-do widgets", "Your to-dos, today's plan and a quick-add bar on the home screen.", "TODO_WIDGETS", FeatureDestination.PLANNER),
+        Feature("drag_and_drop", FeatureArea.HOME, "Drag and drop", "Move apps between pages and onto each other to make folders.", "HOME_DRAG_AND_DROP", FeatureDestination.SETTINGS),
+        Feature("smart_folders", FeatureArea.HOME, "Smart folders", "Folders that fill themselves: new apps, most used, unused, a category.", "SMART_FOLDERS", FeatureDestination.SETTINGS),
+        Feature("icons", FeatureArea.HOME, "Icon packs and shapes", "Icon packs, icon shapes and sizes, names under icons.", "ICON_CUSTOMIZATION", FeatureDestination.SETTINGS),
+        Feature("clock", FeatureArea.HOME, "Clock styles", "Clock faces and fonts, battery next to the date.", "CLOCK_STYLES", FeatureDestination.SETTINGS),
+        Feature("blur", FeatureArea.HOME, "Blur and parallax", "Blur behind the drawer and menus, wallpaper that moves with the pages.", "BLUR_EFFECTS", FeatureDestination.SETTINGS),
+        Feature("dock", FeatureArea.HOME, "Dock and grid", "Dock looks, the command bar in the dock, rows, name size and font.", "DOCK_AND_GRID", FeatureDestination.SETTINGS),
+        Feature("gestures", FeatureArea.HOME, "Gestures", "Choose what swipe down, double-tap and two-finger swipe do.", "CUSTOM_GESTURES", FeatureDestination.SETTINGS),
+        Feature("media", FeatureArea.HOME, "Music controls", "What's playing, with play, pause and skip, on the home screen.", "MEDIA_CONTROLS", FeatureDestination.SETTINGS, needs = "Notification access"),
+        // Assistant
+        Feature("assistant", FeatureArea.ASSISTANT, "On-device assistant", "Qwen3 runs on this phone: alarms, reminders, apps, questions. Nothing you type leaves the phone.", null, FeatureDestination.CHAT),
+        Feature("memory", FeatureArea.ASSISTANT, "Memory", "The assistant remembers what you ask it to, with categories, importance and expiry.", "ASSISTANT_MEMORY", FeatureDestination.SETTINGS),
+        Feature("spoken", FeatureArea.ASSISTANT, "Spoken replies", "Replies read aloud, and a microphone in the chat.", "SPOKEN_REPLIES", FeatureDestination.SETTINGS),
+        Feature("chat_look", FeatureArea.ASSISTANT, "Chat panels and backgrounds", "The chat and System info slide in with your finger; your own chat background.", "CHAT_CUSTOMIZATION", FeatureDestination.SETTINGS),
+        Feature("model_lab", FeatureArea.ASSISTANT, "Model Lab", "Reply profiles, compatibility and file checks, CPU vs GPU benchmarks, the Inference Monitor.", "AI_CORE", FeatureDestination.MODEL_LAB),
+        // Productivity
+        Feature("planner", FeatureArea.PRODUCTIVITY, "To-dos and planner", "Lists, due dates and a day planner, with reminders.", null, FeatureDestination.PLANNER),
+        Feature("calendars", FeatureArea.PRODUCTIVITY, "Calendars", "Pick which calendars the assistant reads; subscribe by link or import an .ics file.", "MORE_CALENDARS", FeatureDestination.CALENDARS, needs = "Calendar access"),
+        Feature("instant_search", FeatureArea.PRODUCTIVITY, "Instant answers", "Contacts, settings, to-dos, files, sums and conversions as you type.", "INSTANT_SEARCH", FeatureDestination.SETTINGS),
+        Feature("universal_search", FeatureArea.PRODUCTIVITY, "Search everything", "One search over apps, contacts, to-dos, files, chats, memories and settings.", "UNIVERSAL_SEARCH", FeatureDestination.SEARCH),
+        Feature("digest", FeatureArea.PRODUCTIVITY, "Notification digest", "Notifications kept on the phone for a while, for badges, smart pills and the assistant.", "NOTIFICATION_CONTROLS", FeatureDestination.SETTINGS, needs = "Notification access"),
+        // Automation
+        Feature("routines", FeatureArea.AUTOMATION, "Smart Routines", "When this happens, do that: time, battery, charger, headphones, car, calendar, apps.", "SMART_ROUTINES", FeatureDestination.ROUTINES),
+        // System and developer
+        Feature("system_info", FeatureArea.SYSTEM, "System info", "CPU, memory, storage, battery, temperature, sensors and the network, live.", "SYSTEM_INFO", FeatureDestination.SYSTEM_INFO),
+        Feature("dashboard", FeatureArea.SYSTEM, "Device dashboard", "Battery and temperature history, storage analyser, sensor lab, diagnostic report.", "SYSTEM_DASHBOARD", FeatureDestination.SYSTEM_INFO),
+        Feature("android_lab", FeatureArea.SYSTEM, "Android Lab", "System Explorer, App Inspector, Log Center and the Android environment.", "DEVELOPER_MODE", FeatureDestination.ANDROID_LAB),
+        // Privacy and data
+        Feature("profile", FeatureArea.PRIVACY, "User profile", "Export and import your settings and data, encrypted if you like; recovery snapshots.", "USER_PROFILE", FeatureDestination.PROFILE),
+        Feature("privacy_data", FeatureArea.PRIVACY, "Privacy & data", "What is stored on the phone, clearing it, deleting everything.", "USER_PROFILE", FeatureDestination.PRIVACY_DATA),
+    )
+
+    /** Features matching [query] by title, description or area (all when blank). */
+    fun search(query: String, all: List<Feature> = features): List<Feature> {
+        val q = query.trim().lowercase()
+        if (q.isEmpty()) return all
+        return all.filter { f -> listOf(f.title, f.description, f.area.title).any { it.lowercase().contains(q) } }
+    }
+}

@@ -12,6 +12,7 @@ import com.ailauncher.domain.ai.CustomSampling
 import com.ailauncher.domain.model.AppTheme
 import com.ailauncher.domain.model.AssistantProfile
 import com.ailauncher.domain.model.GestureAction
+import com.ailauncher.domain.model.HomePart
 import com.ailauncher.domain.model.LauncherSettings
 import com.ailauncher.domain.model.ModelConfig
 
@@ -88,6 +89,9 @@ internal object SettingsKeys {
     val BATTERY_HISTORY = booleanPreferencesKey("battery_history")
     val OVERHEAT_WARNINGS = booleanPreferencesKey("overheat_warnings")
     val TECHNICAL_LOGS = booleanPreferencesKey("technical_logs")
+    val HOME_LAYOUT = stringPreferencesKey("home_layout")
+    val HOME_PARTS = stringSetPreferencesKey("home_parts")
+    val REDUCE_MOTION = booleanPreferencesKey("reduce_motion")
 
     val CONTEXT_SIZE = intPreferencesKey("model_context_size")
     val THREADS = intPreferencesKey("model_threads")
@@ -182,6 +186,9 @@ internal fun Preferences.toLauncherSettings(): LauncherSettings {
         batteryHistory = this[SettingsKeys.BATTERY_HISTORY] ?: defaults.batteryHistory,
         overheatWarnings = this[SettingsKeys.OVERHEAT_WARNINGS] ?: defaults.overheatWarnings,
         technicalLogs = this[SettingsKeys.TECHNICAL_LOGS] ?: defaults.technicalLogs,
+        homeLayout = enumOrDefault(this[SettingsKeys.HOME_LAYOUT], defaults.homeLayout),
+        homeParts = this[SettingsKeys.HOME_PARTS]?.mapNotNull { name -> HomePart.entries.firstOrNull { it.name == name } }?.toSet(),
+        reduceMotion = this[SettingsKeys.REDUCE_MOTION] ?: defaults.reduceMotion,
     )
 }
 
@@ -258,6 +265,10 @@ internal fun MutablePreferences.writeLauncherSettings(s: LauncherSettings) {
     this[SettingsKeys.BATTERY_HISTORY] = s.batteryHistory
     this[SettingsKeys.OVERHEAT_WARNINGS] = s.overheatWarnings
     this[SettingsKeys.TECHNICAL_LOGS] = s.technicalLogs
+    this[SettingsKeys.HOME_LAYOUT] = s.homeLayout.name
+    val parts = s.homeParts
+    if (parts != null) this[SettingsKeys.HOME_PARTS] = parts.mapTo(HashSet()) { it.name } else remove(SettingsKeys.HOME_PARTS)
+    this[SettingsKeys.REDUCE_MOTION] = s.reduceMotion
 }
 
 internal fun Preferences.toModelConfig(): ModelConfig {

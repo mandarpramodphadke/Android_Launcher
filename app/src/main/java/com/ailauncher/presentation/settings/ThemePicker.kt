@@ -32,6 +32,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -40,6 +41,7 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
+import com.ailauncher.BuildConfig
 import com.ailauncher.domain.model.AppTheme
 import com.ailauncher.domain.model.ThemeMode
 import com.ailauncher.presentation.theme.LauncherColorSchemes
@@ -53,14 +55,16 @@ internal fun ThemePicker(selected: AppTheme, mode: ThemeMode, onSelect: (AppThem
     Column(Modifier.padding(vertical = 8.dp)) {
         Text("Theme", style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(horizontal = 16.dp))
         // Open scrolled so the current theme is in view (the row is wider than a phone screen).
-        val listState = rememberLazyListState(initialFirstVisibleItemIndex = (selected.ordinal - 1).coerceAtLeast(0))
+        // TECH_UI: the technical themes are in the full version first.
+        val themes = remember { AppTheme.entries.filter { BuildConfig.TECH_UI || !it.technical } }
+        val listState = rememberLazyListState(initialFirstVisibleItemIndex = (themes.indexOf(selected) - 1).coerceAtLeast(0))
         LazyRow(
             state = listState,
             contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
             modifier = Modifier.selectableGroup(),
         ) {
-            items(AppTheme.entries, key = { it.name }) { theme ->
+            items(themes, key = { it.name }) { theme ->
                 val dark = resolveDarkTheme(theme, mode, systemDark)
                 val dynamic = if (LauncherColorSchemes.usesWallpaperColors(theme) && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                     if (dark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
@@ -160,6 +164,12 @@ internal fun themeLabel(theme: AppTheme): String = when (theme) {
     AppTheme.COLORFUL -> "Colourful"
     AppTheme.NEON -> "Neon"
     AppTheme.MONOCHROME -> "Mono"
+    AppTheme.CYBER_TECH -> "Cyber Tech"
+    AppTheme.SYSTEM_MONITOR -> "Monitor"
+    AppTheme.AI_CORE -> "AI Core"
+    AppTheme.TERMINAL -> "Terminal"
+    AppTheme.GRAPHITE -> "Graphite"
+    AppTheme.AMOLED_PRO -> "AMOLED Pro"
 }
 
 private fun themeDescription(theme: AppTheme): String = when (theme) {
@@ -171,4 +181,10 @@ private fun themeDescription(theme: AppTheme): String = when (theme) {
     AppTheme.COLORFUL -> "Vibrant accents, a gradient clock and colour-coded app categories."
     AppTheme.NEON -> "Glowing cyan, magenta and lime on deep night. Always dark."
     AppTheme.MONOCHROME -> "Black, white and greys only. Pairs well with minimal mode."
+    AppTheme.CYBER_TECH -> "Deep navy with teal; sky blue and amber show state. Always dark."
+    AppTheme.SYSTEM_MONITOR -> "Graphite with green, amber and red for good, warning and problem."
+    AppTheme.AI_CORE -> "Deep violet with lavender and cyan accents."
+    AppTheme.TERMINAL -> "Terminal green on near-black, monospace text. Always dark."
+    AppTheme.GRAPHITE -> "Neutral greys with one calm blue accent."
+    AppTheme.AMOLED_PRO -> "True black, dimmed text and one muted accent, for OLED screens at night. Always dark."
 }

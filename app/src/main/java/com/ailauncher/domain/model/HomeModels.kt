@@ -40,7 +40,15 @@ enum class LauncherWidgetKind(
     TODO_LIST("todo_list", "To-do list", "Your open to-dos. Tick them off or add new ones.", 4, 2, 2, 2),
     TODAY("today", "Today", "What's on your plan now and next, and what's due today.", 4, 2, 2, 1),
     QUICK_ADD("todo_add", "Add a to-do", "A bar that adds a to-do with one tap.", 4, 1, 2, 1),
+
+    // TECH_UI (1.15): dashboard widgets, live while the home screen is on screen.
+    SYSTEM_STATUS("system_status", "System status", "CPU, memory, battery and storage, live.", 4, 2, 4, 1),
+    AI_STATUS("ai_status", "AI status", "Whether the model is loaded, which one, and how fast its last reply was.", 4, 1, 3, 1),
+    DEVICE_HEALTH("device_health", "Device health", "Temperature, storage, memory and battery, with what to look at.", 4, 2, 3, 2),
     ;
+
+    /** TECH_UI: a dashboard widget (reads the phone's live state). */
+    val dashboard: Boolean get() = this == SYSTEM_STATUS || this == AI_STATUS || this == DEVICE_HEALTH
 
     companion object {
         fun fromKey(key: String?): LauncherWidgetKind? = entries.firstOrNull { it.key == key }

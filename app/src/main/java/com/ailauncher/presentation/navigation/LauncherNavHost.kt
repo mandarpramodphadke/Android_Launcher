@@ -55,6 +55,8 @@ import com.ailauncher.presentation.model.ModelDownloadScreen
 import com.ailauncher.presentation.onboarding.OnboardingScreen
 import com.ailauncher.presentation.planner.PlannerScreen
 import com.ailauncher.presentation.planner.PlannerTab
+import com.ailauncher.domain.ui.FeatureDestination
+import com.ailauncher.presentation.hub.FeatureHubScreen
 import com.ailauncher.presentation.profile.PrivacyDataScreen
 import com.ailauncher.presentation.profile.ProfileScreen
 import com.ailauncher.presentation.search.SearchDestination
@@ -101,6 +103,9 @@ import kotlinx.serialization.Serializable
 
 @Serializable data object RoutinesRoute
 
+/** TECH_UI (1.15): every feature, by area, and where to find it. */
+@Serializable data object FeatureHubRoute
+
 /** USER_PROFILE (1.14): export, import and recovery snapshots. */
 @Serializable data object ProfileRoute
 
@@ -134,6 +139,12 @@ fun LauncherNavHost(
     // Android Lab (DEVELOPER_MODE, full version until it reaches Google Play).
     val openAndroidLab: (() -> Unit)? = if (BuildConfig.DEVELOPER_MODE) {
         { navController.navigate(AndroidLabRoute) { launchSingleTop = true } }
+    } else {
+        null
+    }
+    // TECH_UI: the Feature Hub (full version until it reaches Google Play).
+    val openFeatureHub: (() -> Unit)? = if (BuildConfig.TECH_UI) {
+        { navController.navigate(FeatureHubRoute) { launchSingleTop = true } }
     } else {
         null
     }
@@ -249,6 +260,12 @@ fun LauncherNavHost(
                             } else {
                                 null
                             },
+                            onOpenFeatureHub = openFeatureHub,
+                            onOpenModelLab = if (BuildConfig.AI_CORE) {
+                                { navController.navigate(ModelLabRoute) { launchSingleTop = true } }
+                            } else {
+                                null
+                            },
                         )
                     }
                 }
@@ -304,6 +321,7 @@ fun LauncherNavHost(
                         } else {
                             null
                         },
+                        onOpenFeatureHub = openFeatureHub,
                     )
                 }
 
@@ -368,10 +386,36 @@ fun LauncherNavHost(
                                         LauncherSettingsIndex.PLANNER -> PlannerRoute()
                                         LauncherSettingsIndex.PROFILE -> ProfileRoute.takeIf { BuildConfig.USER_PROFILE } ?: SettingsRoute
                                         LauncherSettingsIndex.PRIVACY_DATA -> PrivacyDataRoute.takeIf { BuildConfig.USER_PROFILE } ?: SettingsRoute
+                                        LauncherSettingsIndex.FEATURE_HUB -> FeatureHubRoute.takeIf { BuildConfig.TECH_UI } ?: SettingsRoute
                                         else -> SettingsRoute
                                     }
                                 }
                                 navController.navigate(route) { launchSingleTop = true }
+                            },
+                        )
+                    }
+                }
+
+                if (BuildConfig.TECH_UI) {
+                    composable<FeatureHubRoute>(enterTransition = slideFromEnd, popExitTransition = slideToEnd) {
+                        FeatureHubScreen(
+                            onBack = { navController.popBackStack() },
+                            onOpen = { destination ->
+                                val route: Any? = when (destination) {
+                                    FeatureDestination.SETTINGS, FeatureDestination.HOME_LAYOUT -> SettingsRoute
+                                    FeatureDestination.CHAT -> ChatRoute()
+                                    FeatureDestination.PLANNER -> PlannerRoute()
+                                    FeatureDestination.CALENDARS -> CalendarsRoute.takeIf { BuildConfig.MORE_CALENDARS }
+                                    FeatureDestination.SEARCH -> SearchRoute().takeIf { BuildConfig.UNIVERSAL_SEARCH }
+                                    FeatureDestination.ROUTINES -> RoutinesRoute.takeIf { BuildConfig.SMART_ROUTINES }
+                                    FeatureDestination.MODEL_LAB -> ModelLabRoute.takeIf { BuildConfig.AI_CORE }
+                                    FeatureDestination.SYSTEM_INFO -> SystemInfoRoute.takeIf { BuildConfig.SYSTEM_INFO }
+                                    FeatureDestination.ANDROID_LAB -> AndroidLabRoute.takeIf { BuildConfig.DEVELOPER_MODE }
+                                    FeatureDestination.PROFILE -> ProfileRoute.takeIf { BuildConfig.USER_PROFILE }
+                                    FeatureDestination.PRIVACY_DATA -> PrivacyDataRoute.takeIf { BuildConfig.USER_PROFILE }
+                                    FeatureDestination.QUICK_CONTROLS -> null
+                                }
+                                route?.let { navController.navigate(it) { launchSingleTop = true } }
                             },
                         )
                     }

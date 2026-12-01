@@ -25,6 +25,8 @@ import com.ailauncher.data.system.LockMethod
 import com.ailauncher.data.system.SystemGestureController
 import com.ailauncher.data.widgets.LauncherWidgetHost
 import com.ailauncher.data.widgets.WidgetProviderEntry
+import com.ailauncher.domain.ai.InferenceSnapshot
+import com.ailauncher.domain.ai.LlmEngine
 import com.ailauncher.domain.ai.ToggleState
 import com.ailauncher.domain.clipboard.ClipInsight
 import com.ailauncher.domain.clipboard.ClipboardAnalyzer
@@ -38,10 +40,12 @@ import com.ailauncher.domain.model.BatteryGlance
 import com.ailauncher.domain.model.ContactMatch
 import com.ailauncher.domain.model.CustomFolder
 import com.ailauncher.domain.model.DockEntry
+import com.ailauncher.domain.model.EngineState
 import com.ailauncher.domain.model.FileEntry
 import com.ailauncher.domain.model.FolderAccent
 import com.ailauncher.domain.model.HomeItem
 import com.ailauncher.domain.model.HomeItemContent
+import com.ailauncher.domain.model.HomePart
 import com.ailauncher.domain.model.LauncherSettings
 import com.ailauncher.domain.model.LauncherWidgetConfig
 import com.ailauncher.domain.model.LauncherWidgetKind
@@ -57,10 +61,12 @@ import com.ailauncher.domain.repository.DockRepository
 import com.ailauncher.domain.repository.FileRepository
 import com.ailauncher.domain.repository.FolderRepository
 import com.ailauncher.domain.repository.HomeLayoutRepository
+import com.ailauncher.domain.repository.ModelRepository
 import com.ailauncher.domain.repository.NotificationDigestRepository
 import com.ailauncher.domain.repository.PlannerRepository
 import com.ailauncher.domain.repository.SettingsRepository
 import com.ailauncher.domain.repository.ShortcutRepository
+import com.ailauncher.domain.repository.SystemInfoRepository
 import com.ailauncher.domain.repository.TodoRepository
 import com.ailauncher.domain.repository.UpcomingEventsProvider
 import com.ailauncher.domain.search.FuzzyMatcher
@@ -69,6 +75,9 @@ import com.ailauncher.domain.search.QuickAnswers
 import com.ailauncher.domain.search.SettingsShortcut
 import com.ailauncher.domain.search.SettingsShortcuts
 import com.ailauncher.domain.speech.VoicePrompts
+import com.ailauncher.domain.system.SystemGlance
+import com.ailauncher.domain.system.SystemGlanceRules
+import com.ailauncher.domain.ui.StatusLevel
 import com.ailauncher.presentation.components.HomeGridMetrics
 import com.ailauncher.presentation.components.LaunchRequest
 import com.ailauncher.presentation.components.LauncherAppsViewModel
@@ -83,6 +92,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -92,6 +102,7 @@ import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapLatest
+import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -151,6 +162,11 @@ data class InstantResults(
 /** SMART_ROUTINES: apps suggested on the home screen for a while, with why. */
 data class ContextApps(val reason: String, val apps: List<AppInfo>)
 
+/** TECH_UI: what the dashboard widgets and the status line show. */
+data class DashboardGlance(val system: SystemGlance?, val ai: AiGlance?)
+
+private data class DashboardNeeds(val system: Boolean = false, val ai: Boolean = false)
+
 /** The home "glance" card: open to-dos and the next planner block. */
 data class Glance(val openTodos: Int = 0, val urgentTodos: Int = 0, val nextBlock: PlannerBlock? = null)
 
@@ -190,6 +206,9 @@ class HomeViewModel @Inject constructor(
     private val voicePrompts: VoicePrompts,
     private val deviceSettings: DeviceSettingsController,
     private val routineSuggestions: RoutineSuggestions,
+    private val systemInfo: SystemInfoRepository,
+    private val engine: LlmEngine,
+    private val models: ModelRepository,
 ) : LauncherAppsViewModel(appRepository, appLauncher, dockRepository, homeLayout, folderRepository, shortcutRepository) {
 
     /** The command bar's microphone: the chat then knows this message was spoken (SPOKEN_REPLIES). */
@@ -280,6 +299,59 @@ class HomeViewModel @Inject constructor(
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), HomeUiState())
 
     fun dismissContextApps() = routineSuggestions.dismiss()
+
+    /**
+     * TECH_UI: live readings for the dashboard widgets and the status line, taken every few
+     * seconds and only while one of them is on the home screen and the home screen is visible
+     * (the screen collects this with its lifecycle).
+     */
+    val dashboard: StateFlow<DashboardGlance?> = combine(homeLayout.items, settingsRepository.launcherSettings) { items, settings ->
+        if (!BuildConfig.TECH_UI) {
+            DashboardNeeds()
+        } else {
+            val kinds = items.mapNotNull { (it.content as? HomeItemContent.LauncherWidget)?.config?.kind }.toSet()
+            val line = !settings.minimalMode && HomePart.STATUS_LINE in settings.visibleHomeParts()
+            DashboardNeeds(
+                system = line || LauncherWidgetKind.SYSTEM_STATUS in kinds || LauncherWidgetKind.DEVICE_HEALTH in kinds,
+                ai = line || LauncherWidgetKind.AI_STATUS in kinds,
+            )
+        }
+    }.distinctUntilChanged().flatMapLatest { needs ->
+        if (!needs.system && !needs.ai) {
+            flowOf(null)
+        } else {
+            val system: Flow<SystemGlance?> = if (needs.system) {
+                systemInfo.live(DASHBOARD_INTERVAL_MILLIS).map<_, SystemGlance?> { SystemGlanceRules.from(it) }.onStart { emit(null) }.catch { emit(null) }
+            } else {
+                flowOf(null)
+            }
+            val ai: Flow<AiGlance?> = if (needs.ai) combine(engine.state, engine.monitor) { state, monitor -> aiGlance(state, monitor) } else flowOf(null)
+            combine(system, ai) { sys, model -> DashboardGlance(sys, model) }
+        }
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    private fun aiGlance(state: EngineState, monitor: InferenceSnapshot): AiGlance {
+        val name = when (state) {
+            is EngineState.Ready -> state.info.name
+            is EngineState.Generating -> state.info.name
+            else -> models.spec.displayName
+        }
+        val (status, level) = when (state) {
+            EngineState.NoModel -> "Not downloaded" to StatusLevel.OFF
+            EngineState.Unloaded -> "Not loaded" to StatusLevel.NEUTRAL
+            is EngineState.Loading -> "Loading ${(state.progress * 100).toInt()}%" to StatusLevel.NEUTRAL
+            is EngineState.Ready -> "Loaded" to StatusLevel.GOOD
+            is EngineState.Generating -> "Answering" to StatusLevel.GOOD
+            is EngineState.Error -> "Error" to StatusLevel.PROBLEM
+            is EngineState.Unsupported -> "Not supported" to StatusLevel.OFF
+        }
+        val accelerator = when (state) {
+            is EngineState.Ready -> state.info.accelerator
+            is EngineState.Generating -> state.info.accelerator
+            else -> null
+        }
+        return AiGlance(name, status, level, monitor.tokensPerSecond ?: monitor.last?.tokensPerSecond, accelerator?.substringBefore(" ·"))
+    }
 
     /** What's playing (full version: MEDIA_CONTROLS), read only while the setting is on. */
     val nowPlaying: StateFlow<NowPlaying?> = settingsRepository.launcherSettings
@@ -727,6 +799,7 @@ class HomeViewModel @Inject constructor(
         const val MAX_INSTANT_TODOS = 2
         const val MAX_INSTANT_FILES = 3
         const val MAX_RESULTS = 5
+        const val DASHBOARD_INTERVAL_MILLIS = 5_000L
         const val MAX_CONTEXT_APPS = 3
 
         fun searchNames(app: AppInfo): List<String> =

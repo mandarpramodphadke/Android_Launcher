@@ -14,6 +14,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import com.ailauncher.BuildConfig
 import com.ailauncher.domain.model.AppInfo
 import com.ailauncher.domain.model.GestureAction
 import com.ailauncher.domain.model.HomeGesture
@@ -40,6 +41,7 @@ internal fun LazyListScope.gestureSettings(
                 title = gestureTitle(gesture),
                 options = GestureAction.entries
                     .filter { it != GestureAction.SYSTEM_INFO || systemInfoAvailable }
+                    .filter { it != GestureAction.QUICK_CONTROLS || BuildConfig.TECH_UI }
                     .map { it to actionLabel(it, appLabel) },
                 selected = settings.actionFor(gesture),
                 onSelect = { action ->
@@ -68,6 +70,7 @@ private fun actionLabel(action: GestureAction, appLabel: String?) = when (action
     GestureAction.FLASHLIGHT -> "Flashlight on or off"
     GestureAction.SYSTEM_INFO -> "System info"
     GestureAction.PLANNER -> "To-dos and planner"
+    GestureAction.QUICK_CONTROLS -> "Quick controls"
 }
 
 /** Picks the app a gesture opens. */

@@ -27,6 +27,49 @@ enum class AppTheme(val supportsLight: Boolean) {
     NEON(false),
     /** Black, white and greys only. Pairs well with minimal mode. */
     MONOCHROME(true),
+
+    // TECH_UI (1.15): technical themes. Colour stands for state (good, warning, problem), not decoration.
+    /** Deep navy with teal for actions and sky blue and amber for state. Always dark. */
+    CYBER_TECH(false),
+    /** Graphite surfaces; green, amber and red mean good, warning and problem. */
+    SYSTEM_MONITOR(true),
+    /** Deep violet surfaces with lavender and cyan accents. */
+    AI_CORE(true),
+    /** Near-black with terminal-green text and monospace type. Always dark. */
+    TERMINAL(false),
+    /** Neutral greys and one calm blue accent. */
+    GRAPHITE(true),
+    /** True black everywhere, dimmed text and one muted accent, for OLED screens at night. Always dark. */
+    AMOLED_PRO(false),
+    ;
+
+    /** TECH_UI: the technical themes (the other versions show the Classic colours instead). */
+    val technical: Boolean get() = this in TECHNICAL
+
+    companion object {
+        val TECHNICAL = setOf(CYBER_TECH, SYSTEM_MONITOR, AI_CORE, TERMINAL, GRAPHITE, AMOLED_PRO)
+    }
+}
+
+/** TECH_UI: parts of the home screen that can be shown or hidden. */
+@Serializable
+enum class HomePart(val label: String, val description: String) {
+    CHIPS("Reminders and suggestions", "Next event, smart pills, music and suggested apps under the clock"),
+    STATUS_LINE("Status line", "Battery, memory, free space and the AI model under the clock"),
+    PAGE_INDICATOR("Page dots", "Which home page you are on"),
+    SWIPE_HINT("Swipe-up hint", "The arrow that opens the app drawer"),
+}
+
+/** TECH_UI: how the home screen is arranged; each layout is a set of [HomePart]s. */
+@Serializable
+enum class HomeLayout(val label: String, val description: String, val parts: Set<HomePart>) {
+    STANDARD("Standard", "Clock, reminders and suggestions at the top, then your pages.", setOf(HomePart.CHIPS, HomePart.PAGE_INDICATOR, HomePart.SWIPE_HINT)),
+    DASHBOARD(
+        "Dashboard",
+        "Adds a live status line (battery, memory, free space, AI) under the clock. Add dashboard widgets from the home screen's menu.",
+        setOf(HomePart.CHIPS, HomePart.STATUS_LINE, HomePart.PAGE_INDICATOR, HomePart.SWIPE_HINT),
+    ),
+    FOCUS("Focus", "A larger clock and nothing else above your apps.", emptySet()),
 }
 
 /** Colour of text drawn directly on the wallpaper (home screen clock, favourites). */
@@ -228,7 +271,16 @@ data class LauncherSettings(
     val overheatWarnings: Boolean = false,
     /** DEVELOPER_MODE: keep the Log Center's technical log (on the phone, bounded). */
     val technicalLogs: Boolean = true,
+    /** TECH_UI: how the home screen is arranged. */
+    val homeLayout: HomeLayout = HomeLayout.STANDARD,
+    /** TECH_UI: the parts the user switched on or off; null shows [homeLayout]'s own. */
+    val homeParts: Set<HomePart>? = null,
+    /** TECH_UI: fewer animations (also when Android's animations are off). */
+    val reduceMotion: Boolean = false,
 ) {
+    /** TECH_UI: the home screen parts to show. */
+    fun visibleHomeParts(): Set<HomePart> = homeParts ?: homeLayout.parts
+
     companion object {
         const val DEFAULT_CHAT_DIM = 0.55f
         const val MIN_ICON_SIZE = 80

@@ -82,6 +82,7 @@ import com.ailauncher.domain.model.FolderRule
 import com.ailauncher.domain.model.GridPosition
 import com.ailauncher.domain.model.HomeItem
 import com.ailauncher.domain.model.HomeItemContent
+import com.ailauncher.domain.model.HomeLayout
 import com.ailauncher.domain.model.IconShape
 import com.ailauncher.domain.model.IconStyle
 import com.ailauncher.domain.model.InferenceMode
@@ -135,6 +136,7 @@ import com.ailauncher.presentation.home.HomeContent
 import com.ailauncher.presentation.home.HomeUiState
 import com.ailauncher.presentation.home.InstantResults
 import com.ailauncher.presentation.home.LauncherWidgetData
+import com.ailauncher.presentation.hub.FeatureHubContent
 import com.ailauncher.presentation.lab.AndroidLabContent
 import com.ailauncher.presentation.lab.AppInspectorActions
 import com.ailauncher.presentation.lab.AppInspectorContent
@@ -143,11 +145,15 @@ import com.ailauncher.presentation.lab.LogCenterContent
 import com.ailauncher.presentation.lab.ModelLabActions
 import com.ailauncher.presentation.lab.ModelLabContent
 import com.ailauncher.presentation.lab.SectionsContent
+import com.ailauncher.presentation.onboarding.OnboardingActions
+import com.ailauncher.presentation.onboarding.OnboardingStep
 import com.ailauncher.presentation.profile.ImportUi
 import com.ailauncher.presentation.profile.PrivacyClearActions
 import com.ailauncher.presentation.profile.PrivacyDataContent
 import com.ailauncher.presentation.profile.ProfileActions
 import com.ailauncher.presentation.profile.ProfileContent
+import com.ailauncher.presentation.quick.QuickActions
+import com.ailauncher.presentation.quick.QuickControlsContent
 import com.ailauncher.presentation.search.SearchActions
 import com.ailauncher.presentation.search.SearchContent
 import com.ailauncher.presentation.settings.ActionSetting
@@ -316,6 +322,39 @@ class ThemeScreenshotTest {
                 add(Shot("lab-environment-colourful-light") { Lab(settings(AppTheme.COLORFUL, ThemeMode.LIGHT)) { SectionsContent(LabFixture.environment, it) } })
             }
 
+            // 1.15 (full version): technical themes, home layouts, dashboard widgets, quick controls,
+            // Feature Hub and onboarding.
+            if (BuildConfig.TECH_UI) {
+                add(Shot("home-dashboard-cyber-tech") {
+                    Home(settings(AppTheme.CYBER_TECH).copy(homeLayout = HomeLayout.DASHBOARD), DarkWallpaper, WallpaperTint.Light, items = TechFixture.homeItems, data = TechFixture.widgetData)
+                })
+                add(Shot("home-dashboard-page-2-monitor-light") {
+                    Home(
+                        settings(AppTheme.SYSTEM_MONITOR, ThemeMode.LIGHT).copy(homeLayout = HomeLayout.DASHBOARD),
+                        LightWallpaper,
+                        WallpaperTint.Dark,
+                        page = 1,
+                        items = TechFixture.homeItems,
+                        data = TechFixture.widgetData,
+                    )
+                })
+                add(Shot("home-focus-graphite") { Home(settings(AppTheme.GRAPHITE).copy(homeLayout = HomeLayout.FOCUS), DarkWallpaper, WallpaperTint.Light) })
+                add(Shot("feature-hub-ai-core-dark") {
+                    Lab(settings(AppTheme.AI_CORE, ThemeMode.DARK)) { FeatureHubContent(rememberTextFieldState(), it, {}) }
+                })
+                add(Shot("quick-controls-terminal") {
+                    Lab(settings(AppTheme.TERMINAL)) { padding ->
+                        Box(Modifier.padding(padding)) { QuickControlsContent(TechFixture.quick, QuickActions()) }
+                    }
+                })
+                add(Shot("onboarding-look-amoled-pro") {
+                    Lab(settings(AppTheme.AMOLED_PRO)) { OnboardingStep(1, settings(AppTheme.AMOLED_PRO).copy(homeLayout = HomeLayout.DASHBOARD), OnboardingActions()) }
+                })
+                add(Shot("onboarding-privacy-graphite-light") {
+                    Lab(settings(AppTheme.GRAPHITE, ThemeMode.LIGHT)) { OnboardingStep(2, settings(AppTheme.GRAPHITE, ThemeMode.LIGHT), OnboardingActions()) }
+                })
+            }
+
             // 1.14 (full version): user profile and Privacy & data.
             if (BuildConfig.USER_PROFILE) {
                 add(Shot("profile-material-you-dark") {
@@ -408,6 +447,7 @@ class ThemeScreenshotTest {
         nowPlaying: NowPlaying? = null,
         query: String = "",
         instant: InstantResults = InstantResults(),
+        data: LauncherWidgetData? = null,
     ) {
         AiLauncherTheme(settings) {
             Box(Modifier.fillMaxSize().background(wallpaper)) {
@@ -430,7 +470,7 @@ class ThemeScreenshotTest {
                             nextBlock = PlannerBlock(1, Now.toLocalDate(), 10 * 60, 90, "Deep work", null, false),
                         ),
                         settings = settings,
-                        widgetData = if (widgets) WidgetData else LauncherWidgetData(),
+                        widgetData = data ?: if (widgets) WidgetData else LauncherWidgetData(),
                         battery = battery,
                     ),
                     tint = tint,

@@ -40,6 +40,7 @@ import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.KeyboardArrowUp
 import androidx.compose.material.icons.rounded.LocalShipping
 import androidx.compose.material.icons.rounded.NotificationsActive
+import androidx.compose.material.icons.rounded.Speed
 import androidx.compose.material.icons.rounded.VideoCall
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Icon
@@ -89,9 +90,13 @@ import com.ailauncher.domain.model.CustomFolder
 import com.ailauncher.domain.model.DockEntry
 import com.ailauncher.domain.model.DockStyle
 import com.ailauncher.domain.model.HomeItem
+import com.ailauncher.domain.model.HomeLayout
+import com.ailauncher.domain.model.HomePart
 import com.ailauncher.domain.model.SmartExtraction
 import com.ailauncher.domain.model.SmartPill
 import com.ailauncher.domain.model.UpcomingEvent
+import com.ailauncher.domain.system.SystemFormat
+import com.ailauncher.domain.system.SystemGlance
 import com.ailauncher.presentation.components.AppGridTile
 import com.ailauncher.presentation.components.FolderTile
 import com.ailauncher.presentation.components.IconBounds
@@ -221,7 +226,11 @@ internal fun HomeContent(
                 }
                 if (callbacks.dragEnabled) DragPageFlipper(drag, pagerState, state, callbacks.onAddPage)
                 LaunchedEffect(pagerState.currentPage) { callbacks.onPageChanged(pagerState.currentPage) }
-                PageIndicator(state.pageCount, pagerState.currentPage, tint, Modifier.align(Alignment.CenterHorizontally).padding(vertical = 6.dp))
+                if (HomePart.PAGE_INDICATOR in style.homeParts) {
+                    PageIndicator(state.pageCount, pagerState.currentPage, tint, Modifier.align(Alignment.CenterHorizontally).padding(vertical = 6.dp))
+                } else {
+                    Spacer(Modifier.height(6.dp))
+                }
                 AnimatedVisibility(visible = !instant.isEmpty && queryState.text.isNotBlank(), enter = fadeIn(), exit = fadeOut()) {
                     InstantResultsCard(instant, extras, border = themedOutline(), modifier = Modifier.padding(bottom = 6.dp))
                 }
@@ -249,7 +258,7 @@ internal fun HomeContent(
                 if (state.settings.showAiCommandBar && !barInDock) {
                     CommandBarArea(queryState, clip, callbacks, Modifier.entrance(entrance.bar), state.assistantName)
                 }
-                SwipeUpHint(tint, onClick = callbacks.onOpenDrawer)
+                if (HomePart.SWIPE_HINT in style.homeParts) SwipeUpHint(tint, onClick = callbacks.onOpenDrawer)
             }
         }
         DragGhost(drag, state, tint)
@@ -305,7 +314,10 @@ private fun HomePage(
                     Spacer(Modifier.height(12.dp))
                     ClockWidget(state.now, state.use24Hour, tint, style, onClick = callbacks.onOpenClock, battery = state.battery)
                     Spacer(Modifier.height(10.dp))
-                    HeaderChips(state, tint, callbacks, nowPlaying, extras)
+                    // TECH_UI: the layout decides which parts show under the clock.
+                    val chips = HomePart.CHIPS in style.homeParts
+                    val statusLine = HomePart.STATUS_LINE in style.homeParts
+                    if (chips || statusLine) HeaderChips(state, tint, callbacks, nowPlaying, extras, chips = chips, statusLine = statusLine)
                 }
             } else if (items.isEmpty()) {
                 EmptyPageHint(tint)
@@ -363,8 +375,25 @@ private fun HomePage(
 
 /** Alarm / reminder, smart pills (OTP, meeting link, tracking number) and the planner glance. */
 @Composable
-private fun HeaderChips(state: HomeUiState, tint: WallpaperTint, callbacks: HomeCallbacks, nowPlaying: NowPlaying?, extras: HomeExtrasCallbacks) {
+private fun HeaderChips(
+    state: HomeUiState,
+    tint: WallpaperTint,
+    callbacks: HomeCallbacks,
+    nowPlaying: NowPlaying?,
+    extras: HomeExtrasCallbacks,
+    chips: Boolean = true,
+    statusLine: Boolean = false,
+) {
     Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+        if (statusLine) {
+            WallpaperChip(
+                icon = { Icon(Icons.Rounded.Speed, null, Modifier.size(18.dp)) },
+                text = statusLineText(state.widgetData.system, state.widgetData.ai),
+                tint = tint,
+                onClick = callbacks.widgets.onOpenSystemInfo,
+            )
+        }
+        if (!chips) return@Row
         nowPlaying?.let { MediaChip(it, tint, extras) }
         state.upcoming?.let { UpcomingPill(it, state.now, state.use24Hour, tint, plain = false, onClick = callbacks.onOpenClock) }
         state.pills.forEach { pill -> SmartPillChip(pill, tint, callbacks) }
@@ -755,7 +784,12 @@ private val NeonCyan = Color(0xFF00E5FF)
 /** The big clock, styled per theme: gradient (Colorful), glow (Neon), hairline (Monochrome, minimal). */
 private fun clockTextStyle(tint: WallpaperTint, style: LauncherStyle): TextStyle {
     val base = TextStyle(
-        fontSize = if (style.minimal) 60.sp else 72.sp,
+        // TECH_UI: the Focus layout's larger clock.
+        fontSize = when {
+            style.minimal -> 60.sp
+            style.homeLayout == HomeLayout.FOCUS -> 92.sp
+            else -> 72.sp
+        },
         fontWeight = if (style.minimal || style.theme == AppTheme.MONOCHROME) FontWeight.Thin else FontWeight.Light,
         letterSpacing = (-2).sp,
         color = tint.content,
@@ -834,4 +868,15 @@ private fun accentBrush(): Brush? {
     if (theme != AppTheme.COLORFUL && theme != AppTheme.NEON) return null
     val scheme = MaterialTheme.colorScheme
     return Brush.linearGradient(listOf(scheme.primary, scheme.secondary, scheme.tertiary))
+}
+
+/** TECH_UI: "Battery 82% · RAM 61% · 24 GB free · AI loaded", from what the phone gives. */
+internal fun statusLineText(system: SystemGlance?, ai: AiGlance?): String {
+    val parts = buildList {
+        system?.batteryPercent?.let { add("Battery $it%${if (system.charging) "+" else ""}") }
+        system?.let { add("RAM ${it.ramUsedPercent}%") }
+        system?.storageFreeBytes?.let { add("${SystemFormat.bytes(it)} free") }
+        ai?.let { add("AI ${it.status.lowercase()}") }
+    }
+    return parts.joinToString(" · ").ifEmpty { "Reading the phone…" }
 }

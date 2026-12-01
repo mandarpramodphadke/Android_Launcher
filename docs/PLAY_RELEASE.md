@@ -47,6 +47,16 @@ Google Play doesn't allow, such as all-files access, stay in the full version.
 | 1.13 | Smart Routines: triggers, actions, ask first, history | `SMART_ROUTINES` | Full only: waiting for a phone test |
 | 1.13 | Universal search, search history (off by default), contextual suggestions | `UNIVERSAL_SEARCH` | Full only: waiting for a phone test |
 | 1.14 | User profile: export and import (JSON, XML, Markdown, encrypted), preview, merge or replace, recovery snapshots, reset; Privacy & data page | `USER_PROFILE` | Full only: waiting for a phone test |
+| 1.15 | Technical themes, home layouts and parts, dashboard widgets, quick controls, Feature Hub, onboarding in steps, reduce motion | `TECH_UI` | Full only: waiting for a phone test |
+
+Policy check for 1.15: no new permission, and nothing leaves the phone.
+- The dashboard widgets and the status line read what System info already reads, on the phone,
+  every 5 seconds and only while they are on screen. Data safety: unchanged.
+- Quick controls use the flashlight (`CameraManager.setTorchMode`, no permission), Do Not Disturb
+  (`ACCESS_NOTIFICATION_POLICY`, already declared, and the user grants access in Android's
+  settings), and open Android's own panels and settings pages for the rest. Nothing is switched
+  without a tap.
+- The Feature Hub and onboarding are local screens. Themes and layouts are settings.
 
 Policy check for 1.14: no new permission, and nothing leaves the phone.
 - Export writes one file where the user chooses with the system file picker (Storage Access

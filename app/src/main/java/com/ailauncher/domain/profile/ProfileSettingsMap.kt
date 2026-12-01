@@ -29,10 +29,11 @@ object ProfileSettingsMap {
         ProfileCategory.LAUNCHER to setOf(
             "drawerLayout", "drawerTab", "gridColumns", "homeGridColumns", "iconPackPackage", "iconShape", "iconSizePercent",
             "showHomeLabels", "dockStyle", "commandBarInDock", "homeRows", "labelSize", "labelFont", "showSuggestedApps", "showAiCommandBar",
+            "homeLayout", "homeParts",
         ),
         ProfileCategory.APPEARANCE to setOf(
             "themeMode", "appTheme", "minimalMode", "homeTextColor", "homeTextShade", "iconStyle", "use24HourClock", "clockFace", "clockFont",
-            "clockShowsBattery", "blurEffects", "wallpaperParallax", "hapticFeedback", "chatBackgroundDim", "mediaControls",
+            "clockShowsBattery", "blurEffects", "wallpaperParallax", "hapticFeedback", "chatBackgroundDim", "mediaControls", "reduceMotion",
         ),
         ProfileCategory.GESTURES to setOf(
             "doubleTapToLock", "swipeDownForNotifications", "swipeDownAction", "doubleTapAction", "twoFingerSwipeAction", "swipeDownApp", "doubleTapApp", "twoFingerApp",

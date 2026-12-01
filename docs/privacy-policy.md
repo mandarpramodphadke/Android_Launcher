@@ -125,6 +125,12 @@ you start copies everything (on Android 10 and 11, everything except AI models).
 an encrypted backup file yourself in Settings ▸ Backup & restore; it is protected by a passphrase
 only you know, and it goes only where you save it.
 
+**Dashboard widgets and quick controls** (in the version installed outside Google Play for now).
+The home screen's system, AI and device health widgets and its status line show battery,
+memory, storage, temperature and the AI model's state, read on the phone every few seconds while
+they are on screen; nothing is stored or sent. Quick controls switch the flashlight and Do Not
+Disturb (after you allow it) and open Android's own settings for the rest.
+
 **User profile and Privacy & data** (in the version installed outside Google Play for now). In
 Settings ▸ Privacy & data you can export your settings and the data you choose (memories and
 chats only if you tick them) to a file you pick, as JSON, XML or a readable Markdown summary,

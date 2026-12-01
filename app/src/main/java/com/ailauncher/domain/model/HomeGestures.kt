@@ -16,6 +16,9 @@ enum class GestureAction {
     FLASHLIGHT,
     SYSTEM_INFO,
     PLANNER,
+
+    /** TECH_UI: the quick controls panel. */
+    QUICK_CONTROLS,
 }
 
 /**

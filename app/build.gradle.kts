@@ -62,8 +62,8 @@ android {
         applicationId = "com.ailauncher"
         minSdk = libs.versions.minSdk.get().toInt()
         targetSdk = libs.versions.targetSdk.get().toInt()
-        versionCode = 17
-        versionName = "1.14.0"
+        versionCode = 18
+        versionName = "1.15.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables.useSupportLibrary = true
@@ -132,6 +132,8 @@ android {
     // memories, settings and the notification digest; contextual suggestions).
     // 1.14: USER_PROFILE (export and import a user profile as JSON, XML or Markdown, encrypted
     // or not, by category, with preview, merge or replace, recovery snapshots; Privacy & data).
+    // 1.15: TECH_UI (technical themes, home layouts and parts, dashboard widgets, quick controls,
+    // Feature Hub, onboarding in steps, reduce motion).
     flavorDimensions += "distribution"
     productFlavors {
         create("full") {
@@ -162,6 +164,7 @@ android {
             buildConfigField("boolean", "SMART_ROUTINES", "true")
             buildConfigField("boolean", "UNIVERSAL_SEARCH", "true")
             buildConfigField("boolean", "USER_PROFILE", "true")
+            buildConfigField("boolean", "TECH_UI", "true")
         }
         create("play") {
             dimension = "distribution"
@@ -193,6 +196,7 @@ android {
             buildConfigField("boolean", "SMART_ROUTINES", "false")
             buildConfigField("boolean", "UNIVERSAL_SEARCH", "false")
             buildConfigField("boolean", "USER_PROFILE", "false")
+            buildConfigField("boolean", "TECH_UI", "false")
         }
     }
 

@@ -120,6 +120,7 @@ import com.ailauncher.presentation.folders.FolderSheet
 import com.ailauncher.presentation.folders.FoldersViewModel
 import com.ailauncher.presentation.planner.PlannerTab
 import com.ailauncher.presentation.planner.TodoEditorSheet
+import com.ailauncher.presentation.quick.QuickControlsSheet
 import com.ailauncher.presentation.system.SystemInfoScreen
 import com.ailauncher.presentation.theme.LocalLauncherStyle
 import com.ailauncher.presentation.theme.rememberWallpaperTint
@@ -182,6 +183,9 @@ fun LauncherHomeScreen(
     onOpenPlannerTab: (PlannerTab) -> Unit = { onOpenPlanner() },
     /** UNIVERSAL_SEARCH: the full search page (null when this build doesn't have it). */
     onOpenSearch: ((String) -> Unit)? = null,
+    /** TECH_UI: the Feature Hub (null when this build doesn't have it) and where the AI status widget leads. */
+    onOpenFeatureHub: (() -> Unit)? = null,
+    onOpenModelLab: (() -> Unit)? = null,
     viewModel: HomeViewModel = hiltViewModel(),
     drawerViewModel: AppDrawerViewModel = hiltViewModel(),
     foldersViewModel: FoldersViewModel = hiltViewModel(),
@@ -193,6 +197,8 @@ fun LauncherHomeScreen(
     val clip by viewModel.clip.collectAsStateWithLifecycle()
     val nowPlaying by viewModel.nowPlaying.collectAsStateWithLifecycle()
     val instant by viewModel.instantResults.collectAsStateWithLifecycle()
+    // TECH_UI: live readings for the dashboard widgets and the status line.
+    val dashboard by viewModel.dashboard.collectAsStateWithLifecycle()
     val style = LocalLauncherStyle.current
     val tint = rememberWallpaperTint(style.homeTextColor)
     val context = LocalContext.current
@@ -230,6 +236,7 @@ fun LauncherHomeScreen(
     var openFolderId by rememberSaveable { mutableStateOf<Long?>(null) }
     var folderEdit by remember { mutableStateOf<FolderEdit?>(null) }
     var showHomeMenu by remember { mutableStateOf(false) }
+    var showQuickControls by remember { mutableStateOf(false) }
     var showWidgetPicker by remember { mutableStateOf(false) }
     var showPages by remember { mutableStateOf(false) }
     var showLockSetup by remember { mutableStateOf(false) }
@@ -363,10 +370,13 @@ fun LauncherHomeScreen(
 
     // -------------------------------------------------------------- lock & unlock motion
     val lockFade = remember { Animatable(0f) }
-    val entrance = rememberHomeEntrance(onScreenOff = {
-        privateSpace = null // Private Space locks with the screen.
-        scope.launch { lockFade.snapTo(0f) }
-    })
+    val entrance = rememberHomeEntrance(
+        onScreenOff = {
+            privateSpace = null // Private Space locks with the screen.
+            scope.launch { lockFade.snapTo(0f) }
+        },
+        reduceMotion = style.reduceMotion,
+    )
     /** Dims and scales home out, then locks; [onUnavailable] when no lock method is set up yet. */
     val lockWithAnimation: (onUnavailable: () -> Unit) -> Unit = { onUnavailable ->
         if (viewModel.canLock()) {
@@ -406,6 +416,7 @@ fun LauncherHomeScreen(
             GestureAction.FLASHLIGHT -> viewModel.toggleFlashlight()
             GestureAction.SYSTEM_INFO -> openSystemInfo?.invoke() ?: openChat(null)
             GestureAction.PLANNER -> onOpenPlanner()
+            GestureAction.QUICK_CONTROLS -> if (BuildConfig.TECH_UI) showQuickControls = true
         }
     }
     val currentRunGesture by rememberUpdatedState(runGesture)
@@ -623,6 +634,8 @@ fun LauncherHomeScreen(
             onEditTodo = { item -> todoEdit = TodoEdit(item, item.listName) },
             onOpenTodos = onOpenTodos,
             onOpenPlanner = onOpenPlanner,
+            onOpenSystemInfo = { onOpenSystemInfo?.invoke() },
+            onOpenAi = onOpenModelLab ?: onOpenModelSetup,
         ),
     )
 
@@ -748,7 +761,7 @@ fun LauncherHomeScreen(
                 ),
         ) {
             HomeContent(
-                state = state,
+                state = dashboard?.let { d -> state.copy(widgetData = state.widgetData.copy(system = d.system, ai = d.ai)) } ?: state,
                 tint = tint,
                 style = style,
                 pagerState = pagerState,
@@ -1015,7 +1028,13 @@ fun LauncherHomeScreen(
             onSettings = onOpenSettings,
             onAssistant = { openChat(null) },
             onDismiss = { showHomeMenu = false },
+            onQuickControls = if (BuildConfig.TECH_UI) ({ showQuickControls = true }) else null,
+            onFeatureHub = onOpenFeatureHub,
         )
+    }
+
+    if (showQuickControls) {
+        QuickControlsSheet(onDismiss = { showQuickControls = false }, onOpenFeatureHub = { onOpenFeatureHub?.invoke() })
     }
 
     if (showWidgetPicker) {
@@ -1027,7 +1046,7 @@ fun LauncherHomeScreen(
             preview = { entry -> viewModel.widgetHost.previewImage(entry) },
             onPick = viewModel::addWidget,
             onDismiss = { showWidgetPicker = false },
-            launcherWidgets = if (BuildConfig.TODO_WIDGETS) LauncherWidgetKind.entries else emptyList(),
+            launcherWidgets = LauncherWidgetKind.entries.filter { if (it.dashboard) BuildConfig.TECH_UI else BuildConfig.TODO_WIDGETS },
             onPickLauncherWidget = viewModel::addLauncherWidget,
         )
     }

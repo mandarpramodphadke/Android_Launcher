@@ -11,6 +11,8 @@ import com.ailauncher.domain.model.ClockFace
 import com.ailauncher.domain.model.ClockFont
 import com.ailauncher.domain.model.DockStyle
 import com.ailauncher.domain.model.GestureAction
+import com.ailauncher.domain.model.HomeLayout
+import com.ailauncher.domain.model.HomePart
 import com.ailauncher.domain.model.HomeTextColor
 import com.ailauncher.domain.model.IconShape
 import com.ailauncher.domain.model.IconStyle
@@ -113,6 +115,23 @@ class SettingsPreferencesTest {
         )
         val prefs = mutablePreferencesOf().apply { writeLauncherSettings(settings) }
         assertThat(prefs.toLauncherSettings()).isEqualTo(settings)
+    }
+
+    @Test
+    fun roundTripsTheHomeLayoutOf115() {
+        val settings = LauncherSettings(
+            appTheme = AppTheme.TERMINAL,
+            homeLayout = HomeLayout.DASHBOARD,
+            homeParts = setOf(HomePart.STATUS_LINE, HomePart.PAGE_INDICATOR),
+            reduceMotion = true,
+        )
+        val prefs = mutablePreferencesOf().apply { writeLauncherSettings(settings) }
+        assertThat(prefs.toLauncherSettings()).isEqualTo(settings)
+        // Back to the layout's own parts: the stored set is removed.
+        val reset = settings.copy(homeParts = null)
+        prefs.apply { writeLauncherSettings(reset) }
+        assertThat(prefs.toLauncherSettings()).isEqualTo(reset)
+        assertThat(prefs.toLauncherSettings().visibleHomeParts()).isEqualTo(HomeLayout.DASHBOARD.parts)
     }
 
     @Test

@@ -1,5 +1,6 @@
 package com.ailauncher.presentation.onboarding
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -30,6 +31,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
@@ -38,6 +42,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.ailauncher.BuildConfig
 import com.ailauncher.presentation.components.ThemedSystemBarIcons
 
 @Composable
@@ -48,6 +53,29 @@ fun OnboardingScreen(
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     LaunchedEffect(state.finished) { if (state.finished) onFinished() }
     ThemedSystemBarIcons()
+    // TECH_UI: four short steps (welcome, look, privacy, ready); other versions keep the one page.
+    var step by rememberSaveable { mutableIntStateOf(0) }
+    if (BuildConfig.TECH_UI && step > 0) {
+        val settings by viewModel.settings.collectAsStateWithLifecycle()
+        BackHandler { step-- }
+        Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface)) {
+            OnboardingStep(
+                step,
+                settings,
+                OnboardingActions(
+                    onTheme = { theme -> viewModel.update { it.copy(appTheme = theme) } },
+                    onMode = { mode -> viewModel.update { it.copy(themeMode = mode) } },
+                    onLayout = { layout -> viewModel.update { it.copy(homeLayout = layout, homeParts = null) } },
+                    onMemory = { on -> viewModel.update { it.copy(assistantMemory = on) } },
+                    onLogs = { on -> viewModel.update { it.copy(technicalLogs = on) } },
+                    onBack = { step-- },
+                    onNext = { step++ },
+                    onFinish = viewModel::start,
+                ),
+            )
+        }
+        return
+    }
 
     Box(
         Modifier.fillMaxSize().background(
@@ -89,8 +117,8 @@ fun OnboardingScreen(
             Spacer(Modifier.weight(1f, fill = true))
             Spacer(Modifier.height(32.dp))
 
-            Button(onClick = viewModel::start, modifier = Modifier.fillMaxWidth().height(52.dp)) {
-                Text("Get started")
+            Button(onClick = { if (BuildConfig.TECH_UI) step = 1 else viewModel.start() }, modifier = Modifier.fillMaxWidth().height(52.dp)) {
+                Text(if (BuildConfig.TECH_UI) "Next" else "Get started")
             }
             Spacer(Modifier.height(16.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
