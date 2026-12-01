@@ -8,6 +8,7 @@ import android.net.Uri
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.runtime.snapshotFlow
+import androidx.core.net.toUri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.ailauncher.data.packages.AppLauncher
@@ -166,7 +167,7 @@ class SearchViewModel @Inject constructor(
                 SearchKind.CONTACT -> start(Intent(Intent.ACTION_DIAL, Uri.fromParts("tel", hit.ref, null)))
                 SearchKind.FILE -> start(
                     Intent.createChooser(
-                        Intent(Intent.ACTION_VIEW).setData(Uri.parse(hit.ref)).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION),
+                        Intent(Intent.ACTION_VIEW).setData(hit.ref.toUri()).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION),
                         hit.title,
                     ),
                 )

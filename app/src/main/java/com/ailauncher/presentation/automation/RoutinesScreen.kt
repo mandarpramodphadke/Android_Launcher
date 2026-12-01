@@ -195,7 +195,7 @@ internal fun RoutinesContent(
                     Column(Modifier.weight(1f).clickable(onClickLabel = "Edit") { onOpen(routine) }) {
                         Text(routine.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                         Text(RoutineRules.preview(routine), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        val next = nextRun(routine)?.let { "Next: " + it.format(DateTimeFormatter.ofPattern("EEE HH:mm", Locale.getDefault())) }
+                        val next = nextRun(routine)?.let { "Next: " + nextRunText(it) }
                         val last = routine.lastRunAt?.let { "Last run: " + shortTime(it) }
                         listOfNotNull(next, last).takeIf { it.isNotEmpty() }?.let {
                             Text(it.joinToString(" · "), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 4.dp))
@@ -244,6 +244,11 @@ private fun HistoryRow(run: RoutineRun) {
         )
     }
 }
+
+/** Outside composables: the locale is read when formatting, not cached in composition. */
+private fun nextRunText(at: ZonedDateTime): String = at.format(DateTimeFormatter.ofPattern("EEE HH:mm"))
+
+private fun dayName(day: DayOfWeek): String = day.getDisplayName(TextStyle.SHORT, Locale.getDefault())
 
 private fun shortTime(millis: Long): String =
     DateTimeFormatter.ofLocalizedDateTime(FormatStyle.SHORT).format(Instant.ofEpochMilli(millis).atZone(ZoneId.systemDefault()))
@@ -433,7 +438,7 @@ private fun TriggerDetails(trigger: RoutineTrigger, apps: List<AppInfo>, onChang
                             val next = if (day in current) current - day else current + day
                             onChange(trigger.copy(days = if (next.size == 7) emptySet() else next.ifEmpty { setOf(day) }))
                         },
-                        label = { Text(day.getDisplayName(TextStyle.SHORT, Locale.getDefault())) },
+                        label = { Text(dayName(day)) },
                     )
                 }
             }
