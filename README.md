@@ -966,6 +966,25 @@ build/host/llm_host_harness --model /path/to/model.gguf app/build/prompt-fixture
 
 ## Verification performed
 
+1.13.0 (full version: Smart Routines and universal search):
+
+- `assembleFullRelease` builds a **22.0 MB APK**, version 1.13.0 (16), signed with the same key,
+  16 KB aligned, with **the same permissions as 1.12.0** (the two routine receivers are not
+  exported). Both versions pass `verify…NoTracking` (225 libraries); the Play version passes
+  `verifyPlayReleasePlayPolicy`. Zero Kotlin compiler warnings; lint is clean on both versions
+  except for `OldTargetApi`. **313 JVM unit tests pass on both versions** (1 JNI host test
+  skipped unless configured).
+- New tests: time triggers finding the next matching day (weekdays, weekends, past times),
+  battery firing once when the level is crossed (not on the first reading, not again above it),
+  audio devices matched by kind and car names, the other triggers and schedules, validation and
+  serialisation of every trigger and action, "ask first" asking and the confirmed run, opening
+  things waiting for a tap unless AI Launcher is on screen, the reason given when notifications
+  are off (manual runs always work), the one-minute cooldown, query classification, scoring
+  (close matches and recent things first), ranking that keeps every source visible, settings
+  found by what people call them, context suggestions for the moment, the 8 → 9 migration through
+  Room (routines, routine history and search history tables), and three screenshots (Smart
+  Routines, the routine editor, search results).
+
 1.12.0 (full version: AI core):
 
 - `assembleFullRelease` builds a **21.8 MB APK**, version 1.12.0 (15), signed with the same key,
