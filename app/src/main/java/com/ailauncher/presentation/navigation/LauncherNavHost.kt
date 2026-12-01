@@ -55,6 +55,8 @@ import com.ailauncher.presentation.model.ModelDownloadScreen
 import com.ailauncher.presentation.onboarding.OnboardingScreen
 import com.ailauncher.presentation.planner.PlannerScreen
 import com.ailauncher.presentation.planner.PlannerTab
+import com.ailauncher.presentation.profile.PrivacyDataScreen
+import com.ailauncher.presentation.profile.ProfileScreen
 import com.ailauncher.presentation.search.SearchDestination
 import com.ailauncher.presentation.search.SearchScreen
 import com.ailauncher.presentation.settings.SettingsScreen
@@ -98,6 +100,12 @@ import kotlinx.serialization.Serializable
 @Serializable data object LabEnvironmentRoute
 
 @Serializable data object RoutinesRoute
+
+/** USER_PROFILE (1.14): export, import and recovery snapshots. */
+@Serializable data object ProfileRoute
+
+/** USER_PROFILE (1.14): what is stored, clearing it, deleting everything. */
+@Serializable data object PrivacyDataRoute
 
 @Serializable data class SearchRoute(val query: String? = null)
 
@@ -286,6 +294,16 @@ fun LauncherNavHost(
                         } else {
                             null
                         },
+                        onOpenPrivacyData = if (BuildConfig.USER_PROFILE) {
+                            { navController.navigate(PrivacyDataRoute) { launchSingleTop = true } }
+                        } else {
+                            null
+                        },
+                        onOpenProfile = if (BuildConfig.USER_PROFILE) {
+                            { navController.navigate(ProfileRoute) { launchSingleTop = true } }
+                        } else {
+                            null
+                        },
                     )
                 }
 
@@ -348,10 +366,29 @@ fun LauncherNavHost(
                                         LauncherSettingsIndex.SYSTEM_INFO -> SystemInfoRoute.takeIf { BuildConfig.SYSTEM_INFO } ?: SettingsRoute
                                         LauncherSettingsIndex.ANDROID_LAB -> AndroidLabRoute.takeIf { BuildConfig.DEVELOPER_MODE } ?: SettingsRoute
                                         LauncherSettingsIndex.PLANNER -> PlannerRoute()
+                                        LauncherSettingsIndex.PROFILE -> ProfileRoute.takeIf { BuildConfig.USER_PROFILE } ?: SettingsRoute
+                                        LauncherSettingsIndex.PRIVACY_DATA -> PrivacyDataRoute.takeIf { BuildConfig.USER_PROFILE } ?: SettingsRoute
                                         else -> SettingsRoute
                                     }
                                 }
                                 navController.navigate(route) { launchSingleTop = true }
+                            },
+                        )
+                    }
+                }
+
+                if (BuildConfig.USER_PROFILE) {
+                    composable<ProfileRoute>(enterTransition = slideFromEnd, popExitTransition = slideToEnd) {
+                        ProfileScreen(onBack = { navController.popBackStack() })
+                    }
+                    composable<PrivacyDataRoute>(enterTransition = slideFromEnd, popExitTransition = slideToEnd) {
+                        PrivacyDataScreen(
+                            onBack = { navController.popBackStack() },
+                            onOpenProfile = { navController.navigate(ProfileRoute) { launchSingleTop = true } },
+                            onOpenLogs = if (BuildConfig.DEVELOPER_MODE) {
+                                { navController.navigate(LabLogsRoute) { launchSingleTop = true } }
+                            } else {
+                                null
                             },
                         )
                     }

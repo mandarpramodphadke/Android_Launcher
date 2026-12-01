@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Android 12+ backup rules (see backup_rules.xml for Android 10 and 11).
      Nothing goes to Google Drive: settings, the assistant's instructions, memories, chats and
-     files stay on this phone unless the user exports them (Settings ▸ Backup & restore).
+     files stay on this phone unless the user exports them (Settings ▸ Privacy & data, or Backup & restore).
      A phone-to-phone transfer that the user starts copies everything, models included, so the
      new phone does not need to download them again. -->
 <data-extraction-rules>

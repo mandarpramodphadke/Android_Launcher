@@ -62,8 +62,8 @@ android {
         applicationId = "com.ailauncher"
         minSdk = libs.versions.minSdk.get().toInt()
         targetSdk = libs.versions.targetSdk.get().toInt()
-        versionCode = 16
-        versionName = "1.13.0"
+        versionCode = 17
+        versionName = "1.14.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables.useSupportLibrary = true
@@ -130,6 +130,8 @@ android {
     // 1.13: SMART_ROUTINES (triggers and actions run on the phone, with history) and
     // UNIVERSAL_SEARCH (search across apps, contacts, to-dos, planner, reminders, files, chats,
     // memories, settings and the notification digest; contextual suggestions).
+    // 1.14: USER_PROFILE (export and import a user profile as JSON, XML or Markdown, encrypted
+    // or not, by category, with preview, merge or replace, recovery snapshots; Privacy & data).
     flavorDimensions += "distribution"
     productFlavors {
         create("full") {
@@ -159,6 +161,7 @@ android {
             buildConfigField("boolean", "AI_CORE", "true")
             buildConfigField("boolean", "SMART_ROUTINES", "true")
             buildConfigField("boolean", "UNIVERSAL_SEARCH", "true")
+            buildConfigField("boolean", "USER_PROFILE", "true")
         }
         create("play") {
             dimension = "distribution"
@@ -189,6 +192,7 @@ android {
             buildConfigField("boolean", "AI_CORE", "false")
             buildConfigField("boolean", "SMART_ROUTINES", "false")
             buildConfigField("boolean", "UNIVERSAL_SEARCH", "false")
+            buildConfigField("boolean", "USER_PROFILE", "false")
         }
     }
 

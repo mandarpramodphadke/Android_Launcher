@@ -183,6 +183,12 @@ class HomeLayoutRepositoryImpl @Inject constructor(
         }
     }
 
+    override suspend fun setPages(count: Int) = mutex.withLock {
+        // Never fewer pages than the items need.
+        val used = dao.all().maxOfOrNull { it.pageIndex + 1 } ?: 1
+        setPageCount(maxOf(count, used).coerceIn(1, MAX_PAGES))
+    }
+
     private fun setPageCount(count: Int) {
         pages.value = count
         prefs.edit { putInt(KEY_PAGES, count) }

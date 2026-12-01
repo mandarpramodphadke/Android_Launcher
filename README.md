@@ -14,6 +14,7 @@ WorkManager, Navigation Compose and Coil. No account, no Google Play services, n
 
 ## Contents
 
+1. [What's new in 1.14: your profile, and Privacy & data](#whats-new-in-114-your-profile-and-privacy--data)
 1. [What's new in 1.13: Smart Routines and universal search](#whats-new-in-113-smart-routines-and-universal-search)
 1. [What's new in 1.12: AI core (memory, troubleshooting, Model Lab)](#whats-new-in-112-ai-core-memory-troubleshooting-model-lab)
 1. [What's new in 1.11: Android Lab (Developer Mode)](#whats-new-in-111-android-lab-developer-mode)
@@ -37,6 +38,43 @@ WorkManager, Navigation Compose and Coil. No account, no Google Play services, n
 8. [Verification performed](#verification-performed)
 9. [Known limitations](#known-limitations)
 10. [Deliverables map](#deliverables-map)
+
+---
+
+## What's new in 1.14: your profile, and Privacy & data
+
+Phase 6 of the 2.0 plan, full version first (flag `USER_PROFILE`). How to use it:
+[docs/EXPORT_IMPORT.md](docs/EXPORT_IMPORT.md); the file format:
+[docs/PROFILE_FORMAT.md](docs/PROFILE_FORMAT.md); how data stays on the phone:
+[docs/PRIVACY.md](docs/PRIVACY.md).
+
+- **User profile** (Settings ▸ Privacy & data ▸ User profile). Save AI Launcher's settings and
+  your data to a file you choose and bring them back, here or on another phone. Nothing is
+  uploaded; no account.
+  - Formats: **JSON** (recommended, complete), **XML** (the same content), **Markdown** (a
+    readable summary, not importable). Encryption with a passphrase is on by default
+    (PBKDF2-HMAC-SHA256, 600,000 iterations, AES-256-GCM; the profile's name, date and
+    categories are authenticated too).
+  - Eleven categories, each optional: home screen and drawer (pages, positions, folders, renamed
+    and hidden apps, dock, grid, icons), appearance, gestures, AI settings, memories and assistant
+    chats (both off by default), to-dos, planner and reminders, Smart Routines, app organisation,
+    search (recent searches only if chosen) and privacy preferences.
+  - Import shows a **preview** first: what each category holds, how much is already here, which
+    settings change ("appTheme: NEON → AMOLED"), apps that aren't installed, what will be
+    skipped. **Merge** (no duplicates), **Replace** or **Restore**.
+  - Safe by design: everything is validated first; a **recovery snapshot** (encrypted with an
+    Android Keystore key, newest three kept) is saved before every import and reset; the
+    database changes run in one transaction; the phone is read back afterwards and compared with
+    the file; any failure rolls everything back. Imports never grant permissions, never switch
+    routines on, never undo onboarding and never switch to a model that isn't downloaded.
+  - Backups made by 1.2-1.13 still import (they are converted to a profile).
+  - **Reset settings** to their defaults, keeping your data (a snapshot first).
+- **Privacy & data** (Settings ▸ Privacy & data): what AI Launcher keeps on the phone (database
+  size, chats, memories, notification digest, searches, routine history, technical log) with a
+  button to clear each, the assistant memory switch, and **Delete all data** (Android's "Clear
+  storage" for AI Launcher, after typing DELETE).
+- The old Settings ▸ Backup & restore is replaced by the above in the full version (the Play
+  version keeps it until the feature graduates).
 
 ---
 
@@ -634,6 +672,9 @@ category colours, and the home chips over black, grey and white wallpaper.
 
 ### Backup
 - **No account.** Nothing needs the network or a sign-in (removed in 1.9, with Firebase).
+- **User profile** (1.14, full version): export and import of settings and chosen data as JSON,
+  XML or Markdown, encrypted or not, with preview, merge or replace, recovery snapshots and
+  verification ([docs/EXPORT_IMPORT.md](docs/EXPORT_IMPORT.md)).
 - **Encrypted backup file** of settings, dock, hidden apps, aliases, AI categories and memories:
   - Encryption: PBKDF2-HMAC-SHA256 (600k iterations) feeding AES-256-GCM, keyed by your passphrase.
   - Destination: a file you pick (Storage Access Framework). Nothing is uploaded.

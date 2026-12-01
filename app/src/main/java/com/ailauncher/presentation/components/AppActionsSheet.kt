@@ -324,6 +324,8 @@ fun PassphraseDialog(
     confirm: Boolean,
     onDismiss: () -> Unit,
     onSubmit: (CharArray) -> Unit,
+    /** Replaces the default explanation (which talks about backups). */
+    message: String? = null,
 ) {
     val first = rememberTextFieldState()
     val second = rememberTextFieldState()
@@ -336,7 +338,7 @@ fun PassphraseDialog(
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(
-                    if (confirm) "The backup is encrypted on this phone with this passphrase. Without it the backup cannot be restored."
+                    message ?: if (confirm) "The backup is encrypted on this phone with this passphrase. Without it the backup cannot be restored."
                     else "Enter the passphrase used to create the backup.",
                     style = MaterialTheme.typography.bodyMedium,
                 )

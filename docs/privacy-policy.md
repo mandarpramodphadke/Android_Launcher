@@ -125,6 +125,17 @@ you start copies everything (on Android 10 and 11, everything except AI models).
 an encrypted backup file yourself in Settings ▸ Backup & restore; it is protected by a passphrase
 only you know, and it goes only where you save it.
 
+**User profile and Privacy & data** (in the version installed outside Google Play for now). In
+Settings ▸ Privacy & data you can export your settings and the data you choose (memories and
+chats only if you tick them) to a file you pick, as JSON, XML or a readable Markdown summary,
+encrypted with a passphrase you choose (AES-256-GCM; the passphrase is never stored) or not; an
+unencrypted file can be read by anyone who has it, and the app says so. Importing a profile
+shows what it holds first, never grants permissions and never switches routines on. Before an
+import or a reset the app saves a recovery snapshot of your settings and data on the phone,
+encrypted with a key kept in the Android Keystore; the newest three are kept, they are never
+backed up or transferred, and you can delete them. The same page shows what the app keeps and
+lets you clear each part, or delete all of the app's data. Nothing is uploaded.
+
 ## What leaves your phone
 
 - **Downloading an AI model.** The app downloads the Qwen3 model files from Hugging Face

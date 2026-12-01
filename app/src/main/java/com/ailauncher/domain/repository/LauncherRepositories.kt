@@ -68,6 +68,9 @@ interface HomeLayoutRepository {
     /** Deletes the page and its items (returned), shifting later pages down. */
     suspend fun removePage(page: Int): List<HomeItem>
     suspend fun movePage(from: Int, to: Int)
+
+    /** USER_PROFILE: sets the number of home pages (never fewer than the items on them need). */
+    suspend fun setPages(count: Int)
 }
 
 /**

@@ -46,6 +46,22 @@ Google Play doesn't allow, such as all-files access, stay in the full version.
 | 1.12 | AI core: contextual memory, troubleshooting tools, sturdier tool pipeline, Model Lab, Inference Monitor | `AI_CORE` | Full only: waiting for a phone test (Model Lab's Android Lab entry needs `DEVELOPER_MODE`) |
 | 1.13 | Smart Routines: triggers, actions, ask first, history | `SMART_ROUTINES` | Full only: waiting for a phone test |
 | 1.13 | Universal search, search history (off by default), contextual suggestions | `UNIVERSAL_SEARCH` | Full only: waiting for a phone test |
+| 1.14 | User profile: export and import (JSON, XML, Markdown, encrypted), preview, merge or replace, recovery snapshots, reset; Privacy & data page | `USER_PROFILE` | Full only: waiting for a phone test |
+
+Policy check for 1.14: no new permission, and nothing leaves the phone.
+- Export writes one file where the user chooses with the system file picker (Storage Access
+  Framework); import reads one file the user picks. No upload, no account. Memories and chats are
+  left out unless ticked; encryption with a passphrase is on by default (PBKDF2-HMAC-SHA256 and
+  AES-256-GCM), and an unencrypted export of personal categories shows a warning.
+- Recovery snapshots stay in `noBackupFilesDir`, encrypted with an Android Keystore key, newest
+  three kept, deletable; they are excluded from cloud backup and device transfer by being in the
+  no-backup folder.
+- An import never grants permissions and never enables routines; onboarding and the model file
+  are untouched. "Delete all data" calls `ActivityManager.clearApplicationUserData()` on the app
+  itself (no permission needed).
+- Data safety: unchanged (no collection; files the user exports go only where they choose).
+  The Data safety form's "users can request that data be deleted" answer can now point to
+  Settings ▸ Privacy & data ▸ Delete all data.
 
 Policy check for 1.13: no new permission, and nothing new leaves the phone.
 - Smart Routines use `SCHEDULE_EXACT_ALARM` (already declared for reminders) only when Android

@@ -17,6 +17,7 @@ import com.ailauncher.data.local.dao.HomeItemDao
 import com.ailauncher.data.local.dao.MemoryDao
 import com.ailauncher.data.local.dao.NotificationDao
 import com.ailauncher.data.local.dao.PlannerDao
+import com.ailauncher.data.local.dao.ProfileDao
 import com.ailauncher.data.local.dao.ReminderDao
 import com.ailauncher.data.local.dao.RoutineDao
 import com.ailauncher.data.local.dao.SearchHistoryDao
@@ -95,6 +96,7 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun benchmarkDao(): BenchmarkDao
     abstract fun routineDao(): RoutineDao
     abstract fun searchHistoryDao(): SearchHistoryDao
+    abstract fun profileDao(): ProfileDao
 
     companion object {
         /** Also referenced by res/xml backup rules. */

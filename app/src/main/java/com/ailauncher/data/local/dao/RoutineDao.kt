@@ -59,6 +59,10 @@ interface SearchHistoryDao {
     @Query("SELECT * FROM search_history WHERE `query` = :query")
     suspend fun get(query: String): SearchHistoryEntity?
 
+    /** Newest first (profile export). */
+    @Query("SELECT * FROM search_history ORDER BY at DESC")
+    suspend fun all(): List<SearchHistoryEntity>
+
     @androidx.room.Upsert
     suspend fun upsert(entry: SearchHistoryEntity)
 

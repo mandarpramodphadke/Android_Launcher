@@ -105,6 +105,9 @@ fun SettingsScreen(
     onOpenModelLab: (() -> Unit)? = null,
     /** SMART_ROUTINES: Smart Routines (null when this build doesn't have it). */
     onOpenRoutines: (() -> Unit)? = null,
+    /** USER_PROFILE: Privacy & data and the user profile (null when this build doesn't have them). */
+    onOpenPrivacyData: (() -> Unit)? = null,
+    onOpenProfile: (() -> Unit)? = null,
     viewModel: SettingsViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -569,7 +572,6 @@ fun SettingsScreen(
                 }
             }
 
-            // ---------------------------------------------------------------- Backup
             if (onOpenAndroidLab != null) {
                 item { SectionTitle("Developer Mode") }
                 item {
@@ -581,13 +583,27 @@ fun SettingsScreen(
                 }
             }
 
-            item { SectionTitle("Backup & restore") }
-            item {
-                ActionSetting("Export encrypted backup", "Settings, dock, hidden apps, AI categories and memories, to a file you choose") {
-                    exportLauncher.launch("ai-launcher-backup-${LocalDate.now()}.json")
+            // ---------------------------------------------------------------- Backup
+            if (onOpenPrivacyData != null && onOpenProfile != null) {
+                // USER_PROFILE: profiles replace the 1.x backup (old backup files still import there).
+                item { SectionTitle("Privacy & data") }
+                item {
+                    ActionSetting(
+                        "User profile",
+                        "Export or import your settings and data (JSON, XML or Markdown, encrypted if you like), recovery snapshots",
+                        onClick = onOpenProfile,
+                    )
                 }
+                item { ActionSetting("Privacy & data", "What AI Launcher keeps on this phone, clearing it, deleting everything", onClick = onOpenPrivacyData) }
+            } else {
+                item { SectionTitle("Backup & restore") }
+                item {
+                    ActionSetting("Export encrypted backup", "Settings, dock, hidden apps, AI categories and memories, to a file you choose") {
+                        exportLauncher.launch("ai-launcher-backup-${LocalDate.now()}.json")
+                    }
+                }
+                item { ActionSetting("Import backup", null) { importLauncher.launch(arrayOf("application/json", "*/*")) } }
             }
-            item { ActionSetting("Import backup", null) { importLauncher.launch(arrayOf("application/json", "*/*")) } }
 
             // ---------------------------------------------------------------- About
             item { SectionTitle("About") }

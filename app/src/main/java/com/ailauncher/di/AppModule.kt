@@ -50,6 +50,10 @@ import com.ailauncher.data.packages.ShortcutRepositoryImpl
 import com.ailauncher.data.preferences.DataStoreSettingsRepository
 import com.ailauncher.data.productivity.PlannerRepositoryImpl
 import com.ailauncher.data.productivity.TodoRepositoryImpl
+import com.ailauncher.data.profile.AndroidProfileEnvironment
+import com.ailauncher.data.profile.KeystoreSnapshotCipher
+import com.ailauncher.data.profile.ProfileEnvironment
+import com.ailauncher.data.profile.SnapshotCipher
 import com.ailauncher.data.reminders.ReminderRepositoryImpl
 import com.ailauncher.data.reminders.UpcomingEventsProviderImpl
 import com.ailauncher.data.report.ContentReportRepositoryImpl
@@ -266,4 +270,8 @@ abstract class BindingsModule {
     @Binds abstract fun routineRepository(impl: RoutineRepositoryImpl): RoutineRepository
     @Binds abstract fun routineDevice(impl: AndroidRoutineDevice): RoutineDevice
     @Binds abstract fun routineScheduler(impl: AlarmRoutineScheduler): RoutineScheduler
+
+    // 1.14: USER_PROFILE
+    @Binds abstract fun profileEnvironment(impl: AndroidProfileEnvironment): ProfileEnvironment
+    @Binds abstract fun snapshotCipher(impl: KeystoreSnapshotCipher): SnapshotCipher
 }

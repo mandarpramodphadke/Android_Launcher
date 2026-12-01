@@ -143,6 +143,11 @@ import com.ailauncher.presentation.lab.LogCenterContent
 import com.ailauncher.presentation.lab.ModelLabActions
 import com.ailauncher.presentation.lab.ModelLabContent
 import com.ailauncher.presentation.lab.SectionsContent
+import com.ailauncher.presentation.profile.ImportUi
+import com.ailauncher.presentation.profile.PrivacyClearActions
+import com.ailauncher.presentation.profile.PrivacyDataContent
+import com.ailauncher.presentation.profile.ProfileActions
+import com.ailauncher.presentation.profile.ProfileContent
 import com.ailauncher.presentation.search.SearchActions
 import com.ailauncher.presentation.search.SearchContent
 import com.ailauncher.presentation.settings.ActionSetting
@@ -309,6 +314,25 @@ class ThemeScreenshotTest {
                     Lab(settings(AppTheme.AMOLED)) { LogCenterContent(LabFixture.logs, it, {}, {}, {}, {}, {}) }
                 })
                 add(Shot("lab-environment-colourful-light") { Lab(settings(AppTheme.COLORFUL, ThemeMode.LIGHT)) { SectionsContent(LabFixture.environment, it) } })
+            }
+
+            // 1.14 (full version): user profile and Privacy & data.
+            if (BuildConfig.USER_PROFILE) {
+                add(Shot("profile-material-you-dark") {
+                    Lab(settings(AppTheme.MATERIAL_YOU, ThemeMode.DARK)) {
+                        ProfileContent(ProfileFixture.export, ImportUi(), ProfileFixture.snapshots, ProfileFixture.recent, it, ProfileActions())
+                    }
+                })
+                add(Shot("profile-import-preview-classic-light") {
+                    Lab(settings(AppTheme.CLASSIC, ThemeMode.LIGHT)) {
+                        ProfileContent(ProfileFixture.export, ProfileFixture.preview, ProfileFixture.snapshots, emptyList(), it, ProfileActions())
+                    }
+                })
+                add(Shot("privacy-data-amoled") {
+                    Lab(settings(AppTheme.AMOLED)) {
+                        PrivacyDataContent(ProfileFixture.stored, true, it, {}, {}, {}, { _, _ -> }, PrivacyClearActions(), {})
+                    }
+                })
             }
 
             // 1.13 (full version): Smart Routines and universal search.
