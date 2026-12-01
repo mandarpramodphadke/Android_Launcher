@@ -1040,6 +1040,25 @@ build/host/llm_host_harness --model /path/to/model.gguf app/build/prompt-fixture
 
 ## Verification performed
 
+1.15.0 (full version: technical themes, dashboard widgets, quick controls, Feature Hub):
+
+- `assembleFullRelease` builds a **22.3 MB APK**, version 1.15.0 (18), signed with the same key,
+  16 KB aligned, with **the same permissions as 1.14.0**. Both versions pass `verify…NoTracking`
+  (225 libraries); the Play version passes `verifyPlayReleasePlayPolicy`. Zero Kotlin compiler
+  warnings; lint is clean on both versions except for `OldTargetApi`. **366 JVM unit tests pass on
+  both versions** (1 JNI host test skipped unless configured).
+- New tests: the six technical themes in the contrast checks (text 4.5:1 on every surface, icons
+  and outlines 3:1, dock and command bar over black and white wallpapers), their fallback to
+  Classic without `TECH_UI` and Terminal's monospace type; the glance read from live readings
+  (CPU clock load, the phone's own storage not the SD card, missing readings kept missing), the
+  memory, storage, battery and temperature thresholds, and health findings worst first; the
+  Feature Hub catalogue (every flag is a real BuildConfig field, unique keys, search); home
+  layouts and their parts; the new settings saved and read back (and the parts reset to the
+  layout's); profile settings coverage including the new settings. Seven screenshots: the
+  Dashboard layout (Cyber Tech), dashboard widgets on a light wallpaper (System Monitor), Focus
+  (Graphite), the Feature Hub (AI Core), quick controls (Terminal) and two onboarding steps, plus
+  the home screen in each new theme.
+
 1.14.0 (full version: user profile, and Privacy & data):
 
 - `assembleFullRelease` builds a **22.2 MB APK**, version 1.14.0 (17), signed with the same key,
