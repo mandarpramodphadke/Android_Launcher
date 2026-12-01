@@ -46,6 +46,7 @@ import com.ailauncher.domain.repository.MemoryRepository
 import com.ailauncher.domain.repository.NotificationDigestRepository
 import com.ailauncher.domain.repository.SettingsRepository
 import com.ailauncher.domain.system.SystemFormat
+import com.ailauncher.presentation.components.ConfirmationDialog
 import com.ailauncher.presentation.components.ThemedSystemBarIcons
 import com.ailauncher.presentation.system.CardSwitch
 import com.ailauncher.presentation.system.DashCard
@@ -179,17 +180,16 @@ fun PrivacyDataScreen(onBack: () -> Unit, onOpenProfile: () -> Unit, onOpenLogs:
         )
     }
     confirm?.let { (label, action) ->
-        AlertDialog(
-            onDismissRequest = { confirm = null },
-            title = { Text("Clear ${label.lowercase()}?") },
-            text = { Text("This deletes it from the phone and can't be undone (export your profile first if you want a copy).") },
-            confirmButton = {
-                TextButton(onClick = {
-                    confirm = null
-                    action()
-                }) { Text("Clear") }
+        ConfirmationDialog(
+            title = "Clear ${label.lowercase()}?",
+            text = "This deletes it from the phone and can't be undone (export your profile first if you want a copy).",
+            confirmLabel = "Clear",
+            destructive = true,
+            onConfirm = {
+                confirm = null
+                action()
             },
-            dismissButton = { TextButton(onClick = { confirm = null }) { Text("Cancel") } },
+            onDismiss = { confirm = null },
         )
     }
     if (deleteAll) {
