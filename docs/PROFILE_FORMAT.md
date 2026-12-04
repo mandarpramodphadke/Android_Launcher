@@ -128,6 +128,19 @@ Only finished user and assistant messages; tool calls and reasoning are left out
 }
 ```
 
+Since 1.16 the section can also hold the daily routine (absent in older files, ignored by older
+versions):
+
+```json
+"day_routine": [{ "name": "Weekdays", "days": ["MONDAY", "TUESDAY", "WEDNESDAY", "THURSDAY", "FRIDAY"],
+                  "remind": false,
+                  "steps": [{ "title": "Gym", "kind": "EXERCISE", "start": "07:00", "duration_minutes": 60 }] }],
+"day_routine_history": [{ "date": "2026-12-03", "schedule": "Weekdays", "total": 7, "done": 5 }]
+```
+
+On import, *Replace* swaps the schedules and history for the file's; *Merge* adds schedules only
+for days that have none on the phone, and history only for days the phone doesn't have.
+
 `priority` is `low`, `medium` or `high`. Only upcoming reminders made in AI Launcher (not those
 in a calendar) are exported; past ones are skipped on import.
 

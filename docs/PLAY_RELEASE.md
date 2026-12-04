@@ -48,6 +48,17 @@ Google Play doesn't allow, such as all-files access, stay in the full version.
 | 1.13 | Universal search, search history (off by default), contextual suggestions | `UNIVERSAL_SEARCH` | Full only: waiting for a phone test |
 | 1.14 | User profile: export and import (JSON, XML, Markdown, encrypted), preview, merge or replace, recovery snapshots, reset; Privacy & data page | `USER_PROFILE` | Full only: waiting for a phone test |
 | 1.15 | Technical themes, home layouts and parts, dashboard widgets, quick controls, Feature Hub, onboarding in steps, reduce motion | `TECH_UI` | Full only: waiting for a phone test |
+| 1.16 | Daily routine: weekday and weekend schedules, check-off, contribution grid and streaks, home widget, optional step reminders | `DAILY_ROUTINE` | Full only: waiting for a phone test |
+
+Policy check for 1.16: no new permission, and nothing leaves the phone.
+- Schedules, ticks and the history stay in the app's database (out of cloud backup) and in user
+  profiles the user exports. Data safety: unchanged.
+- Step reminders are off unless the user turns them on per schedule; they use
+  `POST_NOTIFICATIONS` and `SCHEDULE_EXACT_ALARM`, both already declared for reminders (exact
+  only when Android allows it, inexact otherwise; one alarm at a time). Reminders for a routine
+  the user set up are a core feature, which fits the exact-alarm policy; if Play asks otherwise,
+  the inexact path already works. The two receivers are in `src/full/AndroidManifest.xml` and not
+  exported; move them to `src/main` when the feature graduates.
 
 Policy check for 1.15: no new permission, and nothing leaves the phone.
 - The dashboard widgets and the status line read what System info already reads, on the phone,

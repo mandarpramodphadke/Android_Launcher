@@ -14,6 +14,7 @@ WorkManager, Navigation Compose and Coil. No account, no Google Play services, n
 
 ## Contents
 
+1. [What's new in 1.16: daily routine](#whats-new-in-116-daily-routine)
 1. [What's new in 1.15: technical themes, dashboard widgets, quick controls, Feature Hub](#whats-new-in-115-technical-themes-dashboard-widgets-quick-controls-feature-hub)
 1. [What's new in 1.14: your profile, and Privacy & data](#whats-new-in-114-your-profile-and-privacy--data)
 1. [What's new in 1.13: Smart Routines and universal search](#whats-new-in-113-smart-routines-and-universal-search)
@@ -39,6 +40,26 @@ WorkManager, Navigation Compose and Coil. No account, no Google Play services, n
 8. [Verification performed](#verification-performed)
 9. [Known limitations](#known-limitations)
 10. [Deliverables map](#deliverables-map)
+
+---
+
+## What's new in 1.16: daily routine
+
+Full version first (flag `DAILY_ROUTINE`). Details: [docs/DAY_ROUTINE.md](docs/DAY_ROUTINE.md).
+
+- **Your own day, independent of any calendar:** a schedule for weekdays, another for weekends
+  (or any days you choose), each a list of steps with a time, a length and a kind — wake up, gym,
+  work, break, study, bed. Start from the weekday and weekend examples or make your own.
+- **Today:** the steps in order, what's on now and next, and a tick for each.
+- **History, GitHub-style:** a contribution grid of the last 26 weeks, darker on days you did
+  more; streaks of complete days; the share of steps done in the last 30 days; tap a day to see
+  what you did.
+- **Home widget** (Widgets ▸ AI Launcher ▸ Daily routine): today's progress and the next steps,
+  ticked off right there.
+- **Optional reminders** per schedule: a notification when each step starts, with a Done button
+  (one alarm at a time, none unless you turn them on).
+- Schedules and history travel in your user profile (To-dos, planner and reminders) and can be
+  cleared in Privacy & data. Database version 10 (new tables only).
 
 ---
 

@@ -114,7 +114,7 @@ use the feature that needs them, and you can withdraw them at any time in Androi
 Assistant chats, to-dos, planner blocks, folders, your home-screen layout, settings (including the
 assistant's name and the instructions you give it), what you ask the assistant to remember, app
 categories, subscribed calendars, the chat background photo, Model Lab's benchmark results, your
-routines and their history, the notification digest, the battery history and your recent searches
+routines and their history, your daily routine and its history, the notification digest, the battery history and your recent searches
 (the last three only if you turn them on) are kept in the app's private storage,
 protected by Android. You can see and delete what the assistant
 remembers in Settings. You can clear the chat history in Settings, and uninstalling the app
@@ -124,6 +124,12 @@ None of it is included in Android's backup to your Google account. A phone-to-ph
 you start copies everything (on Android 10 and 11, everything except AI models). You can also save
 an encrypted backup file yourself in Settings ▸ Backup & restore; it is protected by a passphrase
 only you know, and it goes only where you save it.
+
+**Daily routine** (in the version installed outside Google Play for now). The schedules you make
+(steps, times, days), what you tick off each day and the resulting history are kept in the app's
+private storage on your phone, out of cloud backup. Reminders for its steps are off unless you
+turn them on. You can clear the history in the routine or in Settings ▸ Privacy & data, and it is
+included in a user profile only if you export one.
 
 **Dashboard widgets and quick controls** (in the version installed outside Google Play for now).
 The home screen's system, AI and device health widgets and its status line show battery,
