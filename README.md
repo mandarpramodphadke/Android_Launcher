@@ -1061,6 +1061,29 @@ build/host/llm_host_harness --model /path/to/model.gguf app/build/prompt-fixture
 
 ## Verification performed
 
+1.16.0 (full version: daily routine):
+
+- `assembleFullRelease` builds a **22.5 MB APK**, version 1.16.0 (19), signed with the same key,
+  16 KB aligned, with **the same permissions as 1.15.0** (the two new receivers are not
+  exported). Both versions pass `verify…NoTracking` (225 libraries); the Play version passes
+  `verifyPlayReleasePlayPolicy`. Zero Kotlin compiler warnings. **384 JVM unit tests pass on both
+  versions** (1 JNI host test skipped unless configured). Lint has no errors; besides
+  `OldTargetApi` it now lists newer releases of Gradle (9.9.3), Kotlin (2.5.0), Hilt (2.61) and
+  the Compose BOM (2026.12.00), which came out after 1.15 and are left for a separate upgrade.
+- New tests: each day finds its schedule; names, days and shared days are checked (with the
+  schedule being edited not clashing with itself); steps know whether they are done, now, next,
+  later or missed (a step without a length lasts until the next one, the last until midnight);
+  grid levels; a 26-week grid starting on Monday and ending today; streaks (days without a
+  routine don't break them, today doesn't until it's over) and the 30-day completion; missed days
+  filled in from the last record or the first schedule, at most 200; time, length and day texts;
+  the examples are valid and cover the week; reminders ring the next step only, skip schedules
+  without reminders and never ring a step that has started. Through Room: the 9 → 10 migration
+  (old data kept, the new tables work), editing a schedule keeps what was ticked off and updates
+  today's total, unticking, clearing the history, filling in missed days once, deleting a
+  schedule keeps the past; profiles carry the schedules and history (replace and merge) and bad
+  routine records are skipped. Five screenshots: Today, History (light and Cyber Tech),
+  Schedules and the home widget.
+
 1.15.0 (full version: technical themes, dashboard widgets, quick controls, Feature Hub):
 
 - `assembleFullRelease` builds a **22.3 MB APK**, version 1.15.0 (18), signed with the same key,
