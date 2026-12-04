@@ -44,9 +44,11 @@ it off; tap again to undo. The header shows how much is done and your current st
 
 ## Home widget
 
-Long-press the home screen ▸ Widgets ▸ AI Launcher ▸ **Daily routine**. It shows the schedule,
-the progress and the steps from what's happening now, each with a tick button. At one row high it
-shows one line ("Now: Gym", "Next: Work at 9:00").
+Long-press the home screen ▸ Widgets ▸ AI Launcher ▸ **Daily routine**. Since 1.17 it is a
+simple timeline: the day and the schedule with how much is done, then from the step happening now,
+a coloured badge per step joined by a line, its time span and name, and a round tick in the step's
+colour. At one row high it shows just the current (or next) step. Long-press it ▸ the palette
+button to make it square, glass, any colour or see-through (WIDGET_STYLES).
 
 ## Data and privacy
 

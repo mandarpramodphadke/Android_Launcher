@@ -49,6 +49,10 @@ Google Play doesn't allow, such as all-files access, stay in the full version.
 | 1.14 | User profile: export and import (JSON, XML, Markdown, encrypted), preview, merge or replace, recovery snapshots, reset; Privacy & data page | `USER_PROFILE` | Full only: waiting for a phone test |
 | 1.15 | Technical themes, home layouts and parts, dashboard widgets, quick controls, Feature Hub, onboarding in steps, reduce motion | `TECH_UI` | Full only: waiting for a phone test |
 | 1.16 | Daily routine: weekday and weekend schedules, check-off, contribution grid and streaks, home widget, optional step reminders | `DAILY_ROUTINE` | Full only: waiting for a phone test |
+| 1.17 | Widget styles (corners; theme, glass, colour or no background) and the routine widget as a timeline | `WIDGET_STYLES` | Full only: waiting for a phone test |
+
+Policy check for 1.17: no new permission and no new data. Widget styles are stored with each
+widget on the phone (and in exported profiles, as part of the home screen).
 
 Policy check for 1.16: no new permission, and nothing leaves the phone.
 - Schedules, ticks and the history stay in the app's database (out of cloud backup) and in user

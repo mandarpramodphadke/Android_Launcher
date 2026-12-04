@@ -14,6 +14,7 @@ WorkManager, Navigation Compose and Coil. No account, no Google Play services, n
 
 ## Contents
 
+1. [What's new in 1.17: widget styles and the routine timeline](#whats-new-in-117-widget-styles-and-the-routine-timeline)
 1. [What's new in 1.16: daily routine](#whats-new-in-116-daily-routine)
 1. [What's new in 1.15: technical themes, dashboard widgets, quick controls, Feature Hub](#whats-new-in-115-technical-themes-dashboard-widgets-quick-controls-feature-hub)
 1. [What's new in 1.14: your profile, and Privacy & data](#whats-new-in-114-your-profile-and-privacy--data)
@@ -40,6 +41,26 @@ WorkManager, Navigation Compose and Coil. No account, no Google Play services, n
 8. [Verification performed](#verification-performed)
 9. [Known limitations](#known-limitations)
 10. [Deliverables map](#deliverables-map)
+
+---
+
+## What's new in 1.17: widget styles and the routine timeline
+
+Full version first (flag `WIDGET_STYLES`; the timeline is part of `DAILY_ROUTINE`).
+
+- **Widget styles** for every AI Launcher widget (to-dos, Today, quick add, dashboard and daily
+  routine): long-press the widget ▸ the palette button.
+  - Corners: **Rounded**, **Slightly rounded** or **Square**.
+  - Background: **Theme** (as before), **Glass** (a frosted veil with a fine edge), **Colour** (18
+    swatches or any hex colour, at 10–100% opacity) or **None** (just the text on the wallpaper).
+  - A preview on a dark-to-light strip, **Apply** for this widget or **Apply to all**.
+  - Text and accents switch to whichever reads better on the chosen background (checked for
+    every swatch in every theme); on glass and none they follow the wallpaper, like the clock.
+  - Android's own widgets draw their own backgrounds and aren't changed.
+- **Daily routine widget as a timeline**, a simpler take on the timeline planners: a coloured
+  badge per step joined by a line, the time span ("7:00 – 8:00 (1 h) · now") and the name, and a
+  round tick in the step's colour. Steps keep their colours (by kind) in the routine's own screens
+  too.
 
 ---
 

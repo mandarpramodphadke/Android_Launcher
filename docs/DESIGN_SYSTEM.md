@@ -113,3 +113,14 @@ version without `TECH_UI` keeps the single welcome page.
 `ThemeScreenshotTest` renders the home screen in every theme, plus the 1.15 screens: the
 Dashboard layout (Cyber Tech), dashboard widgets on a light wallpaper (System Monitor), Focus
 (Graphite), the Feature Hub (AI Core), quick controls (Terminal) and two onboarding steps.
+
+## Widget styles (1.17)
+
+`presentation/home/WidgetStyles.kt`. Each AI Launcher widget keeps its own `WidgetStyle` (corners:
+rounded 24 dp, slightly rounded 10 dp, square; background: theme, glass, colour with opacity,
+none), stored with the widget in `home_items.launcherWidget` as `kind~s=SQUARE,b=COLOR,c=1E3A5F,o=90:list`
+(old values without `~` read as the default style). `StyledWidgetFrame` draws it and, for
+anything but the theme's surface, gives the content a colour scheme whose text is white or near
+black — whichever has more contrast on a chosen colour, or the wallpaper's text colour on glass,
+see-through colours and none — and keeps the accent only where it reaches 3:1. `WidgetLookTest`
+checks text (4.5:1) and accent (3:1) on every swatch in every theme.
