@@ -1082,6 +1082,22 @@ build/host/llm_host_harness --model /path/to/model.gguf app/build/prompt-fixture
 
 ## Verification performed
 
+1.17.0 (full version: widget styles and the routine timeline):
+
+- `assembleFullRelease` builds a **22.5 MB APK**, version 1.17.0 (20), signed with the same key,
+  16 KB aligned, with **the same permissions as 1.16.0**. Both versions pass `verify…NoTracking`
+  (225 libraries); the Play version passes `verifyPlayReleasePlayPolicy`. Zero Kotlin compiler
+  warnings; lint has no errors (besides `OldTargetApi`, the same notices of newer Gradle, Kotlin,
+  Hilt and Compose releases as 1.16). **390 JVM unit tests pass on both versions** (1 JNI host
+  test skipped unless configured).
+- New tests: old widget values read as before and default styles are written the old way; styles
+  round-trip with any list name (colons, tildes, commas); unknown or broken style parts fall back
+  to the default; square means no corners; which text colour each background gets (theme, solid
+  colours, see-through colour, glass and none on light and dark wallpapers); text at least 4.5:1
+  and accents at least 3:1 on all 18 swatches in all twelve themes. Four screenshots: square glass
+  (Material You), slightly rounded sand colour (Classic, light), no background (Cyber Tech) and
+  square navy (Graphite), each with the timeline widget.
+
 1.16.0 (full version: daily routine):
 
 - `assembleFullRelease` builds a **22.5 MB APK**, version 1.16.0 (19), signed with the same key,
