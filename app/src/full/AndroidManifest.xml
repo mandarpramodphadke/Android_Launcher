@@ -41,5 +41,12 @@
         <receiver
             android:name=".data.automation.RoutineActionReceiver"
             android:exported="false" />
+        <!-- DAILY_ROUTINE (1.16): a step's reminder and its "Done" button. -->
+        <receiver
+            android:name=".data.dayroutine.DayRoutineAlarmReceiver"
+            android:exported="false" />
+        <receiver
+            android:name=".data.dayroutine.DayRoutineActionReceiver"
+            android:exported="false" />
     </application>
 </manifest>

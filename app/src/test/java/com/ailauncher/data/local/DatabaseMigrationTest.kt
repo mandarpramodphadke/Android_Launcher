@@ -6,6 +6,7 @@ import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.ailauncher.data.automation.RoutineRepositoryImpl
+import com.ailauncher.data.dayroutine.DayRoutineRepositoryImpl
 import com.ailauncher.data.llm.BenchmarkRepositoryImpl
 import com.ailauncher.data.local.entity.AppLogEntity
 import com.ailauncher.data.local.entity.CalendarFeedEntity
@@ -23,6 +24,8 @@ import com.ailauncher.domain.automation.RoutineEngine
 import com.ailauncher.domain.automation.RoutineRules
 import com.ailauncher.domain.automation.RoutineRun
 import com.ailauncher.domain.automation.RunOutcome
+import com.ailauncher.domain.dayroutine.DayRecord
+import com.ailauncher.domain.dayroutine.DayRoutineRules
 import com.ailauncher.domain.memory.MemoryExport
 import com.ailauncher.domain.model.Memory
 import com.ailauncher.domain.model.MemoryCategory
@@ -41,6 +44,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
 import java.io.File
+import java.time.LocalDate
 
 /**
  * Upgrading from shipped databases: a real v1 (or v2) file is built from the exported 1.json (2.json),
@@ -385,6 +389,40 @@ class DatabaseMigrationTest {
             assertThat(search.get("battery")?.uses).isEqualTo(2)
             search.clear()
             assertThat(search.observe(10).first()).isEmpty()
+        } finally {
+            db.close()
+        }
+    }
+
+    @Test
+    fun migratesVersion9ToVersion10AddingTheDailyRoutine() = runTest {
+        dbFile.parentFile?.mkdirs()
+        SQLiteDatabase.openOrCreateDatabase(dbFile, null).use { db ->
+            createTables(db, 9)
+            db.execSQL("INSERT INTO routines (name, enabled, triggerJson, actionsJson, askFirst, createdAt, updatedAt) VALUES ('Bedtime', 1, '{\"type\":\"manual\"}', '[{\"type\":\"minimal_home\",\"on\":true}]', 1, 1, 1)")
+            db.execSQL("INSERT INTO search_history (`query`, at, uses) VALUES ('gym', 1, 1)")
+            db.version = 9
+        }
+        val db = Room.databaseBuilder(context, AppDatabase::class.java, dbFile.absolutePath)
+            .addMigrations(*AppDatabase.MIGRATIONS)
+            .allowMainThreadQueries()
+            .build()
+        try {
+            // What was there stays.
+            assertThat(RoutineRepositoryImpl(db.routineDao()).all().map { it.name }).containsExactly("Bedtime")
+            assertThat(db.searchHistoryDao().get("gym")).isNotNull()
+
+            val routine = DayRoutineRepositoryImpl(db)
+            val weekdays = DayRoutineRules.templates().first()
+            val id = routine.save(weekdays)
+            val saved = routine.schedules().single()
+            assertThat(saved.id).isEqualTo(id)
+            assertThat(saved.days).isEqualTo(DayRoutineRules.WEEKDAYS)
+            assertThat(saved.steps.map { it.title }).isEqualTo(weekdays.steps.map { it.title })
+            val monday = LocalDate.of(2026, 11, 30)
+            routine.setDone(monday, saved.steps.first(), done = true, at = 10)
+            assertThat(routine.checks(monday).first().keys).containsExactly(saved.steps.first().id)
+            assertThat(routine.records.first()[monday]).isEqualTo(DayRecord(monday, "Weekdays", weekdays.steps.size, 1))
         } finally {
             db.close()
         }

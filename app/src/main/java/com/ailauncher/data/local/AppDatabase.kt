@@ -11,6 +11,7 @@ import com.ailauncher.data.local.dao.BatteryHistoryDao
 import com.ailauncher.data.local.dao.BenchmarkDao
 import com.ailauncher.data.local.dao.CalendarFeedDao
 import com.ailauncher.data.local.dao.ChatDao
+import com.ailauncher.data.local.dao.DayRoutineDao
 import com.ailauncher.data.local.dao.FileAccessDao
 import com.ailauncher.data.local.dao.FolderDao
 import com.ailauncher.data.local.dao.HomeItemDao
@@ -32,6 +33,10 @@ import com.ailauncher.data.local.entity.BenchmarkEntity
 import com.ailauncher.data.local.entity.CalendarFeedEntity
 import com.ailauncher.data.local.entity.ChatMessageEntity
 import com.ailauncher.data.local.entity.CustomFolderEntity
+import com.ailauncher.data.local.entity.DayCheckEntity
+import com.ailauncher.data.local.entity.DayRecordEntity
+import com.ailauncher.data.local.entity.DayScheduleEntity
+import com.ailauncher.data.local.entity.DayStepEntity
 import com.ailauncher.data.local.entity.FeedEventEntity
 import com.ailauncher.data.local.entity.HomeItemEntity
 import com.ailauncher.data.local.entity.MemoryEntity
@@ -74,8 +79,13 @@ import com.ailauncher.data.local.entity.TodoItemEntity
         RoutineEntity::class,
         RoutineRunEntity::class,
         SearchHistoryEntity::class,
+        // v10
+        DayScheduleEntity::class,
+        DayStepEntity::class,
+        DayCheckEntity::class,
+        DayRecordEntity::class,
     ],
-    version = 9,
+    version = 10,
     exportSchema = true,
 )
 @TypeConverters(Converters::class)
@@ -97,12 +107,13 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun routineDao(): RoutineDao
     abstract fun searchHistoryDao(): SearchHistoryDao
     abstract fun profileDao(): ProfileDao
+    abstract fun dayRoutineDao(): DayRoutineDao
 
     companion object {
         /** Also referenced by res/xml backup rules. */
         const val NAME = "ai_launcher.db"
 
-        val MIGRATIONS: Array<Migration> = arrayOf(Migration1To2, Migration2To3, Migration3To4, Migration4To5, Migration5To6, Migration6To7, Migration7To8, Migration8To9)
+        val MIGRATIONS: Array<Migration> = arrayOf(Migration1To2, Migration2To3, Migration3To4, Migration4To5, Migration5To6, Migration6To7, Migration7To8, Migration8To9, Migration9To10)
     }
 }
 
@@ -275,5 +286,31 @@ object Migration8To9 : Migration(8, 9) {
         db.execSQL("CREATE INDEX IF NOT EXISTS `index_routine_runs_routineId` ON `routine_runs` (`routineId`)")
         db.execSQL("CREATE INDEX IF NOT EXISTS `index_routine_runs_at` ON `routine_runs` (`at`)")
         db.execSQL("CREATE TABLE IF NOT EXISTS `search_history` (`query` TEXT NOT NULL, `at` INTEGER NOT NULL, `uses` INTEGER NOT NULL, PRIMARY KEY(`query`))")
+    }
+}
+
+/**
+ * v9 → v10 (DAILY_ROUTINE): day schedules, their steps, what was ticked off and the per-day
+ * summary for the contribution grid. New tables only; nothing existing is touched.
+ */
+object Migration9To10 : Migration(9, 10) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS `day_schedules` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `name` TEXT NOT NULL, " +
+                "`days` TEXT NOT NULL, `remind` INTEGER NOT NULL, `createdAt` INTEGER NOT NULL, `updatedAt` INTEGER NOT NULL)",
+        )
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS `day_steps` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `scheduleId` INTEGER NOT NULL, " +
+                "`title` TEXT NOT NULL, `kind` TEXT NOT NULL, `startMinutes` INTEGER NOT NULL, `durationMinutes` INTEGER NOT NULL)",
+        )
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_day_steps_scheduleId` ON `day_steps` (`scheduleId`)")
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS `day_checks` (`epochDay` INTEGER NOT NULL, `stepId` INTEGER NOT NULL, `title` TEXT NOT NULL, " +
+                "`doneAt` INTEGER NOT NULL, PRIMARY KEY(`epochDay`, `stepId`))",
+        )
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS `day_records` (`epochDay` INTEGER NOT NULL, `scheduleName` TEXT NOT NULL, `total` INTEGER NOT NULL, " +
+                "`done` INTEGER NOT NULL, PRIMARY KEY(`epochDay`))",
+        )
     }
 }

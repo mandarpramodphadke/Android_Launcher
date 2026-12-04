@@ -4,12 +4,16 @@ import androidx.room.withTransaction
 import com.ailauncher.BuildConfig
 import com.ailauncher.data.backup.BackupCrypto
 import com.ailauncher.data.backup.BackupPayload
+import com.ailauncher.data.dayroutine.DayRoutineRepositoryImpl
 import com.ailauncher.data.local.AppDatabase
 import com.ailauncher.data.local.entity.AppAliasEntity
 import com.ailauncher.data.local.entity.AppCategoryEntity
 import com.ailauncher.data.local.entity.AppPrefsEntity
 import com.ailauncher.data.local.entity.ChatMessageEntity
 import com.ailauncher.data.local.entity.CustomFolderEntity
+import com.ailauncher.data.local.entity.DayRecordEntity
+import com.ailauncher.data.local.entity.DayScheduleEntity
+import com.ailauncher.data.local.entity.DayStepEntity
 import com.ailauncher.data.local.entity.HomeItemEntity
 import com.ailauncher.data.local.entity.MemoryEntity
 import com.ailauncher.data.local.entity.PlannerBlockEntity
@@ -18,6 +22,7 @@ import com.ailauncher.data.local.entity.RoutineEntity
 import com.ailauncher.data.local.entity.SearchHistoryEntity
 import com.ailauncher.data.local.entity.TodoItemEntity
 import com.ailauncher.domain.automation.RoutineRules
+import com.ailauncher.domain.dayroutine.DayRoutineRules
 import com.ailauncher.domain.model.CategorySource
 import com.ailauncher.domain.model.ChatRole
 import com.ailauncher.domain.model.LauncherSettings
@@ -33,6 +38,9 @@ import com.ailauncher.domain.profile.CategoryOutcome
 import com.ailauncher.domain.profile.CategoryRecord
 import com.ailauncher.domain.profile.CategoryResult
 import com.ailauncher.domain.profile.ChatRecord
+import com.ailauncher.domain.profile.DayRecordRecord
+import com.ailauncher.domain.profile.DayScheduleRecord
+import com.ailauncher.domain.profile.DayStepRecord
 import com.ailauncher.domain.profile.FolderRecord
 import com.ailauncher.domain.profile.HomeItemRecord
 import com.ailauncher.domain.profile.ImportMode
@@ -157,7 +165,25 @@ class ProfileRepositoryImpl @Inject constructor(
             PlannerRecord(LocalDate.ofEpochDay(b.dateEpochDay).toString(), LocalTime.of(b.startMinutesFromMidnight / 60 % 24, b.startMinutesFromMidnight % 60).toString(), b.durationMinutes, b.title, b.isCompleted)
         },
         reminders = dao.pendingReminders(now).map { ReminderRecord(it.title, it.triggerAtMillis) },
+        dayRoutine = dayRoutineRecords().takeIf { it.isNotEmpty() },
+        dayRoutineHistory = db.dayRoutineDao().records().filter { it.total > 0 }
+            .map { DayRecordRecord(LocalDate.ofEpochDay(it.epochDay).toString(), it.scheduleName, it.total, it.done) }
+            .takeIf { it.isNotEmpty() },
     )
+
+    private suspend fun dayRoutineRecords(): List<DayScheduleRecord> {
+        val steps = db.dayRoutineDao().steps().groupBy { it.scheduleId }
+        return db.dayRoutineDao().schedules().map { s ->
+            DayScheduleRecord(
+                name = s.name,
+                days = DayRoutineRepositoryImpl.decodeDays(s.days).sorted().map { it.name },
+                remind = s.remind,
+                steps = steps[s.id].orEmpty().sortedBy { it.startMinutes }.map {
+                    DayStepRecord(it.title, it.kind, LocalTime.of(it.startMinutes / 60 % 24, it.startMinutes % 60).toString(), it.durationMinutes)
+                },
+            )
+        }
+    }
 
     // ============================================================================== import
 
@@ -403,7 +429,50 @@ class ProfileRepositoryImpl @Inject constructor(
         val remindersHere = if (replace) emptyList() else pending.map { ReminderRecord(it.title, it.triggerAtMillis) }
         val fresh = ProfileKeys.newOnes(remindersHere, p.reminders.filter { it.at > now && it.title.isNotBlank() && it.title.length <= 500 }, ProfileKeys::reminder)
         dao.insertReminders(fresh.map { ReminderEntity(title = it.title.trim(), triggerAtMillis = it.at, calendarEventId = null, status = ReminderStatus.SCHEDULED.name, createdAt = now) })
-        return (todos.size + blocks.size + fresh.size) to cancel
+        val routines = applyDayRoutine(p, replace, now)
+        return (todos.size + blocks.size + fresh.size + routines) to cancel
+    }
+
+    /**
+     * DAILY_ROUTINE: replace swaps the schedules and history for the file's; merge adds schedules
+     * for days that have none here (a day already in a schedule here keeps it) and days of history
+     * the phone doesn't have.
+     */
+    private suspend fun applyDayRoutine(p: ProductivitySection, replace: Boolean, now: Long): Int {
+        val routineDao = db.dayRoutineDao()
+        var count = 0
+        p.dayRoutine?.let { list ->
+            if (replace) {
+                routineDao.schedules().forEach { s ->
+                    routineDao.deleteStepsOf(s.id)
+                    routineDao.deleteSchedule(s.id)
+                }
+            }
+            val taken = routineDao.schedules().flatMap { DayRoutineRepositoryImpl.decodeDays(it.days) }.toMutableSet()
+            ProfileValidator.daySchedules(list).forEach { schedule ->
+                val days = schedule.days - taken
+                if (days.isEmpty() || routineDao.schedules().size >= DayRoutineRules.MAX_SCHEDULES) return@forEach
+                val id = routineDao.insertSchedule(
+                    DayScheduleEntity(name = schedule.name, days = DayRoutineRepositoryImpl.encodeDays(days), remind = schedule.remind, createdAt = now, updatedAt = now),
+                )
+                schedule.steps.forEach { step ->
+                    routineDao.insertStep(DayStepEntity(scheduleId = id, title = step.title, kind = step.kind.name, startMinutes = step.startMinutes, durationMinutes = step.durationMinutes))
+                }
+                taken += days
+                count++
+            }
+        }
+        p.dayRoutineHistory?.let { history ->
+            if (replace) routineDao.clearHistory()
+            val here = routineDao.records().map { it.epochDay }.toSet()
+            val records = history.mapNotNull { r ->
+                val day = runCatching { LocalDate.parse(r.date) }.getOrNull()?.toEpochDay() ?: return@mapNotNull null
+                if (day in here || r.total !in 1..DayRoutineRules.MAX_STEPS || r.done !in 0..r.total) null else DayRecordEntity(day, r.schedule.take(DayRoutineRules.MAX_NAME), r.total, r.done)
+            }
+            routineDao.upsertRecords(records)
+            count += records.size
+        }
+        return count
     }
 
     // ================================================================= legacy backups (1.x)

@@ -28,7 +28,7 @@ enum class ProfileCategory(
     AI_CONFIGURATION("ai_configuration", "AI settings", "Model choice, context, CPU or GPU, reply profile, the assistant's name, reply style and your instructions to it. Never the model file itself", true, true),
     AI_MEMORIES("ai_memories", "Memories", "Everything you asked the assistant to remember, with categories and dates", false, true),
     ASSISTANT_HISTORY("assistant_history", "Assistant chats", "Your conversations with the assistant, with times", false, true),
-    PRODUCTIVITY("productivity", "To-dos, planner and reminders", "Your to-do lists, planner blocks and upcoming reminders made in AI Launcher. Not your calendar's events or your contacts", true, true),
+    PRODUCTIVITY("productivity", "To-dos, planner and reminders", "Your to-do lists, planner blocks, upcoming reminders and daily routine made in AI Launcher. Not your calendar's events or your contacts", true, true),
     AUTOMATION("automation", "Smart Routines", "Your routines (imported routines start switched off)", true, false),
     APP_ORGANIZATION("app_organization", "App organisation", "App categories (yours and the AI's) and app nicknames", true, false),
     SEARCH_PREFERENCES("search_preferences", "Search", "Search options, and your recent searches if you choose to include them", true, false),
@@ -196,6 +196,37 @@ data class ProductivitySection(
     val planner: List<PlannerRecord> = emptyList(),
     /** Reminders that are still to come (past ones aren't exported). */
     val reminders: List<ReminderRecord> = emptyList(),
+    /** DAILY_ROUTINE (1.16): the day schedules and their steps (absent in older profiles). */
+    @SerialName("day_routine") val dayRoutine: List<DayScheduleRecord>? = null,
+    /** DAILY_ROUTINE: how each day went (the contribution grid). */
+    @SerialName("day_routine_history") val dayRoutineHistory: List<DayRecordRecord>? = null,
+)
+
+@Serializable
+data class DayScheduleRecord(
+    val name: String,
+    /** "MONDAY" … "SUNDAY". */
+    val days: List<String>,
+    val remind: Boolean = false,
+    val steps: List<DayStepRecord> = emptyList(),
+)
+
+@Serializable
+data class DayStepRecord(
+    val title: String,
+    val kind: String = "OTHER",
+    /** "07:30". */
+    val start: String,
+    @SerialName("duration_minutes") val durationMinutes: Int = 0,
+)
+
+@Serializable
+data class DayRecordRecord(
+    /** "2026-12-04". */
+    val date: String,
+    val schedule: String,
+    val total: Int,
+    val done: Int,
 )
 
 @Serializable

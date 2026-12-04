@@ -105,4 +105,7 @@ interface ProfileDao {
 
     @Query("SELECT COUNT(*) FROM routine_runs")
     suspend fun routineRunCount(): Int
+
+    @Query("SELECT COUNT(*) FROM day_records WHERE total > 0")
+    suspend fun dayRecordCount(): Int
 }

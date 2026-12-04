@@ -30,6 +30,10 @@ import com.ailauncher.domain.ai.LlmEngine
 import com.ailauncher.domain.ai.ToggleState
 import com.ailauncher.domain.clipboard.ClipInsight
 import com.ailauncher.domain.clipboard.ClipboardAnalyzer
+import com.ailauncher.domain.dayroutine.DayRoutineRepository
+import com.ailauncher.domain.dayroutine.DayRoutineRules
+import com.ailauncher.domain.dayroutine.DayView
+import com.ailauncher.domain.dayroutine.RoutineStep
 import com.ailauncher.domain.home.DropAction
 import com.ailauncher.domain.home.FolderNaming
 import com.ailauncher.domain.home.GridSpec
@@ -209,6 +213,7 @@ class HomeViewModel @Inject constructor(
     private val systemInfo: SystemInfoRepository,
     private val engine: LlmEngine,
     private val models: ModelRepository,
+    private val dayRoutines: DayRoutineRepository,
 ) : LauncherAppsViewModel(appRepository, appLauncher, dockRepository, homeLayout, folderRepository, shortcutRepository) {
 
     /** The command bar's microphone: the chat then knows this message was spoken (SPOKEN_REPLIES). */
@@ -329,6 +334,31 @@ class HomeViewModel @Inject constructor(
             combine(system, ai) { sys, model -> DashboardGlance(sys, model) }
         }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    /**
+     * DAILY_ROUTINE: today's routine for the home widget, read only while one is placed (and the
+     * home screen is visible); moves with the minute clock.
+     */
+    val dayRoutine: StateFlow<DayView?> = homeLayout.items
+        .map { items -> BuildConfig.DAILY_ROUTINE && items.any { (it.content as? HomeItemContent.LauncherWidget)?.config?.kind == LauncherWidgetKind.DAY_ROUTINE } }
+        .distinctUntilChanged()
+        .flatMapLatest { placed ->
+            if (!placed) {
+                flowOf(null)
+            } else {
+                val day = clock.map { it.toLocalDate() }.distinctUntilChanged()
+                combine(clock, dayRoutines.schedules, day.flatMapLatest { d -> dayRoutines.checks(d).map { d to it } }) { now, schedules, (date, done) ->
+                    DayRoutineRules.dayView(date, DayRoutineRules.scheduleFor(date, schedules), done, now.hour * 60 + now.minute)
+                }
+            }
+        }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    fun toggleRoutineStep(step: RoutineStep) {
+        val view = dayRoutine.value ?: return
+        val done = view.steps.firstOrNull { it.step.id == step.id }?.doneAt != null
+        viewModelScope.launch { dayRoutines.setDone(view.date, step, !done) }
+    }
 
     private fun aiGlance(state: EngineState, monitor: InferenceSnapshot): AiGlance {
         val name = when (state) {

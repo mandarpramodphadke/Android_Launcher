@@ -136,6 +136,9 @@ import com.ailauncher.presentation.home.HomeContent
 import com.ailauncher.presentation.home.HomeUiState
 import com.ailauncher.presentation.home.InstantResults
 import com.ailauncher.presentation.home.LauncherWidgetData
+import com.ailauncher.presentation.dayroutine.DayRoutineActions
+import com.ailauncher.presentation.dayroutine.DayRoutineContent
+import com.ailauncher.presentation.dayroutine.DayRoutineTab
 import com.ailauncher.presentation.hub.FeatureHubContent
 import com.ailauncher.presentation.lab.AndroidLabContent
 import com.ailauncher.presentation.lab.AppInspectorActions
@@ -320,6 +323,25 @@ class ThemeScreenshotTest {
                     Lab(settings(AppTheme.AMOLED)) { LogCenterContent(LabFixture.logs, it, {}, {}, {}, {}, {}) }
                 })
                 add(Shot("lab-environment-colourful-light") { Lab(settings(AppTheme.COLORFUL, ThemeMode.LIGHT)) { SectionsContent(LabFixture.environment, it) } })
+            }
+
+            // 1.16 (full version): the daily routine.
+            if (BuildConfig.DAILY_ROUTINE) {
+                add(Shot("day-routine-today-material-you-dark") {
+                    Lab(settings(AppTheme.MATERIAL_YOU, ThemeMode.DARK)) { DayRoutineContent(DayRoutineFixture.ui, DayRoutineTab.TODAY, it, DayRoutineActions()) }
+                })
+                add(Shot("day-routine-history-classic-light") {
+                    Lab(settings(AppTheme.CLASSIC, ThemeMode.LIGHT)) { DayRoutineContent(DayRoutineFixture.history, DayRoutineTab.HISTORY, it, DayRoutineActions()) }
+                })
+                add(Shot("day-routine-history-cyber-tech") {
+                    Lab(settings(AppTheme.CYBER_TECH)) { DayRoutineContent(DayRoutineFixture.ui, DayRoutineTab.HISTORY, it, DayRoutineActions()) }
+                })
+                add(Shot("day-routine-schedules-graphite") {
+                    Lab(settings(AppTheme.GRAPHITE)) { DayRoutineContent(DayRoutineFixture.ui, DayRoutineTab.SCHEDULES, it, DayRoutineActions()) }
+                })
+                add(Shot("home-day-routine-widget-amoled") {
+                    Home(settings(AppTheme.AMOLED), DarkWallpaper, WallpaperTint.Light, items = DayRoutineFixture.homeItems, data = DayRoutineFixture.widgetData)
+                })
             }
 
             // 1.15 (full version): technical themes, home layouts, dashboard widgets, quick controls,

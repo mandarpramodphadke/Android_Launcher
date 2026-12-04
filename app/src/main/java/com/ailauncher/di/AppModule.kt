@@ -13,6 +13,7 @@ import com.ailauncher.data.calendar.CalendarSourcesRepositoryImpl
 import com.ailauncher.data.categorize.WorkManagerCategorizationScheduler
 import com.ailauncher.data.chat.ChatRepositoryImpl
 import com.ailauncher.data.contacts.ContactRepositoryImpl
+import com.ailauncher.data.dayroutine.DayRoutineRepositoryImpl
 import com.ailauncher.data.download.ModelRepositoryImpl
 import com.ailauncher.data.files.DocumentWriterImpl
 import com.ailauncher.data.files.FileRepositoryImpl
@@ -70,6 +71,7 @@ import com.ailauncher.domain.automation.RoutineDevice
 import com.ailauncher.domain.automation.RoutineEngine
 import com.ailauncher.domain.automation.RoutineRepository
 import com.ailauncher.domain.automation.RoutineScheduler
+import com.ailauncher.domain.dayroutine.DayRoutineRepository
 import com.ailauncher.domain.lab.AppInspectorRepository
 import com.ailauncher.domain.lab.AppLog
 import com.ailauncher.domain.lab.EnvironmentRepository
@@ -274,4 +276,7 @@ abstract class BindingsModule {
     // 1.14: USER_PROFILE
     @Binds abstract fun profileEnvironment(impl: AndroidProfileEnvironment): ProfileEnvironment
     @Binds abstract fun snapshotCipher(impl: KeystoreSnapshotCipher): SnapshotCipher
+
+    // 1.16: DAILY_ROUTINE
+    @Binds abstract fun dayRoutineRepository(impl: DayRoutineRepositoryImpl): DayRoutineRepository
 }

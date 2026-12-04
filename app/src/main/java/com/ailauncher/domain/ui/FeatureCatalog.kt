@@ -18,7 +18,7 @@ enum class FeatureArea(val title: String) {
 
 /** Where a feature is opened or set up. */
 enum class FeatureDestination {
-    SETTINGS, CHAT, PLANNER, CALENDARS, SEARCH, ROUTINES, MODEL_LAB, SYSTEM_INFO, ANDROID_LAB, PROFILE, PRIVACY_DATA, QUICK_CONTROLS, HOME_LAYOUT,
+    SETTINGS, CHAT, PLANNER, CALENDARS, SEARCH, ROUTINES, MODEL_LAB, SYSTEM_INFO, ANDROID_LAB, PROFILE, PRIVACY_DATA, QUICK_CONTROLS, HOME_LAYOUT, DAY_ROUTINE,
 }
 
 data class Feature(
@@ -57,6 +57,7 @@ object FeatureCatalog {
         Feature("model_lab", FeatureArea.ASSISTANT, "Model Lab", "Reply profiles, compatibility and file checks, CPU vs GPU benchmarks, the Inference Monitor.", "AI_CORE", FeatureDestination.MODEL_LAB),
         // Productivity
         Feature("planner", FeatureArea.PRODUCTIVITY, "To-dos and planner", "Lists, due dates and a day planner, with reminders.", null, FeatureDestination.PLANNER),
+        Feature("day_routine", FeatureArea.PRODUCTIVITY, "Daily routine", "Your own day for weekdays and weekends — wake up, gym, work, study, bed — ticked off each day, with a contribution grid and streaks.", "DAILY_ROUTINE", FeatureDestination.DAY_ROUTINE),
         Feature("calendars", FeatureArea.PRODUCTIVITY, "Calendars", "Pick which calendars the assistant reads; subscribe by link or import an .ics file.", "MORE_CALENDARS", FeatureDestination.CALENDARS, needs = "Calendar access"),
         Feature("instant_search", FeatureArea.PRODUCTIVITY, "Instant answers", "Contacts, settings, to-dos, files, sums and conversions as you type.", "INSTANT_SEARCH", FeatureDestination.SETTINGS),
         Feature("universal_search", FeatureArea.PRODUCTIVITY, "Search everything", "One search over apps, contacts, to-dos, files, chats, memories and settings.", "UNIVERSAL_SEARCH", FeatureDestination.SEARCH),

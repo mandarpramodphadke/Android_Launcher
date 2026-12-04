@@ -13,6 +13,7 @@ import com.ailauncher.data.local.entity.HomeItemEntity
 import com.ailauncher.data.local.entity.MemoryEntity
 import com.ailauncher.data.local.entity.SearchHistoryEntity
 import com.ailauncher.data.local.entity.TodoItemEntity
+import com.ailauncher.domain.dayroutine.DayRoutineRules
 import com.ailauncher.domain.model.AppTheme
 import com.ailauncher.domain.model.LauncherSettings
 import com.ailauncher.domain.model.ModelConfig
@@ -280,6 +281,40 @@ class ProfileRepositoryTest {
         assertThat(now.categories.searchPreferences!!.history).containsExactly("Weather", "mail").inOrder()
         assertThat(now.categories.appOrganization!!.aliases).containsExactly(AliasRecord("Post", "com.example.mail/.Main"))
         assertThat(settings.launcher.value.searchHistory).isTrue()
+    }
+
+    @Test
+    fun theDailyRoutineTravelsWithTheProfile() = runTest {
+        val routine = com.ailauncher.data.dayroutine.DayRoutineRepositoryImpl(db)
+        DayRoutineRules.templates().forEach { routine.save(it) }
+        val weekdays = routine.schedules().first { it.name == "Weekdays" }
+        val monday = java.time.LocalDate.of(2026, 11, 30)
+        routine.setDone(monday, weekdays.steps.first(), done = true, at = 1)
+        val exported = repository.current(setOf(ProfileCategory.PRODUCTIVITY))
+        val section = exported.categories.productivity!!
+        assertThat(section.dayRoutine!!.map { it.name }).containsExactly("Weekdays", "Weekends")
+        assertThat(section.dayRoutine.first().steps.first().start).isEqualTo("06:30")
+        assertThat(section.dayRoutineHistory!!.first { it.date == "2026-11-30" }.done).isEqualTo(1)
+
+        // Replace on a phone with another schedule: the file's schedules and history win.
+        routine.schedules().forEach { routine.delete(it.id) }
+        routine.clearHistory()
+        routine.save(com.ailauncher.domain.dayroutine.DaySchedule(name = "Old", days = java.time.DayOfWeek.entries.toSet(), steps = listOf(com.ailauncher.domain.dayroutine.RoutineStep(title = "X", startMinutes = 60))))
+        val text = ProfileCodec.toJson(exported)
+        val report = repository.import(ProfileCodec.fromJson(text), setOf(ProfileCategory.PRODUCTIVITY), ImportMode.REPLACE)
+        assertThat(report.ok).isTrue()
+        val after = routine.schedules()
+        assertThat(after.map { it.name }).containsExactly("Weekdays", "Weekends")
+        assertThat(after.first { it.name == "Weekdays" }.steps.map { it.title }).isEqualTo(weekdays.steps.map { it.title })
+        assertThat(routine.records.first()[monday]?.done).isEqualTo(1)
+
+        // Merge keeps a day that already has a schedule here.
+        routine.schedules().forEach { routine.delete(it.id) }
+        routine.save(com.ailauncher.domain.dayroutine.DaySchedule(name = "Saturday", days = setOf(java.time.DayOfWeek.SATURDAY), steps = listOf(com.ailauncher.domain.dayroutine.RoutineStep(title = "Hike", startMinutes = 420))))
+        repository.import(ProfileCodec.fromJson(text), setOf(ProfileCategory.PRODUCTIVITY), ImportMode.MERGE)
+        val merged = routine.schedules().associateBy { it.name }
+        assertThat(merged.keys).containsExactly("Saturday", "Weekdays", "Weekends")
+        assertThat(merged.getValue("Weekends").days).containsExactly(java.time.DayOfWeek.SUNDAY)
     }
 
     @Test

@@ -32,14 +32,18 @@ import androidx.navigation.toRoute
 import com.ailauncher.BuildConfig
 import com.ailauncher.domain.action.LauncherDestination
 import com.ailauncher.domain.search.LauncherSettingsIndex
+import com.ailauncher.domain.ui.FeatureDestination
 import com.ailauncher.presentation.HomePress
 import com.ailauncher.presentation.automation.RoutinesScreen
 import com.ailauncher.presentation.calendars.CalendarsScreen
 import com.ailauncher.presentation.chat.AiChatScreen
 import com.ailauncher.presentation.components.LocalNavAnimatedVisibilityScope
 import com.ailauncher.presentation.components.LocalSharedTransitionScope
+import com.ailauncher.presentation.dayroutine.DayRoutineScreen
+import com.ailauncher.presentation.dayroutine.DayRoutineTab
 import com.ailauncher.presentation.home.ChatRequest
 import com.ailauncher.presentation.home.LauncherHomeScreen
+import com.ailauncher.presentation.hub.FeatureHubScreen
 import com.ailauncher.presentation.lab.AndroidLabScreen
 import com.ailauncher.presentation.lab.AppInspectorScreen
 import com.ailauncher.presentation.lab.AppListScreen
@@ -55,8 +59,6 @@ import com.ailauncher.presentation.model.ModelDownloadScreen
 import com.ailauncher.presentation.onboarding.OnboardingScreen
 import com.ailauncher.presentation.planner.PlannerScreen
 import com.ailauncher.presentation.planner.PlannerTab
-import com.ailauncher.domain.ui.FeatureDestination
-import com.ailauncher.presentation.hub.FeatureHubScreen
 import com.ailauncher.presentation.profile.PrivacyDataScreen
 import com.ailauncher.presentation.profile.ProfileScreen
 import com.ailauncher.presentation.search.SearchDestination
@@ -103,6 +105,9 @@ import kotlinx.serialization.Serializable
 
 @Serializable data object RoutinesRoute
 
+/** DAILY_ROUTINE (1.16): the daily routine: today, history, schedules. */
+@Serializable data class DayRoutineRoute(val tab: String = "TODAY")
+
 /** TECH_UI (1.15): every feature, by area, and where to find it. */
 @Serializable data object FeatureHubRoute
 
@@ -139,6 +144,12 @@ fun LauncherNavHost(
     // Android Lab (DEVELOPER_MODE, full version until it reaches Google Play).
     val openAndroidLab: (() -> Unit)? = if (BuildConfig.DEVELOPER_MODE) {
         { navController.navigate(AndroidLabRoute) { launchSingleTop = true } }
+    } else {
+        null
+    }
+    // DAILY_ROUTINE: the daily routine (full version until it reaches Google Play).
+    val openDayRoutine: (() -> Unit)? = if (BuildConfig.DAILY_ROUTINE) {
+        { navController.navigate(DayRoutineRoute()) { launchSingleTop = true } }
     } else {
         null
     }
@@ -261,6 +272,7 @@ fun LauncherNavHost(
                                 null
                             },
                             onOpenFeatureHub = openFeatureHub,
+                            onOpenDayRoutine = openDayRoutine,
                             onOpenModelLab = if (BuildConfig.AI_CORE) {
                                 { navController.navigate(ModelLabRoute) { launchSingleTop = true } }
                             } else {
@@ -387,6 +399,7 @@ fun LauncherNavHost(
                                         LauncherSettingsIndex.PROFILE -> ProfileRoute.takeIf { BuildConfig.USER_PROFILE } ?: SettingsRoute
                                         LauncherSettingsIndex.PRIVACY_DATA -> PrivacyDataRoute.takeIf { BuildConfig.USER_PROFILE } ?: SettingsRoute
                                         LauncherSettingsIndex.FEATURE_HUB -> FeatureHubRoute.takeIf { BuildConfig.TECH_UI } ?: SettingsRoute
+                                        LauncherSettingsIndex.DAY_ROUTINE -> DayRoutineRoute().takeIf { BuildConfig.DAILY_ROUTINE } ?: PlannerRoute()
                                         else -> SettingsRoute
                                     }
                                 }
@@ -414,6 +427,7 @@ fun LauncherNavHost(
                                     FeatureDestination.PROFILE -> ProfileRoute.takeIf { BuildConfig.USER_PROFILE }
                                     FeatureDestination.PRIVACY_DATA -> PrivacyDataRoute.takeIf { BuildConfig.USER_PROFILE }
                                     FeatureDestination.QUICK_CONTROLS -> null
+                                    FeatureDestination.DAY_ROUTINE -> DayRoutineRoute().takeIf { BuildConfig.DAILY_ROUTINE }
                                 }
                                 route?.let { navController.navigate(it) { launchSingleTop = true } }
                             },
@@ -473,7 +487,17 @@ fun LauncherNavHost(
                         initialTab = PlannerTab.entries.firstOrNull { it.name == route.tab } ?: PlannerTab.PLAN,
                         onBack = { navController.popBackStack() },
                         onAskAssistant = { prompt -> openAssistant(prompt) },
+                        onOpenDayRoutine = openDayRoutine,
                     )
+                }
+
+                if (BuildConfig.DAILY_ROUTINE) {
+                    composable<DayRoutineRoute>(enterTransition = slideFromEnd, popExitTransition = slideToEnd) { entry ->
+                        DayRoutineScreen(
+                            initialTab = DayRoutineTab.entries.firstOrNull { it.name == entry.toRoute<DayRoutineRoute>().tab } ?: DayRoutineTab.TODAY,
+                            onBack = { navController.popBackStack() },
+                        )
+                    }
                 }
             }
         }

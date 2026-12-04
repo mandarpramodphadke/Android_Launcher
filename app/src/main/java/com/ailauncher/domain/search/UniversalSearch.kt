@@ -185,6 +185,7 @@ object LauncherSettingsIndex {
     const val PROFILE = "profile"
     const val PRIVACY_DATA = "privacy_data"
     const val FEATURE_HUB = "feature_hub"
+    const val DAY_ROUTINE = "day_routine"
 
     val entries = listOf(
         LauncherSettingEntry("Theme and colours", listOf("theme", "dark mode", "light mode", "colours", "colors", "amoled", "material you", "appearance"), SETTINGS),
@@ -201,6 +202,7 @@ object LauncherSettingsIndex {
         LauncherSettingEntry("Calendars", listOf("calendar", "ics", "subscribe"), SETTINGS),
         LauncherSettingEntry("User profile, backup and restore", listOf("profile", "backup", "restore", "export", "import", "snapshot", "new phone"), PROFILE),
         LauncherSettingEntry("Privacy & data", listOf("privacy", "delete data", "clear data", "clear history", "stored data", "reset"), PRIVACY_DATA),
+        LauncherSettingEntry("Daily routine", listOf("routine", "daily routine", "habits", "streak", "wake up", "gym", "schedule", "weekdays", "weekends"), DAY_ROUTINE),
         LauncherSettingEntry("Feature Hub", listOf("features", "all features", "what can it do", "help", "quick controls", "dashboard widgets"), FEATURE_HUB),
         LauncherSettingEntry("Home layout", listOf("layout", "dashboard", "focus", "status line", "reduce motion", "animations"), SETTINGS),
         LauncherSettingEntry("Smart Routines", listOf("routine", "routines", "automation", "trigger", "bedtime"), ROUTINES),

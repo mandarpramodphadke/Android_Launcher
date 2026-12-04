@@ -89,6 +89,23 @@ class ProfileRulesTest {
     }
 
     @Test
+    fun dailyRoutineSchedulesAreCleanedUp() {
+        val list = listOf(
+            DayScheduleRecord("Weekdays", listOf("MONDAY", "tuesday", "FUNDAY"), steps = listOf(DayStepRecord("Gym", "EXERCISE", "07:00", 60), DayStepRecord("Bad", start = "25:99"), DayStepRecord("", start = "08:00"))),
+            DayScheduleRecord("Clash", listOf("MONDAY"), steps = listOf(DayStepRecord("Run", start = "06:00"))),
+            DayScheduleRecord("  ", listOf("SUNDAY")),
+        )
+        val schedules = ProfileValidator.daySchedules(list)
+        assertThat(schedules.map { it.name }).containsExactly("Weekdays")
+        assertThat(schedules.single().days.map { it.name }).containsExactly("MONDAY", "TUESDAY")
+        assertThat(schedules.single().steps.map { it.title }).containsExactly("Gym")
+        val issues = ProfileValidator.validate(file(ProfileCategories(productivity = ProductivitySection(dayRoutine = list))), now).joinToString { it.message }
+        assertThat(issues).contains("2 daily routine schedule(s)")
+        // The bad steps and the clashing schedule's step.
+        assertThat(issues).contains("3 daily routine step(s)")
+    }
+
+    @Test
     fun importedRoutinesAreAlwaysSwitchedOff() {
         val r = ProfileValidator.routineOf(routine("Bedtime"))
         assertThat(r).isNotNull()

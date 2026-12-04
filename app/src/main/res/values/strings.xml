@@ -19,6 +19,8 @@
     <string name="channel_downloads_name">Model downloads</string>
     <string name="channel_downloads_description">Progress of the on-device AI model download.</string>
     <string name="channel_device_health_name">Phone temperature</string>
+    <string name="channel_daily_routine_name">Daily routine</string>
+    <string name="channel_daily_routine_description">A reminder when a step of your daily routine starts (only for schedules where you turn it on)</string>
     <string name="channel_routines_name">Routines</string>
     <string name="channel_routines_description">Smart Routines that ask before running, or need you to tap to open something.</string>
     <string name="channel_device_health_description">Warns you when the phone gets too hot. Turn it on or off in System info ▸ Temperature.</string>

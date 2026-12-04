@@ -45,6 +45,9 @@ enum class LauncherWidgetKind(
     SYSTEM_STATUS("system_status", "System status", "CPU, memory, battery and storage, live.", 4, 2, 4, 1),
     AI_STATUS("ai_status", "AI status", "Whether the model is loaded, which one, and how fast its last reply was.", 4, 1, 3, 1),
     DEVICE_HEALTH("device_health", "Device health", "Temperature, storage, memory and battery, with what to look at.", 4, 2, 3, 2),
+
+    // DAILY_ROUTINE (1.16)
+    DAY_ROUTINE("day_routine", "Daily routine", "Today's steps: what's now and next, ticked off right here.", 4, 2, 2, 1),
     ;
 
     /** TECH_UI: a dashboard widget (reads the phone's live state). */

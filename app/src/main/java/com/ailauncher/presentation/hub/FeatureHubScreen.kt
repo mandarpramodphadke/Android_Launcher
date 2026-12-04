@@ -74,6 +74,7 @@ internal fun flagOn(flag: String): Boolean? = when (flag) {
     "UNIVERSAL_SEARCH" -> BuildConfig.UNIVERSAL_SEARCH
     "USER_PROFILE" -> BuildConfig.USER_PROFILE
     "TECH_UI" -> BuildConfig.TECH_UI
+    "DAILY_ROUTINE" -> BuildConfig.DAILY_ROUTINE
     else -> null
 }
 

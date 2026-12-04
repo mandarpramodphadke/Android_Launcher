@@ -62,8 +62,8 @@ android {
         applicationId = "com.ailauncher"
         minSdk = libs.versions.minSdk.get().toInt()
         targetSdk = libs.versions.targetSdk.get().toInt()
-        versionCode = 18
-        versionName = "1.15.0"
+        versionCode = 19
+        versionName = "1.16.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables.useSupportLibrary = true
@@ -134,6 +134,8 @@ android {
     // or not, by category, with preview, merge or replace, recovery snapshots; Privacy & data).
     // 1.15: TECH_UI (technical themes, home layouts and parts, dashboard widgets, quick controls,
     // Feature Hub, onboarding in steps, reduce motion).
+    // 1.16: DAILY_ROUTINE (weekday and weekend day schedules independent of any calendar, ticked
+    // off each day, with a contribution grid, streaks, a home widget and optional step reminders).
     flavorDimensions += "distribution"
     productFlavors {
         create("full") {
@@ -165,6 +167,7 @@ android {
             buildConfigField("boolean", "UNIVERSAL_SEARCH", "true")
             buildConfigField("boolean", "USER_PROFILE", "true")
             buildConfigField("boolean", "TECH_UI", "true")
+            buildConfigField("boolean", "DAILY_ROUTINE", "true")
         }
         create("play") {
             dimension = "distribution"
@@ -197,6 +200,7 @@ android {
             buildConfigField("boolean", "UNIVERSAL_SEARCH", "false")
             buildConfigField("boolean", "USER_PROFILE", "false")
             buildConfigField("boolean", "TECH_UI", "false")
+            buildConfigField("boolean", "DAILY_ROUTINE", "false")
         }
     }
 

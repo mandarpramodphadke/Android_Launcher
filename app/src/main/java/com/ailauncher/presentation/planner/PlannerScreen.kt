@@ -39,6 +39,7 @@ import androidx.compose.material.icons.rounded.ChevronLeft
 import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Event
+import androidx.compose.material.icons.rounded.EventRepeat
 import androidx.compose.material.icons.rounded.Flag
 import androidx.compose.material.icons.rounded.OutlinedFlag
 import androidx.compose.material.icons.rounded.Schedule
@@ -115,6 +116,8 @@ fun PlannerScreen(
     initialTab: PlannerTab,
     onBack: () -> Unit,
     onAskAssistant: (String) -> Unit,
+    /** DAILY_ROUTINE: the daily routine (null when this build doesn't have it). */
+    onOpenDayRoutine: (() -> Unit)? = null,
     viewModel: PlannerViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -132,6 +135,9 @@ fun PlannerScreen(
             TopAppBar(
                 title = { Text("To-dos & planner") },
                 navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Back") } },
+                actions = {
+                    onOpenDayRoutine?.let { open -> IconButton(onClick = open) { Icon(Icons.Rounded.EventRepeat, "Daily routine") } }
+                },
             )
         },
         floatingActionButton = {

@@ -22,6 +22,7 @@ import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.AddTask
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Checklist
+import androidx.compose.material.icons.rounded.EventRepeat
 import androidx.compose.material.icons.rounded.Memory
 import androidx.compose.material.icons.rounded.MonitorHeart
 import androidx.compose.material.icons.rounded.RadioButtonUnchecked
@@ -45,6 +46,8 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.ailauncher.domain.dayroutine.DayView
+import com.ailauncher.domain.dayroutine.RoutineStep
 import com.ailauncher.domain.model.LauncherWidgetConfig
 import com.ailauncher.domain.model.LauncherWidgetKind
 import com.ailauncher.domain.model.PlannerBlock
@@ -65,6 +68,8 @@ data class LauncherWidgetData(
     /** TECH_UI: live readings for the dashboard widgets (null until read, or when none is placed). */
     val system: SystemGlance? = null,
     val ai: AiGlance? = null,
+    /** DAILY_ROUTINE: today's routine (null when no daily routine widget is placed). */
+    val routine: DayView? = null,
 )
 
 /** What the launcher's widgets can do (wired by [LauncherHomeScreen]). */
@@ -79,6 +84,9 @@ class LauncherWidgetCallbacks(
     /** TECH_UI: where the dashboard widgets lead. */
     val onOpenSystemInfo: () -> Unit = {},
     val onOpenAi: () -> Unit = {},
+    /** DAILY_ROUTINE: open the routine, tick a step off. */
+    val onOpenRoutine: () -> Unit = {},
+    val onToggleRoutineStep: (RoutineStep) -> Unit = {},
 )
 
 val LauncherWidgetKind.icon: ImageVector
@@ -89,6 +97,7 @@ val LauncherWidgetKind.icon: ImageVector
         LauncherWidgetKind.SYSTEM_STATUS -> Icons.Rounded.Speed
         LauncherWidgetKind.AI_STATUS -> Icons.Rounded.Memory
         LauncherWidgetKind.DEVICE_HEALTH -> Icons.Rounded.MonitorHeart
+        LauncherWidgetKind.DAY_ROUTINE -> Icons.Rounded.EventRepeat
     }
 
 private val RowHeight = 36.dp
@@ -117,6 +126,7 @@ fun LauncherWidgetView(
         LauncherWidgetKind.QUICK_ADD -> ({ callbacks.onAddTodo(config.listName) })
         LauncherWidgetKind.SYSTEM_STATUS, LauncherWidgetKind.DEVICE_HEALTH -> callbacks.onOpenSystemInfo
         LauncherWidgetKind.AI_STATUS -> callbacks.onOpenAi
+        LauncherWidgetKind.DAY_ROUTINE -> callbacks.onOpenRoutine
     }
     Box(modifier.fillMaxSize().padding(4.dp), contentAlignment = Alignment.Center) {
         Surface(
@@ -134,6 +144,7 @@ fun LauncherWidgetView(
                         LauncherWidgetKind.QUICK_ADD -> "Add a to-do"
                         LauncherWidgetKind.SYSTEM_STATUS, LauncherWidgetKind.DEVICE_HEALTH -> "Open System info"
                         LauncherWidgetKind.AI_STATUS -> "Open the AI model"
+                        LauncherWidgetKind.DAY_ROUTINE -> "Open the daily routine"
                     },
                     onLongClickLabel = "Edit widget",
                     onClick = primary,
@@ -147,6 +158,7 @@ fun LauncherWidgetView(
                 LauncherWidgetKind.SYSTEM_STATUS -> SystemStatusWidget(data.system)
                 LauncherWidgetKind.AI_STATUS -> AiStatusWidget(data.ai)
                 LauncherWidgetKind.DEVICE_HEALTH -> DeviceHealthWidget(data.system)
+                LauncherWidgetKind.DAY_ROUTINE -> DayRoutineWidget(data.routine, use24Hour, callbacks)
             }
         }
     }
@@ -438,7 +450,7 @@ fun LauncherWidgetPreview(kind: LauncherWidgetKind, modifier: Modifier = Modifie
                 LauncherWidgetKind.TODO_LIST -> 3
                 LauncherWidgetKind.TODAY -> 2
                 LauncherWidgetKind.QUICK_ADD, LauncherWidgetKind.AI_STATUS -> 1
-                LauncherWidgetKind.SYSTEM_STATUS, LauncherWidgetKind.DEVICE_HEALTH -> 2
+                LauncherWidgetKind.SYSTEM_STATUS, LauncherWidgetKind.DEVICE_HEALTH, LauncherWidgetKind.DAY_ROUTINE -> 2
             }
             repeat(lines) { index ->
                 Box(

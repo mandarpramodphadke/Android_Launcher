@@ -38,6 +38,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
+import com.ailauncher.BuildConfig
 import com.ailauncher.data.local.AppDatabase
 import com.ailauncher.data.search.UniversalSearchRepository
 import com.ailauncher.domain.automation.RoutineRepository
@@ -80,6 +81,8 @@ data class StoredData(
     val searches: Int = 0,
     val logs: Int = 0,
     val routineRuns: Int = 0,
+    /** DAILY_ROUTINE: days in the routine history. */
+    val routineDays: Int = 0,
 )
 
 @HiltViewModel
@@ -112,6 +115,7 @@ class PrivacyDataViewModel @Inject constructor(
                     searches = d.searchCount(),
                     logs = d.logCount(),
                     routineRuns = d.routineRunCount(),
+                    routineDays = if (BuildConfig.DAILY_ROUTINE) d.dayRecordCount() else 0,
                 )
             }
         }
@@ -132,6 +136,7 @@ class PrivacyDataViewModel @Inject constructor(
     fun clearSearches() = clear("Search history") { search.clearHistory() }
     fun clearLogs() = clear("Technical log") { logs.clear() }
     fun clearRoutineHistory() = clear("Routine history") { routines.clearHistory() }
+    fun clearDayRoutineHistory() = clear("Daily routine history") { db.dayRoutineDao().clearHistory() }
 
     fun setMemory(on: Boolean) {
         viewModelScope.launch { settingsRepo.updateLauncherSettings { it.copy(assistantMemory = on) } }
@@ -175,6 +180,7 @@ fun PrivacyDataScreen(onBack: () -> Unit, onOpenProfile: () -> Unit, onOpenLogs:
                 searches = viewModel::clearSearches,
                 logs = viewModel::clearLogs,
                 routineRuns = viewModel::clearRoutineHistory,
+                routineDays = viewModel::clearDayRoutineHistory,
             ),
             onDeleteAll = { deleteAll = true },
         )
@@ -221,6 +227,7 @@ internal data class PrivacyClearActions(
     val searches: () -> Unit = {},
     val logs: () -> Unit = {},
     val routineRuns: () -> Unit = {},
+    val routineDays: () -> Unit = {},
 )
 
 @Composable
@@ -260,6 +267,9 @@ internal fun PrivacyDataContent(
                 ClearRow("Notification digest", "${stored.digest} notification(s)", stored.digest > 0) { onClear("Notification digest", actions.digest) }
                 ClearRow("Search history", "${stored.searches} search(es)", stored.searches > 0) { onClear("Search history", actions.searches) }
                 ClearRow("Routine history", "${stored.routineRuns} run(s)", stored.routineRuns > 0) { onClear("Routine history", actions.routineRuns) }
+                if (BuildConfig.DAILY_ROUTINE) {
+                    ClearRow("Daily routine history", "${stored.routineDays} day(s)", stored.routineDays > 0) { onClear("Daily routine history", actions.routineDays) }
+                }
                 ClearRow("Technical log", "${stored.logs} entr${if (stored.logs == 1) "y" else "ies"}", stored.logs > 0) { onClear("Technical log", actions.logs) }
                 onOpenLogs?.let { TextButton(onClick = it) { Text("Open the Log Center") } }
             }

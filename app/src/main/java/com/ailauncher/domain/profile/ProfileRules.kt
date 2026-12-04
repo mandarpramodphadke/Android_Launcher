@@ -2,6 +2,10 @@ package com.ailauncher.domain.profile
 
 import com.ailauncher.domain.automation.Routine
 import com.ailauncher.domain.automation.RoutineRules
+import com.ailauncher.domain.dayroutine.DayRoutineRules
+import com.ailauncher.domain.dayroutine.DaySchedule
+import com.ailauncher.domain.dayroutine.RoutineStep
+import com.ailauncher.domain.dayroutine.StepKind
 import com.ailauncher.domain.model.AppCategory
 import com.ailauncher.domain.model.Memory
 import com.ailauncher.domain.model.MemoryCategory
@@ -9,6 +13,7 @@ import com.ailauncher.domain.model.MemoryImportance
 import com.ailauncher.domain.search.FuzzyMatcher
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
+import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.LocalTime
 
@@ -45,6 +50,7 @@ object ProfileValidator {
     /** Recent searches AI Launcher keeps (UniversalSearchRepository). */
     const val KEPT_HISTORY = 20
     const val MAX_PAGES = 10
+    const val MAX_ROUTINE_HISTORY = 4_000
 
     private val PACKAGE = Regex("^[A-Za-z][A-Za-z0-9_]*(\\.[A-Za-z0-9_]+)+$")
     private val COMPONENT = Regex("^[A-Za-z][A-Za-z0-9_]*(\\.[A-Za-z0-9_]+)+/[A-Za-z0-9_.$]+$")
@@ -98,6 +104,14 @@ object ProfileValidator {
             if (badBlocks > 0) warn(cat, "$badBlocks planner block(s) have a bad date or time and will be skipped.")
             val past = p.reminders.count { it.at <= now }
             if (past > 0) warn(cat, "$past reminder(s) are in the past and will be skipped.")
+            p.dayRoutine?.let { list ->
+                tooMany(cat, "daily routine schedules", list.size, DayRoutineRules.MAX_SCHEDULES * 2)
+                val good = daySchedules(list)
+                val badSteps = list.sumOf { it.steps.size } - good.sumOf { it.steps.size }
+                if (good.size < list.size) warn(cat, "${list.size - good.size} daily routine schedule(s) have no name or days and will be skipped.")
+                if (badSteps > 0) warn(cat, "$badSteps daily routine step(s) have a bad time or name and will be skipped.")
+            }
+            p.dayRoutineHistory?.let { tooMany(cat, "days of routine history", it.size, MAX_ROUTINE_HISTORY) }
         }
         c.automation?.let { list ->
             val cat = ProfileCategory.AUTOMATION
@@ -143,6 +157,25 @@ object ProfileValidator {
 
     fun plannerOk(b: PlannerRecord): Boolean = b.title.isNotBlank() && b.title.length <= 500 && b.durationMinutes in 5..1440 &&
         runCatching { LocalDate.parse(b.date) }.isSuccess && runCatching { LocalTime.parse(b.start) }.isSuccess
+
+    /**
+     * DAILY_ROUTINE: the day schedules a profile describes, as the app's own model: valid steps
+     * only, days not repeated across schedules (the first schedule keeps a day), at most
+     * [DayRoutineRules.MAX_SCHEDULES].
+     */
+    fun daySchedules(list: List<DayScheduleRecord>): List<DaySchedule> {
+        val used = HashSet<DayOfWeek>()
+        return list.mapNotNull { r ->
+            val days = r.days.mapNotNull { name -> DayOfWeek.entries.firstOrNull { it.name.equals(name, true) } }.toSet() - used
+            val steps = r.steps.mapNotNull { s ->
+                val start = runCatching { LocalTime.parse(s.start) }.getOrNull() ?: return@mapNotNull null
+                RoutineStep(title = s.title.trim(), kind = StepKind.fromName(s.kind.uppercase()), startMinutes = start.hour * 60 + start.minute, durationMinutes = s.durationMinutes)
+                    .takeIf { DayRoutineRules.stepProblem(it) == null }
+            }.take(DayRoutineRules.MAX_STEPS)
+            val schedule = DaySchedule(name = r.name.trim().take(DayRoutineRules.MAX_NAME), days = days, steps = DayRoutineRules.sorted(steps), remind = r.remind)
+            schedule.takeIf { it.name.isNotBlank() && it.days.isNotEmpty() }?.also { used += it.days }
+        }.take(DayRoutineRules.MAX_SCHEDULES)
+    }
 
     /** The routine a record describes (switched off), or null when it can't be read or isn't valid. */
     fun routineOf(r: RoutineRecord): Routine? {
@@ -260,7 +293,9 @@ object ProfilePreview {
                 CategoryPreview(
                     cat,
                     "${p.todos.size} to-do(s) (${p.todos.count { ProfileKeys.todo(it) in todosHere }} already here), " +
-                        "${p.planner.size} planner block(s) (${p.planner.count { ProfileKeys.planner(it) in blocksHere }} already here), ${p.reminders.size} reminder(s)",
+                        "${p.planner.size} planner block(s) (${p.planner.count { ProfileKeys.planner(it) in blocksHere }} already here), ${p.reminders.size} reminder(s)" +
+                        (p.dayRoutine?.let { ", ${it.size} daily routine schedule(s)" } ?: "") +
+                        (p.dayRoutineHistory?.let { ", ${it.size} day(s) of routine history" } ?: ""),
                     changes(current.productivity?.settings, p.settings),
                 )
             }

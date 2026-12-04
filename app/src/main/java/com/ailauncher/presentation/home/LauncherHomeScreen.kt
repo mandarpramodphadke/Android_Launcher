@@ -186,6 +186,8 @@ fun LauncherHomeScreen(
     /** TECH_UI: the Feature Hub (null when this build doesn't have it) and where the AI status widget leads. */
     onOpenFeatureHub: (() -> Unit)? = null,
     onOpenModelLab: (() -> Unit)? = null,
+    /** DAILY_ROUTINE: the daily routine (null when this build doesn't have it). */
+    onOpenDayRoutine: (() -> Unit)? = null,
     viewModel: HomeViewModel = hiltViewModel(),
     drawerViewModel: AppDrawerViewModel = hiltViewModel(),
     foldersViewModel: FoldersViewModel = hiltViewModel(),
@@ -199,6 +201,7 @@ fun LauncherHomeScreen(
     val instant by viewModel.instantResults.collectAsStateWithLifecycle()
     // TECH_UI: live readings for the dashboard widgets and the status line.
     val dashboard by viewModel.dashboard.collectAsStateWithLifecycle()
+    val dayRoutine by viewModel.dayRoutine.collectAsStateWithLifecycle()
     val style = LocalLauncherStyle.current
     val tint = rememberWallpaperTint(style.homeTextColor)
     val context = LocalContext.current
@@ -636,6 +639,8 @@ fun LauncherHomeScreen(
             onOpenPlanner = onOpenPlanner,
             onOpenSystemInfo = { onOpenSystemInfo?.invoke() },
             onOpenAi = onOpenModelLab ?: onOpenModelSetup,
+            onOpenRoutine = { onOpenDayRoutine?.invoke() },
+            onToggleRoutineStep = viewModel::toggleRoutineStep,
         ),
     )
 
@@ -761,7 +766,11 @@ fun LauncherHomeScreen(
                 ),
         ) {
             HomeContent(
-                state = dashboard?.let { d -> state.copy(widgetData = state.widgetData.copy(system = d.system, ai = d.ai)) } ?: state,
+                state = if (dashboard == null && dayRoutine == null) {
+                    state
+                } else {
+                    state.copy(widgetData = state.widgetData.copy(system = dashboard?.system, ai = dashboard?.ai, routine = dayRoutine))
+                },
                 tint = tint,
                 style = style,
                 pagerState = pagerState,
@@ -1030,6 +1039,7 @@ fun LauncherHomeScreen(
             onDismiss = { showHomeMenu = false },
             onQuickControls = if (BuildConfig.TECH_UI) ({ showQuickControls = true }) else null,
             onFeatureHub = onOpenFeatureHub,
+            onDayRoutine = onOpenDayRoutine,
         )
     }
 
@@ -1046,7 +1056,13 @@ fun LauncherHomeScreen(
             preview = { entry -> viewModel.widgetHost.previewImage(entry) },
             onPick = viewModel::addWidget,
             onDismiss = { showWidgetPicker = false },
-            launcherWidgets = LauncherWidgetKind.entries.filter { if (it.dashboard) BuildConfig.TECH_UI else BuildConfig.TODO_WIDGETS },
+            launcherWidgets = LauncherWidgetKind.entries.filter {
+                when {
+                    it == LauncherWidgetKind.DAY_ROUTINE -> BuildConfig.DAILY_ROUTINE
+                    it.dashboard -> BuildConfig.TECH_UI
+                    else -> BuildConfig.TODO_WIDGETS
+                }
+            },
             onPickLauncherWidget = viewModel::addLauncherWidget,
         )
     }

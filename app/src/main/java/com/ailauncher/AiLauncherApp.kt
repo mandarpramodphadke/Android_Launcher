@@ -12,6 +12,7 @@ import coil3.SingletonImageLoader
 import coil3.memory.MemoryCache
 import com.ailauncher.data.automation.RoutineEventSource
 import com.ailauncher.data.backup.LegacyCloudData
+import com.ailauncher.data.dayroutine.DayRoutineReminders
 import com.ailauncher.data.lab.LogRepositoryImpl
 import com.ailauncher.data.notifications.NotificationDigestRepositoryImpl
 import com.ailauncher.data.packages.AppIconFetcher
@@ -51,6 +52,8 @@ class AiLauncherApp : Application(), Configuration.Provider, SingletonImageLoade
     @Inject lateinit var memories: MemoryRepository
     @Inject lateinit var iconPacks: IconPackRepository
     @Inject lateinit var routineEvents: RoutineEventSource
+
+    @Inject lateinit var dayRoutineReminders: DayRoutineReminders
 
     @Inject @ApplicationScope
     lateinit var appScope: CoroutineScope
@@ -96,6 +99,8 @@ class AiLauncherApp : Application(), Configuration.Provider, SingletonImageLoade
         logs.info(LogCategory.DIAGNOSTIC, "AI Launcher ${BuildConfig.VERSION_NAME} started · Android ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})")
         // SMART_ROUTINES: re-arms time and calendar alarms and listens only for triggers in use.
         if (BuildConfig.SMART_ROUTINES) routineEvents.start(appScope)
+        // DAILY_ROUTINE: one alarm, for the next step of a schedule with reminders on (none otherwise).
+        if (BuildConfig.DAILY_ROUTINE) dayRoutineReminders.start(appScope)
 
         appScope.launch {
             chatRepository.recoverInterruptedMessages()
