@@ -150,6 +150,8 @@ class HomeCallbacks(
     /** Dragging past the last page adds a page. */
     val onAddPage: () -> Unit = {},
     val onConfigureWidget: (HomeItem) -> Unit = {},
+    /** WIDGET_STYLES: open a launcher widget's style dialog (null when this build doesn't have it). */
+    val onStyleWidget: ((HomeItem) -> Unit)? = null,
     val widgets: LauncherWidgetCallbacks = LauncherWidgetCallbacks(),
 )
 
@@ -340,6 +342,7 @@ private fun HomePage(
                     onFolderLongPress = { item, folder -> callbacks.onFolderLongPress(folder, item) },
                     onWidgetLongPress = callbacks.onWidgetLongPress,
                     onConfigureWidget = callbacks.onConfigureWidget,
+                    onStyleWidget = callbacks.onStyleWidget,
                 ),
                 onResizeWidget = callbacks.onResizeWidget,
                 onRemoveItem = callbacks.onRemoveItem,
@@ -366,6 +369,7 @@ private fun HomePage(
                         use24Hour = state.use24Hour,
                         callbacks = callbacks.widgets,
                         onLongPress = { callbacks.onWidgetLongPress(item) },
+                        tint = tint,
                     )
                 },
             )

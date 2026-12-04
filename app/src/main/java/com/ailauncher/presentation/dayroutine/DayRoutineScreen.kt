@@ -70,6 +70,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.semantics.contentDescription
@@ -289,7 +290,7 @@ private fun StepRow(view: StepView, use24Hour: Boolean, onToggle: () -> Unit) {
                     Text(DayRoutineRules.durationText(step.durationMinutes), style = MaterialTheme.typography.labelSmall, color = if (now) scheme.onPrimaryContainer else scheme.onSurfaceVariant)
                 }
             }
-            Icon(step.kind.icon, null, Modifier.size(22.dp), tint = if (now) scheme.onPrimaryContainer else scheme.primary)
+            KindBadge(step.kind, 34.dp)
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 Text(
@@ -314,6 +315,41 @@ private fun stateLabel(state: StepState): Pair<String, StatusLevel>? = when (sta
     StepState.NEXT -> "Next" to StatusLevel.NEUTRAL
     StepState.MISSED -> "Not ticked off" to StatusLevel.WARNING
     StepState.LATER -> null
+}
+
+/** Each kind's colour (white icons on it reach 3:1). */
+internal val StepKind.color: Color
+    get() = Color(
+        when (this) {
+            StepKind.WAKE -> 0xFFD9625A
+            StepKind.EXERCISE -> 0xFF557CA6
+            StepKind.WORK -> 0xFF2D4A6E
+            StepKind.BREAK -> 0xFF8E4A6B
+            StepKind.STUDY -> 0xFF2E7D78
+            StepKind.MEAL -> 0xFFB0582C
+            StepKind.HOME -> 0xFF9A6A12
+            StepKind.FREE -> 0xFF4C8A3B
+            StepKind.BED -> 0xFF4A4A8C
+            StepKind.OTHER -> 0xFF5E6B78
+        },
+    )
+
+/** The kind's colour as a line or ring on the background: lifted on dark backgrounds so it shows. */
+internal fun StepKind.accent(dark: Boolean): Color = if (dark) lerp(color, Color.White, 0.38f) else color
+
+/** A round badge in the step's colour with its icon. */
+@Composable
+internal fun KindBadge(kind: StepKind, size: Dp, modifier: Modifier = Modifier, ring: Color? = null, edge: Color? = null) {
+    Box(
+        modifier
+            .size(size)
+            .then(if (ring != null) Modifier.border(2.dp, ring, CircleShape).padding(3.dp) else Modifier)
+            .background(kind.color, CircleShape)
+            .then(if (edge != null) Modifier.border(1.dp, edge, CircleShape) else Modifier),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(kind.icon, null, Modifier.size(size * 0.5f), tint = Color.White)
+    }
 }
 
 internal val StepKind.icon: ImageVector
@@ -518,7 +554,7 @@ private fun ScheduleCard(schedule: DaySchedule, use24Hour: Boolean, actions: Day
             schedule.steps.take(MAX_PREVIEW_STEPS).forEach { step ->
                 Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 6.dp)) {
                     Text(DayRoutineRules.timeText(step.startMinutes, use24Hour), style = MaterialTheme.typography.labelLarge, modifier = Modifier.width(72.dp))
-                    Icon(step.kind.icon, null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.primary)
+                    KindBadge(step.kind, 22.dp)
                     Spacer(Modifier.width(8.dp))
                     Text(step.title, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
@@ -617,7 +653,7 @@ internal fun ScheduleEditor(
                         ) {
                             Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                                 Text(DayRoutineRules.timeText(step.startMinutes, use24Hour), style = MaterialTheme.typography.labelLarge, modifier = Modifier.width(72.dp))
-                                Icon(step.kind.icon, null, Modifier.size(20.dp), tint = MaterialTheme.colorScheme.primary)
+                                KindBadge(step.kind, 28.dp)
                                 Spacer(Modifier.width(10.dp))
                                 Column(Modifier.weight(1f)) {
                                     Text(step.title, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -736,16 +772,4 @@ private fun StepDialog(initial: RoutineStep, use24Hour: Boolean, onDone: (Routin
             text = { TimePicker(state = state) },
         )
     }
-}
-
-/** Small dot used by the home widget for a step's state. */
-@Composable
-internal fun StateDot(state: StepState, modifier: Modifier = Modifier) {
-    val color = when (state) {
-        StepState.DONE -> StatusColors.of(StatusLevel.GOOD)
-        StepState.NOW -> MaterialTheme.colorScheme.primary
-        StepState.MISSED -> StatusColors.of(StatusLevel.WARNING)
-        else -> MaterialTheme.colorScheme.outline
-    }
-    Box(modifier.size(8.dp).background(color, CircleShape))
 }

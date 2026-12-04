@@ -53,6 +53,7 @@ import com.ailauncher.domain.model.HomePart
 import com.ailauncher.domain.model.LauncherSettings
 import com.ailauncher.domain.model.LauncherWidgetConfig
 import com.ailauncher.domain.model.LauncherWidgetKind
+import com.ailauncher.domain.model.WidgetStyle
 import com.ailauncher.domain.model.PlannerBlock
 import com.ailauncher.domain.model.SmartExtraction
 import com.ailauncher.domain.model.SmartPill
@@ -659,6 +660,17 @@ class HomeViewModel @Inject constructor(
     fun setLauncherWidgetList(item: HomeItem, listName: String?) {
         val config = (item.content as? HomeItemContent.LauncherWidget)?.config ?: return
         viewModelScope.launch { homeLayout.setLauncherWidgetConfig(item.id, config.copy(listName = listName)) }
+    }
+
+    /** WIDGET_STYLES: [style] for this launcher widget, or for every launcher widget with [all]. */
+    fun setWidgetStyle(item: HomeItem, style: WidgetStyle, all: Boolean) {
+        viewModelScope.launch {
+            val targets = if (all) uiState.value.homeItems else listOf(item)
+            targets.forEach { target ->
+                val config = (target.content as? HomeItemContent.LauncherWidget)?.config ?: return@forEach
+                homeLayout.setLauncherWidgetConfig(target.id, config.copy(style = style))
+            }
+        }
     }
 
     fun toggleTodo(item: TodoItem) {

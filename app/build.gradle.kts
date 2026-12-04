@@ -62,8 +62,8 @@ android {
         applicationId = "com.ailauncher"
         minSdk = libs.versions.minSdk.get().toInt()
         targetSdk = libs.versions.targetSdk.get().toInt()
-        versionCode = 19
-        versionName = "1.16.0"
+        versionCode = 20
+        versionName = "1.17.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables.useSupportLibrary = true
@@ -136,6 +136,8 @@ android {
     // Feature Hub, onboarding in steps, reduce motion).
     // 1.16: DAILY_ROUTINE (weekday and weekend day schedules independent of any calendar, ticked
     // off each day, with a contribution grid, streaks, a home widget and optional step reminders).
+    // 1.17: WIDGET_STYLES (launcher widgets: rounded, slightly rounded or square; theme, glass,
+    // any colour or no background) and the daily routine widget drawn as a timeline.
     flavorDimensions += "distribution"
     productFlavors {
         create("full") {
@@ -168,6 +170,7 @@ android {
             buildConfigField("boolean", "USER_PROFILE", "true")
             buildConfigField("boolean", "TECH_UI", "true")
             buildConfigField("boolean", "DAILY_ROUTINE", "true")
+            buildConfigField("boolean", "WIDGET_STYLES", "true")
         }
         create("play") {
             dimension = "distribution"
@@ -201,6 +204,7 @@ android {
             buildConfigField("boolean", "USER_PROFILE", "false")
             buildConfigField("boolean", "TECH_UI", "false")
             buildConfigField("boolean", "DAILY_ROUTINE", "false")
+            buildConfigField("boolean", "WIDGET_STYLES", "false")
         }
     }
 

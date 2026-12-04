@@ -246,6 +246,7 @@ fun LauncherHomeScreen(
     var editingWidgetId by remember { mutableStateOf<Long?>(null) }
     var todoEdit by remember { mutableStateOf<TodoEdit?>(null) }
     var widgetListTarget by remember { mutableStateOf<HomeItem?>(null) }
+    var widgetStyleTarget by remember { mutableStateOf<HomeItem?>(null) }
     /** A folder just made by dropping one app onto another: its editor opens once it has loaded. */
     var namingFolderId by remember { mutableStateOf<Long?>(null) }
     val hasUsageAccess by foldersViewModel.hasUsageAccess.collectAsStateWithLifecycle()
@@ -631,6 +632,7 @@ fun LauncherHomeScreen(
         onDropItem = viewModel::drop,
         onAddPage = viewModel::addPage,
         onConfigureWidget = { item -> widgetListTarget = item },
+        onStyleWidget = if (BuildConfig.WIDGET_STYLES) ({ item -> widgetStyleTarget = item }) else null,
         widgets = LauncherWidgetCallbacks(
             onToggleTodo = viewModel::toggleTodo,
             onAddTodo = { list -> todoEdit = TodoEdit(null, list) },
@@ -1002,6 +1004,23 @@ fun LauncherHomeScreen(
             },
             onDismiss = { todoEdit = null },
         )
+    }
+
+    widgetStyleTarget?.let { item ->
+        val config = (item.content as? HomeItemContent.LauncherWidget)?.config
+        if (config == null) {
+            widgetStyleTarget = null
+        } else {
+            WidgetStyleDialog(
+                initial = config.style,
+                tint = tint,
+                onApply = { style, all ->
+                    viewModel.setWidgetStyle(item, style, all)
+                    widgetStyleTarget = null
+                },
+                onDismiss = { widgetStyleTarget = null },
+            )
+        }
     }
 
     widgetListTarget?.let { item ->

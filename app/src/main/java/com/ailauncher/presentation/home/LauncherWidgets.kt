@@ -30,10 +30,12 @@ import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.Speed
 import androidx.compose.material.icons.rounded.Today
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.Stable
 import androidx.compose.ui.Alignment
@@ -46,6 +48,7 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.ailauncher.BuildConfig
 import com.ailauncher.domain.dayroutine.DayView
 import com.ailauncher.domain.dayroutine.RoutineStep
 import com.ailauncher.domain.model.LauncherWidgetConfig
@@ -53,9 +56,11 @@ import com.ailauncher.domain.model.LauncherWidgetKind
 import com.ailauncher.domain.model.PlannerBlock
 import com.ailauncher.domain.model.TodoItem
 import com.ailauncher.domain.model.TodoPriority
+import com.ailauncher.domain.model.WidgetStyle
 import com.ailauncher.domain.system.SystemGlance
 import com.ailauncher.domain.usecase.DueState
 import com.ailauncher.domain.usecase.TodoWidgets
+import com.ailauncher.presentation.theme.WallpaperTint
 import java.time.Instant
 import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
@@ -117,9 +122,13 @@ fun LauncherWidgetView(
     callbacks: LauncherWidgetCallbacks,
     onLongPress: () -> Unit,
     modifier: Modifier = Modifier,
+    /** The wallpaper's text colours, for glass and see-through styles (WIDGET_STYLES). */
+    tint: WallpaperTint = WallpaperTint.Light,
 ) {
     val pill = config.kind == LauncherWidgetKind.QUICK_ADD
-    val shape = RoundedCornerShape(if (pill) 50 else 24)
+    val style = if (BuildConfig.WIDGET_STYLES) config.style else WidgetStyle()
+    val look = widgetLook(style, tint, pill, MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.94f))
+    val shape = look.shape
     val primary: () -> Unit = when (config.kind) {
         LauncherWidgetKind.TODO_LIST -> callbacks.onOpenTodos
         LauncherWidgetKind.TODAY -> callbacks.onOpenPlanner
@@ -129,10 +138,8 @@ fun LauncherWidgetView(
         LauncherWidgetKind.DAY_ROUTINE -> callbacks.onOpenRoutine
     }
     Box(modifier.fillMaxSize().padding(4.dp), contentAlignment = Alignment.Center) {
-        Surface(
-            shape = shape,
-            color = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.94f),
-            contentColor = MaterialTheme.colorScheme.onSurface,
+        StyledWidgetFrame(
+            look = look,
             modifier = Modifier
                 .fillMaxWidth()
                 .then(if (pill) Modifier.height(QuickAddHeight) else Modifier.fillMaxHeight())
@@ -151,16 +158,23 @@ fun LauncherWidgetView(
                     onLongClick = onLongPress,
                 ),
         ) {
-            when (config.kind) {
-                LauncherWidgetKind.TODO_LIST -> TodoListWidget(config.listName, data, now, use24Hour, callbacks, onLongPress)
-                LauncherWidgetKind.TODAY -> TodayWidget(data, now, use24Hour, callbacks, onLongPress)
-                LauncherWidgetKind.QUICK_ADD -> QuickAddWidget(config.listName, data)
-                LauncherWidgetKind.SYSTEM_STATUS -> SystemStatusWidget(data.system)
-                LauncherWidgetKind.AI_STATUS -> AiStatusWidget(data.ai)
-                LauncherWidgetKind.DEVICE_HEALTH -> DeviceHealthWidget(data.system)
-                LauncherWidgetKind.DAY_ROUTINE -> DayRoutineWidget(data.routine, use24Hour, callbacks)
+            CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurface) {
+                WidgetBody(config, data, now, use24Hour, callbacks, onLongPress)
             }
         }
+    }
+}
+
+@Composable
+private fun WidgetBody(config: LauncherWidgetConfig, data: LauncherWidgetData, now: ZonedDateTime, use24Hour: Boolean, callbacks: LauncherWidgetCallbacks, onLongPress: () -> Unit) {
+    when (config.kind) {
+        LauncherWidgetKind.TODO_LIST -> TodoListWidget(config.listName, data, now, use24Hour, callbacks, onLongPress)
+        LauncherWidgetKind.TODAY -> TodayWidget(data, now, use24Hour, callbacks, onLongPress)
+        LauncherWidgetKind.QUICK_ADD -> QuickAddWidget(config.listName, data)
+        LauncherWidgetKind.SYSTEM_STATUS -> SystemStatusWidget(data.system)
+        LauncherWidgetKind.AI_STATUS -> AiStatusWidget(data.ai)
+        LauncherWidgetKind.DEVICE_HEALTH -> DeviceHealthWidget(data.system)
+        LauncherWidgetKind.DAY_ROUTINE -> DayRoutineWidget(data.routine, use24Hour, callbacks)
     }
 }
 

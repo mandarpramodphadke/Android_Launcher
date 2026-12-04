@@ -58,18 +58,86 @@ enum class LauncherWidgetKind(
     }
 }
 
+/** WIDGET_STYLES (1.17): the corners of a launcher widget. */
+enum class WidgetShape(val label: String, val cornerDp: Int) {
+    ROUNDED("Rounded", 24),
+    SOFT("Slightly rounded", 10),
+    SQUARE("Square", 0),
+}
+
+/** WIDGET_STYLES: what is drawn behind a launcher widget. */
+enum class WidgetBackground(val label: String) {
+    /** The theme's surface (as before 1.17). */
+    THEME("Theme"),
+    /** Frosted: a light veil and a fine edge over the wallpaper. */
+    GLASS("Glass"),
+    /** A colour the user picks, at an opacity they pick. */
+    COLOR("Colour"),
+    /** Nothing: the text sits on the wallpaper. */
+    TRANSPARENT("None"),
+}
+
+/** WIDGET_STYLES: one widget's look. [color] is RGB (0xRRGGBB); [opacity] is 10..100 (COLOR only). */
+data class WidgetStyle(
+    val shape: WidgetShape = WidgetShape.ROUNDED,
+    val background: WidgetBackground = WidgetBackground.THEME,
+    val color: Int = DEFAULT_COLOR,
+    val opacity: Int = 90,
+) {
+    val isDefault: Boolean get() = this == WidgetStyle()
+
+    /** "s=SQUARE,b=COLOR,c=1F2933,o=80" (only what differs from the default). */
+    fun encode(): String = buildList {
+        if (shape != WidgetShape.ROUNDED) add("s=${shape.name}")
+        if (background != WidgetBackground.THEME) add("b=${background.name}")
+        if (background == WidgetBackground.COLOR) {
+            add("c=%06X".format(java.util.Locale.ROOT, color and 0xFFFFFF))
+            add("o=${opacity.coerceIn(MIN_OPACITY, 100)}")
+        }
+    }.joinToString(",")
+
+    companion object {
+        const val DEFAULT_COLOR = 0x1F2933
+        const val MIN_OPACITY = 10
+
+        /** Unknown or broken parts fall back to the default, never fail. */
+        fun decode(text: String): WidgetStyle {
+            var style = WidgetStyle()
+            text.split(',').forEach { part ->
+                val key = part.substringBefore('=').trim()
+                val value = part.substringAfter('=', "").trim()
+                style = when (key) {
+                    "s" -> WidgetShape.entries.firstOrNull { it.name == value }?.let { style.copy(shape = it) } ?: style
+                    "b" -> WidgetBackground.entries.firstOrNull { it.name == value }?.let { style.copy(background = it) } ?: style
+                    "c" -> value.toIntOrNull(16)?.takeIf { it in 0..0xFFFFFF }?.let { style.copy(color = it) } ?: style
+                    "o" -> value.toIntOrNull()?.let { style.copy(opacity = it.coerceIn(MIN_OPACITY, 100)) } ?: style
+                    else -> style
+                }
+            }
+            return style
+        }
+    }
+}
+
 /**
  * Settings of one launcher widget. [listName] limits a to-do widget to one list (null = all
- * lists). Stored as "kind" or "kind:list name" in `home_items.launcherWidget`.
+ * lists); [style] is its look (WIDGET_STYLES). Stored in `home_items.launcherWidget` as "kind",
+ * "kind:list name", or with a style "kind~s=SQUARE,b=GLASS:list name" (the style sits before the
+ * first ':' so any list name still works).
  */
-data class LauncherWidgetConfig(val kind: LauncherWidgetKind, val listName: String? = null) {
-    fun encode(): String = listName?.takeIf { it.isNotBlank() }?.let { "${kind.key}:$it" } ?: kind.key
+data class LauncherWidgetConfig(val kind: LauncherWidgetKind, val listName: String? = null, val style: WidgetStyle = WidgetStyle()) {
+    fun encode(): String {
+        val head = if (style.isDefault) kind.key else "${kind.key}~${style.encode()}"
+        return listName?.takeIf { it.isNotBlank() }?.let { "$head:$it" } ?: head
+    }
 
     companion object {
         fun decode(value: String?): LauncherWidgetConfig? {
             if (value.isNullOrBlank()) return null
-            val kind = LauncherWidgetKind.fromKey(value.substringBefore(':')) ?: return null
-            return LauncherWidgetConfig(kind, value.substringAfter(':', "").takeIf { it.isNotBlank() })
+            val head = value.substringBefore(':')
+            val kind = LauncherWidgetKind.fromKey(head.substringBefore('~')) ?: return null
+            val style = head.substringAfter('~', "").takeIf { it.isNotBlank() }?.let(WidgetStyle::decode) ?: WidgetStyle()
+            return LauncherWidgetConfig(kind, value.substringAfter(':', "").takeIf { it.isNotBlank() }, style)
         }
     }
 }

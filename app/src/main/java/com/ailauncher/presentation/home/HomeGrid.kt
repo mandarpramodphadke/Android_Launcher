@@ -21,6 +21,7 @@ import androidx.compose.material.icons.automirrored.rounded.ArrowForward
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.OpenInFull
+import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.Widgets
 import androidx.compose.material3.FilledTonalIconButton
@@ -81,6 +82,7 @@ class HomeGridActions(
     val onWidgetLongPress: (HomeItem) -> Unit,
     /** Options of a launcher widget (which to-do list it shows). */
     val onConfigureWidget: (HomeItem) -> Unit = {},
+    val onStyleWidget: ((HomeItem) -> Unit)? = null,
 )
 
 /** Dragging apps and folders on a page (null when drag and drop is off). */
@@ -201,6 +203,7 @@ fun HomeGrid(
                             } else {
                                 null
                             },
+                            onStyle = actions.onStyleWidget?.takeIf { kind != null }?.let { style -> { style(item) } },
                         )
                     }
                 }
@@ -253,6 +256,8 @@ private fun WidgetEditOverlay(
     minSpanX: Int = 1,
     minSpanY: Int = 1,
     onSettings: (() -> Unit)? = null,
+    /** WIDGET_STYLES: corners and background (launcher widgets only). */
+    onStyle: (() -> Unit)? = null,
 ) {
     val density = LocalDensity.current
     var dragX by remember { mutableFloatStateOf(0f) }
@@ -276,6 +281,9 @@ private fun WidgetEditOverlay(
             FilledTonalIconButton(onClick = onRemove, modifier = Modifier.size(32.dp)) { Icon(Icons.Rounded.Delete, "Remove widget", Modifier.size(18.dp)) }
             if (onSettings != null) {
                 FilledTonalIconButton(onClick = onSettings, modifier = Modifier.size(32.dp)) { Icon(Icons.Rounded.Tune, "Choose a list", Modifier.size(18.dp)) }
+            }
+            if (onStyle != null) {
+                FilledTonalIconButton(onClick = onStyle, modifier = Modifier.size(32.dp)) { Icon(Icons.Rounded.Palette, "Widget style", Modifier.size(18.dp)) }
             }
             FilledTonalIconButton(onClick = onDone, modifier = Modifier.size(32.dp)) { Icon(Icons.Rounded.Check, "Done", Modifier.size(18.dp)) }
             if (item.position.page < pageCount - 1) {

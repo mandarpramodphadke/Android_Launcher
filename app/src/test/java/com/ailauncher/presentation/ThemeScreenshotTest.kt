@@ -107,6 +107,9 @@ import com.ailauncher.domain.model.TodoPriority
 import com.ailauncher.domain.model.ToolInvocation
 import com.ailauncher.domain.model.ToolStatus
 import com.ailauncher.domain.model.UpcomingEvent
+import com.ailauncher.domain.model.WidgetBackground
+import com.ailauncher.domain.model.WidgetShape
+import com.ailauncher.domain.model.WidgetStyle
 import com.ailauncher.domain.search.QuickAnswers
 import com.ailauncher.domain.search.SettingsShortcuts
 import com.ailauncher.domain.system.ModelAdvice
@@ -124,6 +127,9 @@ import com.ailauncher.presentation.chat.ChatMessageUi
 import com.ailauncher.presentation.chat.ChatUiState
 import com.ailauncher.presentation.chat.ToolCardCallbacks
 import com.ailauncher.presentation.components.EngineStatusChip
+import com.ailauncher.presentation.dayroutine.DayRoutineActions
+import com.ailauncher.presentation.dayroutine.DayRoutineContent
+import com.ailauncher.presentation.dayroutine.DayRoutineTab
 import com.ailauncher.presentation.drawer.AlphaSection
 import com.ailauncher.presentation.drawer.CategorySection
 import com.ailauncher.presentation.drawer.DrawerCallbacks
@@ -136,9 +142,6 @@ import com.ailauncher.presentation.home.HomeContent
 import com.ailauncher.presentation.home.HomeUiState
 import com.ailauncher.presentation.home.InstantResults
 import com.ailauncher.presentation.home.LauncherWidgetData
-import com.ailauncher.presentation.dayroutine.DayRoutineActions
-import com.ailauncher.presentation.dayroutine.DayRoutineContent
-import com.ailauncher.presentation.dayroutine.DayRoutineTab
 import com.ailauncher.presentation.hub.FeatureHubContent
 import com.ailauncher.presentation.lab.AndroidLabContent
 import com.ailauncher.presentation.lab.AppInspectorActions
@@ -323,6 +326,46 @@ class ThemeScreenshotTest {
                     Lab(settings(AppTheme.AMOLED)) { LogCenterContent(LabFixture.logs, it, {}, {}, {}, {}, {}) }
                 })
                 add(Shot("lab-environment-colourful-light") { Lab(settings(AppTheme.COLORFUL, ThemeMode.LIGHT)) { SectionsContent(LabFixture.environment, it) } })
+            }
+
+            // 1.17 (full version): widget styles.
+            if (BuildConfig.WIDGET_STYLES) {
+                add(Shot("home-widget-glass-square-material-you") {
+                    Home(
+                        settings(AppTheme.MATERIAL_YOU, ThemeMode.DARK),
+                        DarkWallpaper,
+                        WallpaperTint.Light,
+                        items = DayRoutineFixture.styled(WidgetStyle(WidgetShape.SQUARE, WidgetBackground.GLASS), todo = true),
+                        data = DayRoutineFixture.widgetData,
+                    )
+                })
+                add(Shot("home-widget-colour-soft-classic-light") {
+                    Home(
+                        settings(AppTheme.CLASSIC, ThemeMode.LIGHT),
+                        LightWallpaper,
+                        WallpaperTint.Dark,
+                        items = DayRoutineFixture.styled(WidgetStyle(WidgetShape.SOFT, WidgetBackground.COLOR, 0xE7E0D3, 95), todo = true),
+                        data = DayRoutineFixture.widgetData,
+                    )
+                })
+                add(Shot("home-widget-none-cyber-tech") {
+                    Home(
+                        settings(AppTheme.CYBER_TECH),
+                        DarkWallpaper,
+                        WallpaperTint.Light,
+                        items = DayRoutineFixture.styled(WidgetStyle(WidgetShape.SQUARE, WidgetBackground.TRANSPARENT)),
+                        data = DayRoutineFixture.widgetData,
+                    )
+                })
+                add(Shot("home-widget-colour-navy-graphite") {
+                    Home(
+                        settings(AppTheme.GRAPHITE, ThemeMode.LIGHT),
+                        LightWallpaper,
+                        WallpaperTint.Dark,
+                        items = DayRoutineFixture.styled(WidgetStyle(WidgetShape.SQUARE, WidgetBackground.COLOR, 0x1E3A5F, 100)),
+                        data = DayRoutineFixture.widgetData,
+                    )
+                })
             }
 
             // 1.16 (full version): the daily routine.

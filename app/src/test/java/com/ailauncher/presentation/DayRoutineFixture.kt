@@ -8,6 +8,7 @@ import com.ailauncher.domain.model.HomeItem
 import com.ailauncher.domain.model.HomeItemContent
 import com.ailauncher.domain.model.LauncherWidgetConfig
 import com.ailauncher.domain.model.LauncherWidgetKind
+import com.ailauncher.domain.model.WidgetStyle
 import com.ailauncher.presentation.dayroutine.DayRoutineUi
 import com.ailauncher.presentation.dayroutine.PickedDay
 import com.ailauncher.presentation.home.LauncherWidgetData
@@ -54,7 +55,11 @@ object DayRoutineFixture {
 
     val widgetData = LauncherWidgetData(routine = todayView)
 
-    val homeItems = listOf(
-        HomeItem(1, GridPosition(page = 0, x = 0, y = 2, spanX = 4, spanY = 3), HomeItemContent.LauncherWidget(LauncherWidgetConfig(LauncherWidgetKind.DAY_ROUTINE))),
+    val homeItems = styled(WidgetStyle())
+
+    /** The routine widget in [style], with a square to-do list under it in the same style. */
+    fun styled(style: WidgetStyle, todo: Boolean = false) = listOfNotNull(
+        HomeItem(1, GridPosition(page = 0, x = 0, y = 2, spanX = 4, spanY = 3), HomeItemContent.LauncherWidget(LauncherWidgetConfig(LauncherWidgetKind.DAY_ROUTINE, style = style))),
+        if (todo) HomeItem(2, GridPosition(page = 0, x = 0, y = 5, spanX = 4, spanY = 1), HomeItemContent.LauncherWidget(LauncherWidgetConfig(LauncherWidgetKind.QUICK_ADD, style = style))) else null,
     )
 }
