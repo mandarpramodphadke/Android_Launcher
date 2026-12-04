@@ -71,6 +71,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -99,7 +100,6 @@ import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.time.format.TextStyle
-import java.util.Locale
 import kotlin.math.roundToInt
 
 /*
@@ -386,6 +386,7 @@ private fun StatTile(title: String, value: String, unit: String, modifier: Modif
 @Composable
 internal fun ContributionGrid(weeks: List<List<GridCell?>>, picked: LocalDate?, onPick: (LocalDate?) -> Unit) {
     if (weeks.isEmpty()) return
+    val locale = LocalConfiguration.current.locales[0]
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         val labelWidth = 28.dp
         val gap = 3.dp
@@ -401,7 +402,7 @@ internal fun ContributionGrid(weeks: List<List<GridCell?>>, picked: LocalDate?, 
                         if (month != lastMonth && first != null && first.dayOfMonth <= 7) {
                             // Wider than its week: the label may run over the next columns.
                             Text(
-                                first.month.getDisplayName(TextStyle.SHORT, Locale.getDefault()),
+                                first.month.getDisplayName(TextStyle.SHORT, locale),
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 maxLines = 1,
@@ -418,7 +419,7 @@ internal fun ContributionGrid(weeks: List<List<GridCell?>>, picked: LocalDate?, 
                     Box(Modifier.width(labelWidth)) {
                         if (d % 2 == 0) {
                             Text(
-                                DayOfWeek.MONDAY.plus(d.toLong()).getDisplayName(TextStyle.SHORT, Locale.getDefault()),
+                                DayOfWeek.MONDAY.plus(d.toLong()).getDisplayName(TextStyle.SHORT, locale),
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
