@@ -1114,6 +1114,27 @@ build/host/llm_host_harness --model /path/to/model.gguf app/build/prompt-fixture
 
 ## Verification performed
 
+1.18.0 (full version: design system, signature themes and the theme editor):
+
+- `assembleFullRelease` builds a **22.6 MB APK**, version 1.18.0 (21), signed with the same key,
+  16 KB aligned, with **the same permissions as 1.17.0**. Both versions pass `verify…NoTracking`
+  (225 libraries); the Play version passes `verifyPlayReleasePlayPolicy`. **405 JVM unit tests
+  pass on both versions** (1 JNI host test skipped unless configured). Zero Kotlin compiler
+  warnings, and lint has no notices besides `OldTargetApi`: the toolchain moved to Gradle 9.9.3,
+  Kotlin 2.5.0, Compose BOM 2026.12.00 and Hilt 2.61. Kotlin 2.5's check for ignored results is
+  met with a `bestEffort` helper for the deliberately ignored clean-up calls; Hilt's annotation
+  processor gets Kotlin's 2.5 metadata reader (build time only).
+- New tests: the look of every theme, nullable look fields following the theme, hex parsing,
+  clean-up of out-of-range values, drafts, presets and reset keeping the animation level
+  (`ThemeStudioTest`); all 12 accent swatches readable in every theme, extreme custom accents
+  nudged to readable, every background style, glass over black, white and grey wallpapers, the
+  panel opacity floor, the calmest animation request winning, and dark-by-default themes
+  (`StudioColorsTest`); the theme editor's look stored and removed when default, and broken
+  stored values falling back safely (`SettingsPreferencesTest`). Twenty new screenshots: the four
+  signature themes in dark and light (System info over a wallpaper and the routine history), a
+  custom accent with a deep background and sharp corners, the editor in Studio and in Cyber
+  Minimal, and the Liquid Glass home screen.
+
 1.17.0 (full version: widget styles and the routine timeline):
 
 - `assembleFullRelease` builds a **22.5 MB APK**, version 1.17.0 (20), signed with the same key,
