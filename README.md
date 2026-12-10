@@ -1291,6 +1291,33 @@ build/host/llm_host_harness --model /path/to/model.gguf app/build/prompt-fixture
 
 ## Verification performed
 
+1.22.0 (full version: settings sections, motion levels and dashboard insights):
+
+- `assembleFullRelease` builds a **22.8 MB APK**, version 1.22.0 (25), signed with the same key,
+  16 KB aligned, with **the same permissions as 1.21.0**. Both versions pass `verify…NoTracking`
+  (225 libraries); the Play version passes `verifyPlayReleasePlayPolicy`. **481 JVM unit tests
+  pass on both versions** (1 JNI host test skipped unless configured). Zero Kotlin compiler
+  warnings, and lint has no notices besides `OldTargetApi`. The database is unchanged (version
+  10), and no new network code was added.
+- New tests:
+  - Settings: fourteen sections, each with settings; unique ids and a title on every entry; a
+    section with nothing this build can show is left out; the words people use find the right
+    setting, every word must match, titles rank first, and words split on punctuation
+    (`SettingsCatalogTest`).
+  - Motion: Standard moves without bouncing, Reduced fades instead of moving, Minimal changes
+    things at once, and a calmer level is never slower (`MotionTokensTest`).
+  - Dashboard: a trend compares the newest third of the history with the oldest third and needs
+    enough readings; a status needs a reading; the status levels; AI readings are never shown as
+    zero before they are measured; readings from the engine; the engine's state in words
+    (`DashboardInsightsTest`).
+  - The new drawer options (number of suggestions, label weight, background opacity, opening)
+    round-trip and are clamped (`SettingsPreferencesTest`).
+  - Five new screenshots (dashboard overview with insights, AI performance measured and not yet
+    measured, a hot phone, drawer options), looked at one by one: they caught a status pill
+    centred instead of right-aligned, and "Charging" shown twice on the battery ring.
+- The Compose compiler report (`-PcomposeReports=true`) shows every named restartable composable
+  skippable.
+
 1.21.0 (full version: the daily assistant):
 
 - `assembleFullRelease` builds a **22.7 MB APK**, version 1.21.0 (24), signed with the same key,
