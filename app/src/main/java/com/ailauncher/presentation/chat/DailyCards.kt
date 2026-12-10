@@ -1,11 +1,13 @@
 package com.ailauncher.presentation.chat
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -28,10 +30,10 @@ import androidx.compose.material.icons.rounded.Repeat
 import androidx.compose.material.icons.rounded.Timer
 import androidx.compose.material.icons.rounded.ViewTimeline
 import androidx.compose.material.icons.rounded.WarningAmber
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -93,25 +95,7 @@ internal fun TimelineCard(display: JsonObject, callbacks: ToolCardCallbacks) {
             Text("Rest of today", style = MaterialTheme.typography.labelLarge, modifier = Modifier.semantics { heading() })
             items.forEachIndexed { i, item -> TimelineRow(item, last = i == items.lastIndex) }
         }
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(LauncherTheme.tokens.spacing.s), verticalArrangement = Arrangement.spacedBy(LauncherTheme.tokens.spacing.xs)) {
-            if (display.obj("task") != null) {
-                FilledTonalButton(onClick = { callbacks.onSend(FOCUS_TIMER_REQUEST) }) {
-                    Icon(Icons.Rounded.Timer, null, Modifier.size(18.dp))
-                    Spacer(Modifier.width(LauncherTheme.tokens.spacing.s))
-                    Text("Focus 25 min")
-                }
-            }
-            TextButton(onClick = { callbacks.onOpenPlanner(PlannerTab.TODOS) }) {
-                Icon(Icons.Rounded.Checklist, null, Modifier.size(18.dp))
-                Spacer(Modifier.width(LauncherTheme.tokens.spacing.s))
-                Text("To-dos")
-            }
-            TextButton(onClick = { callbacks.onOpenPlanner(PlannerTab.PLAN) }) {
-                Icon(Icons.Rounded.ViewTimeline, null, Modifier.size(18.dp))
-                Spacer(Modifier.width(LauncherTheme.tokens.spacing.s))
-                Text("Planner")
-            }
-        }
+        CardActions(callbacks, focus = display.obj("task") != null, planner = true)
     }
 }
 
@@ -121,8 +105,9 @@ internal fun WorkModeCard(display: JsonObject, callbacks: ToolCardCallbacks) {
     val tasks = display.objects("tasks")
     Column(verticalArrangement = Arrangement.spacedBy(LauncherTheme.tokens.spacing.s)) {
         display.text("detail")?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
-        display.obj("focus")?.let { TimelineRow(it, last = true) }
+        // What's on now (the routine step) above what comes next.
         display.obj("routine_step")?.let { TimelineRow(it, last = true) }
+        display.obj("focus")?.let { TimelineRow(it, last = true) }
         if (apps.isNotEmpty()) {
             HorizontalDivider()
             Text("Work apps", style = MaterialTheme.typography.labelLarge, modifier = Modifier.semantics { heading() })
@@ -148,18 +133,7 @@ internal fun WorkModeCard(display: JsonObject, callbacks: ToolCardCallbacks) {
                 }
             }
         }
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(LauncherTheme.tokens.spacing.s), verticalArrangement = Arrangement.spacedBy(LauncherTheme.tokens.spacing.xs)) {
-            FilledTonalButton(onClick = { callbacks.onSend(FOCUS_TIMER_REQUEST) }) {
-                Icon(Icons.Rounded.Timer, null, Modifier.size(18.dp))
-                Spacer(Modifier.width(LauncherTheme.tokens.spacing.s))
-                Text("Focus 25 min")
-            }
-            TextButton(onClick = { callbacks.onOpenPlanner(PlannerTab.TODOS) }) {
-                Icon(Icons.Rounded.Checklist, null, Modifier.size(18.dp))
-                Spacer(Modifier.width(LauncherTheme.tokens.spacing.s))
-                Text("To-dos")
-            }
-        }
+        CardActions(callbacks, focus = true, planner = false)
     }
 }
 
@@ -211,6 +185,43 @@ internal fun DeviceCard(display: JsonObject) {
 
 // ------------------------------------------------------------------------------------- parts
 
+/**
+ * The buttons under a daily card: a 25-minute focus timer (sent as a chat request, so it goes through
+ * the usual timer tool), to-dos and the planner. Compact padding keeps all three on one line on a phone.
+ */
+@Composable
+private fun CardActions(callbacks: ToolCardCallbacks, focus: Boolean, planner: Boolean) {
+    val spacing = LauncherTheme.tokens.spacing
+    // Outlined, not tonal: a tonal fill matches the card's own colour in several themes.
+    val focusPadding = PaddingValues(horizontal = spacing.m, vertical = spacing.s)
+    val padding = PaddingValues(horizontal = spacing.s, vertical = spacing.s)
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(spacing.xs), verticalArrangement = Arrangement.spacedBy(spacing.xs)) {
+        if (focus) {
+            OutlinedButton(
+                onClick = { callbacks.onSend(FOCUS_TIMER_REQUEST) },
+                contentPadding = focusPadding,
+                border = BorderStroke(LauncherTheme.tokens.hairline, MaterialTheme.colorScheme.outline),
+            ) {
+                Icon(Icons.Rounded.Timer, null, Modifier.size(ACTION_ICON_SIZE))
+                Spacer(Modifier.width(spacing.xs))
+                Text("Focus 25 min", maxLines = 1)
+            }
+        }
+        TextButton(onClick = { callbacks.onOpenPlanner(PlannerTab.TODOS) }, contentPadding = padding) {
+            Icon(Icons.Rounded.Checklist, null, Modifier.size(ACTION_ICON_SIZE))
+            Spacer(Modifier.width(spacing.xs))
+            Text("To-dos", maxLines = 1)
+        }
+        if (planner) {
+            TextButton(onClick = { callbacks.onOpenPlanner(PlannerTab.PLAN) }, contentPadding = padding) {
+                Icon(Icons.Rounded.ViewTimeline, null, Modifier.size(ACTION_ICON_SIZE))
+                Spacer(Modifier.width(spacing.xs))
+                Text("Planner", maxLines = 1)
+            }
+        }
+    }
+}
+
 /** One item of the day: time, a dot on a line, the title and where it comes from. */
 @Composable
 private fun TimelineRow(item: JsonObject, last: Boolean) {
@@ -242,7 +253,11 @@ private fun TimelineRow(item: JsonObject, last: Boolean) {
             maxLines = 1,
             modifier = Modifier.width(TIME_WIDTH).padding(top = 2.dp),
         )
-        Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(horizontal = LauncherTheme.tokens.spacing.s)) {
+        // A fixed-width dot column keeps the titles lined up whether the dot is the larger "now" dot or not.
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            modifier = Modifier.padding(horizontal = LauncherTheme.tokens.spacing.s).width(DOT_COLUMN_WIDTH),
+        ) {
             Box(
                 Modifier
                     .padding(top = 5.dp)
@@ -337,6 +352,8 @@ private fun workApp(json: JsonObject): UnusedAppEntry? {
 }
 
 private val TIME_WIDTH = 64.dp
+private val DOT_COLUMN_WIDTH = 10.dp
+private val ACTION_ICON_SIZE = 18.dp
 private val DEVICE_LABEL_WIDTH = 96.dp
 private const val WORK_APP_SLOTS = 4
 

@@ -14,6 +14,7 @@ WorkManager, Navigation Compose and Coil. No account, no Google Play services, n
 
 ## Contents
 
+1. [What's new in 1.21: the daily assistant](#whats-new-in-121-the-daily-assistant)
 1. [What's new in 1.20: the widget kit and the widget editor](#whats-new-in-120-the-widget-kit-and-the-widget-editor)
 1. [What's new in 1.19: home layouts and app drawer styles](#whats-new-in-119-home-layouts-and-app-drawer-styles)
 1. [What's new in 1.18: design system, signature themes and the theme editor](#whats-new-in-118-design-system-signature-themes-and-the-theme-editor)
@@ -44,6 +45,50 @@ WorkManager, Navigation Compose and Coil. No account, no Google Play services, n
 8. [Verification performed](#verification-performed)
 9. [Known limitations](#known-limitations)
 10. [Deliverables map](#deliverables-map)
+
+---
+
+## What's new in 1.21: the daily assistant
+
+Full version first (flag `DAILY_ASSISTANT`). Phase 5 of the 2.0 overhaul. Details:
+[docs/DESIGN_SYSTEM.md](docs/DESIGN_SYSTEM.md#daily-assistant-cards-121).
+
+- **"What should I do next?"** (also "what's my next task", "what should I work on now", "plan my
+  next step"): the phone looks at your routine, calendar, planner, reminders, next alarm and
+  to-dos, and answers at once, without waking the model:
+  - In a meeting or a planner block: what it is, until when, and what comes after.
+  - With free time: the to-do to do now (overdue first, then due today, then high priority,
+    then the one waiting longest), why, and how long you have before the next thing. A to-do
+    is suggested only when there are at least 15 minutes, and not during a routine step such as
+    the gym (it is during Work or Study).
+  - Something starting within 15 minutes: get ready for it.
+  - A **timeline card** of the rest of today (calendar, planner, routine, reminders, alarm), with
+    what's on now and what's next marked, your routine's progress, and buttons: **Focus 25 min**
+    (a timer you confirm), **To-dos** and **Planner**.
+- **"Prepare work mode"** (also "start work mode", "get ready for work", "start my workday"): a
+  card with your most used productivity and communication apps (tap to open), your work to-dos
+  (on a Work, Office, Project or Clients list, high priority or due today), the next meeting or
+  planner block, and your routine's work step. If Do Not Disturb is off, a second card offers
+  to turn it on and **asks first**; nothing changes until you confirm.
+- **"Why is my phone slow?"** (also "my phone is so slow", "why does my phone lag?", "make my
+  phone faster"): the 1.12 health check, now with a **device card** of the real readings
+  (battery, temperature, memory, storage, network, time since restart), the problems found and
+  tips. A reading the phone doesn't give is said so, never guessed.
+- **Copy and regenerate**: under the model's replies, **Copy**; under the last one, **Write this
+  answer again**, which asks the model again from the same conversation. Regenerate is not
+  offered when the answer changed something on the phone (an alarm set, an app opened) or came
+  from a quick command, so nothing runs twice.
+- **Suggestions** above the message box: "What should I do next?", "Prepare work mode", "Why is
+  my phone slow?", "Summarize my day", "What did I miss?", "Timer 10 min".
+- **Memories** (Settings ▸ Assistant ▸ Saved memories) now say when each was saved or edited and
+  what it does to answers ("Used when it's relevant", "Always given to the assistant").
+- These requests are worked out on the phone. They are not added to the model's tools, so its
+  prompt, its prefix cache and the existing tool names are unchanged. A follow-up question ("why
+  that one?") goes to the model, which sees the card's summary.
+- Not in 1.21: the model choosing these two tools on its own for other wordings (it would need
+  them in its prompt; on the 1.7B model more tools mean more wrong calls), and editing a to-do
+  from the cards (they open the to-do list instead). See
+  [docs/OVERHAUL_PROGRESS.md](docs/OVERHAUL_PROGRESS.md).
 
 ---
 
@@ -1191,6 +1236,30 @@ build/host/llm_host_harness --model /path/to/model.gguf app/build/prompt-fixture
 ---
 
 ## Verification performed
+
+1.21.0 (full version: the daily assistant):
+
+- `assembleFullRelease` builds a **22.7 MB APK**, version 1.21.0 (24), signed with the same key,
+  16 KB aligned, with **the same permissions as 1.20.0**. Both versions pass `verify…NoTracking`
+  (225 libraries); the Play version passes `verifyPlayReleasePlayPolicy`. **464 JVM unit tests
+  pass on both versions** (1 JNI host test skipped unless configured). Zero Kotlin compiler
+  warnings, and lint has no notices besides `OldTargetApi`.
+- New tests:
+  - The day planner: the event or planner block on now first, a routine step that isn't for
+    working, a to-do only with 15 free minutes (overdue, then due today, then high priority,
+    then the oldest; never one due later), getting ready for what starts within 15 minutes,
+    done and missed items left out of the timeline, and the work apps, to-dos and focus for work
+    mode (`DailyAssistantTest`). The card payloads and the device card's rows (`AssistantCardsTest`).
+  - Wording: the "next step", "work mode" and "slow phone" phrasings reach the right command,
+    short follow-ups ("what now?", "What's next?", "what should I do about it") still go to the model, nothing
+    changes with the flag off, and the model's tool list doesn't grow (`DailyAssistantCommandsTest`).
+  - The agent: the quick commands answer without the model, Do Not Disturb is offered with a
+    confirm card only when it is off, regenerate replaces only the last answer and isn't offered
+    after an action (`DailyAssistantAgentTest`).
+  - Three new screenshots, looked at one by one: they caught titles out of line next to the
+    larger "now" dot, the work step listed under the meeting after it, a third button wrapping to
+    its own line, a tonal button the same colour as the card, and "Check this phone's phone
+    health".
 
 1.20.0 (full version: the widget kit and the widget editor):
 

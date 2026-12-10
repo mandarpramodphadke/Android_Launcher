@@ -1,4 +1,4 @@
-# Design system (1.15 to 1.20)
+# Design system (1.15 to 1.21)
 
 AI Launcher 1.15 (full version first, flag `TECH_UI`) adds technical themes, home layouts,
 dashboard widgets, quick controls, the Feature Hub and a four-step onboarding, built on a small
@@ -355,3 +355,83 @@ read "Edit widget").
 Battery, Today, an accented System status and Device health (Classic light), Up next and System
 status at Minimal, Compact and Expanded (Cyber Minimal, System Terminal), glass with accent
 borders and large text (Liquid Glass), and the editor dark and light (with the colour options).
+
+## Daily assistant cards (1.21)
+
+Full version first, flag `DAILY_ASSISTANT`. Without it the chat, its quick commands and its cards
+are as in 1.20.
+
+### Where the answers come from
+
+| Request | Quick command | Worked out by | Card (`display.kind`) |
+|---|---|---|---|
+| "What should I do next?" | `plan_next_step` | `DailyAssistant.nextStep` | `timeline` |
+| "Prepare work mode" | `prepare_work_mode` | `DailyAssistant.workPlan` | `work_mode`, then a `toggle_setting` confirm card |
+| "Why is my phone slow?" | `get_system_health` (overview) | `HealthReport` (1.12) | `device` |
+
+- `domain/assistant/DailyAssistant.kt` is pure Kotlin: the day (`DayInputs`: routine, calendar
+  events, planner blocks, reminders, next alarm, open to-dos) in, the answer out. Tests check every
+  suggestion against its inputs (`DailyAssistantTest`).
+- `domain/assistant/AssistantCards.kt` turns an answer into the card's payload (`display`, never
+  sent to the model: to-do ids, app component keys, timeline items) and a compact summary for
+  the model (`data`, read when the user asks a follow-up question).
+- `data/actions/DailyAssistantToolExecutor.kt` reads the day on the phone; nothing leaves it.
+- The two new tools are quick commands only. `ToolDefinitions` doesn't list them, so the system
+  prompt and its KV prefix cache are unchanged. `ToolRouter` routes them, so a confirmed or
+  replayed call runs the same way. `ToolCommand.answersItself` keeps the model asleep after them.
+
+### Next step rules
+
+1. An event on now, then a planner block on now: "You're in … until …" and what comes after.
+2. A routine step on now that isn't for working (Wake up, Exercise, Meal, Break, Bed): that step.
+3. Free time of at least 15 minutes (`MIN_FREE_FOR_TASK`) before the next item, or before 21:00
+   with nothing next: a to-do, chosen overdue first, then due today, then high priority, then
+   the one waiting longest (low priority last, and never one due on a later day).
+4. The next item within 15 minutes (`SOON_MINUTES`): get ready for it.
+5. Otherwise the next item and the free time until it, or "Nothing needs you right now".
+
+The timeline shows what is on now and what is still ahead (at most 6), with now and next marked.
+Done and missed items are left out; missed routine steps are counted under it.
+
+### Work mode rules
+
+- Apps: up to 3 of the most launched visible Productivity apps, then Communication apps, at most 4
+  (a fourth Productivity app when there is no Communication app).
+- To-dos: on a list whose name says work (Work, Office, Job, Project, Clients), high priority, or
+  due today, overdue first; at most 5.
+- Focus: the event or planner block on now, else the next one today.
+- Do Not Disturb: when Android says it is off, the agent adds a `toggle_setting` card under the
+  plan, waiting for **Confirm** like any action. When on, the card says so; when Android doesn't
+  say, nothing is offered.
+
+### Cards
+
+- **Timeline**: the reason under the headline, the suggested to-do in a tonal row with why, free
+  time and routine progress in one line, then "Rest of today": time, a dot on a line (filled in
+  the accent colour for now and next), the title and its source with an icon (Calendar,
+  Planner, Routine, Reminder, Alarm). Buttons: Focus 25 min (sends "Set a timer for 25 minutes",
+  which comes back as a timer card to confirm), To-dos, Planner. Focus is an outlined button (a
+  tonal fill matched the card in some themes), and compact padding keeps the three on one line
+  on a phone. The dot column has a fixed width, so titles line up whether the dot is the larger
+  "now" dot or not.
+- **Work mode**: the routine's work step (on now) above the next meeting, four app buttons (icon
+  and label, role Button, "Open Docs"), the work to-dos with High marked, and Focus 25 min and
+  To-dos.
+- **Device**: each reading as a label and value row, the problems with a warning icon, a check
+  line when all is well, and up to 3 tips.
+- Every timeline row and reading is read by TalkBack as one line ("Next, 11:00 AM to 12:00 PM,
+  Design review, Calendar"). Spacing uses the spacing tokens.
+
+### Chat
+
+- **Copy** (under each model reply) and **Write this answer again** (under the last one) sit
+  next to Report. Regenerate removes the last answer and asks again from the same history
+  (`ChatAgent.regenerate`). It is offered only when the reply came from the model, isn't
+  streaming, and nothing in it changed the phone (`ChatAgent.canRegenerate`).
+- The suggestion chips above the message box become the daily ones.
+- Saved memories show "Saved Tue 1 Dec · edited … · Used when it's relevant" (what, why, and
+  what it does to answers) under the category and expiry.
+
+`ThemeScreenshotTest` adds 3 for 1.21: the next-step timeline (Material You dark), work mode with
+the Do Not Disturb confirm card (Classic light), and the phone health card with copy and
+regenerate under the follow-up answer (Cyber Minimal).

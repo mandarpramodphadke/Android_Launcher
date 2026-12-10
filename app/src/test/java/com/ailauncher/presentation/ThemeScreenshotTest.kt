@@ -588,6 +588,14 @@ class ThemeScreenshotTest {
                     )
                 })
             }
+            // 1.21 (full version): the daily assistant's cards, copy and regenerate, the suggestions.
+            if (BuildConfig.DAILY_ASSISTANT) {
+                add(Shot("chat-daily-next-step-material-you") { Chat(settings(AppTheme.MATERIAL_YOU, ThemeMode.DARK), DailyAssistantFixture.nextStep) })
+                add(Shot("chat-daily-work-mode-classic-light") { Chat(settings(AppTheme.CLASSIC, ThemeMode.LIGHT), DailyAssistantFixture.workMode) })
+                add(Shot("chat-daily-phone-slow-cyber-tech") {
+                    Chat(settings(AppTheme.CYBER_TECH), DailyAssistantFixture.phoneSlow, regenerableId = DailyAssistantFixture.REGENERABLE_ID)
+                })
+            }
             add(Shot("settings-theme-picker-light") { Picker(settings(AppTheme.COLORFUL, ThemeMode.LIGHT)) })
             add(Shot("settings-theme-picker-dark") { Picker(settings(AppTheme.NEON, ThemeMode.DARK)) })
         }
@@ -780,7 +788,7 @@ class ThemeScreenshotTest {
 
     /** The assistant screen as the app draws it (top bar, conversation, input with quick actions). */
     @Composable
-    private fun Chat(settings: LauncherSettings, conversation: List<ChatMessageUi>, wallpaper: Boolean = false) {
+    private fun Chat(settings: LauncherSettings, conversation: List<ChatMessageUi>, wallpaper: Boolean = false, regenerableId: Long? = null) {
         AiLauncherTheme(settings) {
             Box(Modifier.fillMaxSize().then(if (wallpaper) Modifier.background(DarkWallpaper) else Modifier)) {
             if (wallpaper) ChatBackdrop(ChatBackground.WALLPAPER, null, null, 0.55f)
@@ -812,7 +820,7 @@ class ThemeScreenshotTest {
                 },
             ) { padding ->
                 ChatMessageList(
-                    state = ChatUiState(messages = conversation, engine = EngineState.Ready(RuntimeInfo, null)),
+                    state = ChatUiState(messages = conversation, engine = EngineState.Ready(RuntimeInfo, null), regenerableId = regenerableId),
                     shared = null,
                     listState = rememberLazyListState(),
                     padding = padding,

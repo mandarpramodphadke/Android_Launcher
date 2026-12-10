@@ -487,7 +487,8 @@ class ToolRouter(private val now: () -> ZonedDateTime = { ZonedDateTime.now() })
         ToolCommand.SortApps -> "Organize apps into smart categories"
         ToolCommand.GetTodayAgenda -> "Check today's schedule"
         ToolCommand.GetDeviceInfo -> "Check this phone's specs"
-        is ToolCommand.GetSystemHealth -> "Check this phone's ${command.topic.label}"
+        is ToolCommand.GetSystemHealth ->
+            if (command.topic == HealthTopic.OVERVIEW) "Check this phone's health" else "Check this phone's ${command.topic.label}"
         is ToolCommand.GetAppDetails -> if (command.aspect == AppAspect.PERMISSIONS) "Check ${command.appName}'s permissions" else "Look up ${command.appName}"
         ToolCommand.GetModelPerformance -> "Check the AI model's performance"
         ToolCommand.PlanNextStep -> "Work out what to do next"

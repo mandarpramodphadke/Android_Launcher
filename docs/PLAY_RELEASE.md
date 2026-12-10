@@ -53,9 +53,20 @@ Google Play doesn't allow, such as all-files access, stay in the full version.
 | 1.18 | Design tokens; Liquid Glass and Studio themes, light versions of Cyber Minimal and System Terminal; theme editor with presets and live preview | `THEME_STUDIO` | Full only: waiting for a phone test (the Cyber Minimal and System Terminal looks need `TECH_UI` too) |
 | 1.19 | Productivity and Technical home layouts (Today, System readout), layout sketches; six app drawer styles, Drawer style page with live preview, drawer order | `DRAWER_STYLES` | Full only: waiting for a phone test (the layouts need `TECH_UI`, Today's routine needs `DAILY_ROUTINE`) |
 | 1.20 | Clock, Battery, Ask AI and Up next widgets; Minimal to Expanded densities that follow the widget's size; widget editor with previews, border, padding, text size, accent, show title/icons/graphs, apply to the group or all | `WIDGET_KIT` | Full only: waiting for a phone test (Battery also needs `TECH_UI`) |
+| 1.21 | "What should I do next?" and "Prepare work mode" worked out on the phone; timeline, work-mode and device cards; Do Not Disturb offered as a confirm card; copy and regenerate; daily suggestions; memory provenance | `DAILY_ASSISTANT` | Full only: waiting for a phone test (the slow-phone phrases and device card need `AI_CORE`, the routine needs `DAILY_ROUTINE`) |
 
 Policy check for 1.17: no new permission and no new data. Widget styles are stored with each
 widget on the phone (and in exported profiles, as part of the home screen).
+
+Policy check for 1.21: no new permission, no network use and no new data. The two new requests
+read what the assistant's tools already read on the phone (calendar events with the calendar
+permission the agenda already asks for, planner blocks, reminders, the next alarm, to-dos, the
+routine, the app list and whether Do Not Disturb is on), and nothing is sent anywhere. Turning
+on Do Not Disturb uses the existing `toggle_setting` action and its confirmation, with the
+existing Do Not Disturb access. Copy puts a reply on the clipboard only when the user taps it.
+Regenerate asks the on-device model again. The suggested to-dos and plans are worked out by fixed
+rules, not generated text, so the AI-generated content rules apply as before (replies can still
+be reported).
 
 Policy check for 1.20: no new permission, no network use and no new data. The Battery widget
 uses the readings the System status widget already takes (battery level, charging, temperature,
