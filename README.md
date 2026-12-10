@@ -14,6 +14,7 @@ WorkManager, Navigation Compose and Coil. No account, no Google Play services, n
 
 ## Contents
 
+1. [What's new in 1.18: design system, signature themes and the theme editor](#whats-new-in-118-design-system-signature-themes-and-the-theme-editor)
 1. [What's new in 1.17: widget styles and the routine timeline](#whats-new-in-117-widget-styles-and-the-routine-timeline)
 1. [What's new in 1.16: daily routine](#whats-new-in-116-daily-routine)
 1. [What's new in 1.15: technical themes, dashboard widgets, quick controls, Feature Hub](#whats-new-in-115-technical-themes-dashboard-widgets-quick-controls-feature-hub)
@@ -41,6 +42,37 @@ WorkManager, Navigation Compose and Coil. No account, no Google Play services, n
 8. [Verification performed](#verification-performed)
 9. [Known limitations](#known-limitations)
 10. [Deliverables map](#deliverables-map)
+
+---
+
+## What's new in 1.18: design system, signature themes and the theme editor
+
+Full version first (flag `THEME_STUDIO`). The first step of the 2.0 overhaul: an audit
+([docs/OVERHAUL_AUDIT.md](docs/OVERHAUL_AUDIT.md)), then one design system for the whole app.
+Details: [docs/DESIGN_SYSTEM.md](docs/DESIGN_SYSTEM.md#design-tokens-signature-themes-and-the-theme-editor-118).
+
+- **Four signature themes**, each with a dark and a light version:
+  - **Cyber Minimal** (was Cyber Tech): graphite, cyan, electric blue and lime, thin lines,
+    technical type.
+  - **Liquid Glass** (new): see-through layers over your wallpaper with fine edges and wallpaper
+    accents (Android 12 and later). Android doesn't let a launcher blur the wallpaper, so the
+    glass is a veil just strong enough to keep text readable on any wallpaper.
+  - **Studio** (new): warm paper or charcoal, a clay accent, serif titles, roomy spacing.
+  - **System Terminal** (was Terminal): terminal green, monospace, sharp corners, compact; now
+    also green on paper.
+- **Theme editor** (Settings ▸ Appearance ▸ Theme editor): a live preview of a home screen and an
+  app screen, presets (the four themes plus Midnight, Paper and Wallpaper), accent and second
+  accent (12 swatches or any hex colour), background (the theme's, tinted or deep), panel
+  opacity, card style (filled, outlined, raised, glass), corners (sharp to rounder), typography
+  (standard, editorial, technical, terminal, condensed), icons, density and animation level. Nothing changes until **Apply**; **Reset look** goes back to the theme's own.
+  Custom colours are nudged until text stays readable. The look is saved with exported profiles.
+- **Design tokens** for spacing, corners, motion, elevation, cards and type. Cards, section
+  titles and corners across System info, the dashboard, the daily routine, the Feature Hub,
+  Settings, the chat and the planner follow the theme's look.
+- **Animation level** (Standard, Reduced, Minimal), joined with Reduce motion and Android's
+  "Remove animations". In 1.18 it controls the home screen's entrance animation (Reduced and
+  Minimal skip it); the other animations move onto the new motion tokens in 1.22.
+- Under the hood: Gradle 9.9.3, Kotlin 2.5.0, Compose BOM 2026.12.00 and Hilt 2.61.
 
 ---
 

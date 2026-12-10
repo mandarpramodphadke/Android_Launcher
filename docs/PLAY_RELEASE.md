@@ -50,9 +50,15 @@ Google Play doesn't allow, such as all-files access, stay in the full version.
 | 1.15 | Technical themes, home layouts and parts, dashboard widgets, quick controls, Feature Hub, onboarding in steps, reduce motion | `TECH_UI` | Full only: waiting for a phone test |
 | 1.16 | Daily routine: weekday and weekend schedules, check-off, contribution grid and streaks, home widget, optional step reminders | `DAILY_ROUTINE` | Full only: waiting for a phone test |
 | 1.17 | Widget styles (corners; theme, glass, colour or no background) and the routine widget as a timeline | `WIDGET_STYLES` | Full only: waiting for a phone test |
+| 1.18 | Design tokens; Liquid Glass and Studio themes, light versions of Cyber Minimal and System Terminal; theme editor with presets and live preview | `THEME_STUDIO` | Full only: waiting for a phone test (the Cyber Minimal and System Terminal looks need `TECH_UI` too) |
 
 Policy check for 1.17: no new permission and no new data. Widget styles are stored with each
 widget on the phone (and in exported profiles, as part of the home screen).
+
+Policy check for 1.18: no new permission, no network use and no new data beyond the look itself
+(colours, card, corner, type, density and animation choices), stored on the phone in DataStore and
+in exported profiles under Appearance. Liquid Glass shows the wallpaper the launcher already shows;
+it does not read the wallpaper's pixels.
 
 Policy check for 1.16: no new permission, and nothing leaves the phone.
 - Schedules, ticks and the history stay in the app's database (out of cloud backup) and in user

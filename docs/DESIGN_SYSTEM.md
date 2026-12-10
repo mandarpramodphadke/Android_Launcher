@@ -1,8 +1,11 @@
-# Design system and technical UI (1.15)
+# Design system (1.15 to 1.18)
 
 AI Launcher 1.15 (full version first, flag `TECH_UI`) adds technical themes, home layouts,
 dashboard widgets, quick controls, the Feature Hub and a four-step onboarding, built on a small
-shared design system. This page describes what is implemented and the rules it follows.
+shared design system. 1.18 (flag `THEME_STUDIO`) turns that into design tokens, adds the four
+signature themes and a live theme editor: see [Design tokens, signature themes and the theme
+editor](#design-tokens-signature-themes-and-the-theme-editor-118). This page describes what is
+implemented and the rules it follows.
 
 ## Principles
 
@@ -124,3 +127,91 @@ anything but the theme's surface, gives the content a colour scheme whose text i
 black — whichever has more contrast on a chosen colour, or the wallpaper's text colour on glass,
 see-through colours and none — and keeps the accent only where it reaches 3:1. `WidgetLookTest`
 checks text (4.5:1) and accent (3:1) on every swatch in every theme.
+
+## Design tokens, signature themes and the theme editor (1.18)
+
+Full version first, flag `THEME_STUDIO`. Without it the app looks exactly as in 1.17.
+
+### Tokens
+
+`presentation/theme/DesignTokens.kt`, read through `LauncherTheme.tokens` (a CompositionLocal set
+by `AiLauncherTheme`):
+
+| Token | Values | Changed by |
+| --- | --- | --- |
+| Spacing | 2, 4, 8, 12, 16, 24, 32 dp (`xxs` to `xxl`) | Density: compact ×0.75, comfortable ×1, spacious ×1.25 |
+| Radii | 4, 8, 12, 16, 24 dp (`xs` to `xl`); Material shapes 4, 8, 12, 16, 28 dp | Corners: sharp ×0.25, soft ×0.6, rounded ×1, rounder ×1.4 |
+| Motion | short, medium, long: 120, 220, 360 ms (Standard); 90, 140, 200 ms without movement (Reduced); none (Minimal) | Animation setting, Reduce motion, Android's "Remove animations" (the calmest one wins) |
+| Elevation | 0, 1, 3, 6 dp | |
+| Hairline | 1 dp | |
+| Cards | filled, outlined, elevated, glass | Card style |
+| Type | standard, editorial (serif titles), technical (monospace labels), terminal (all monospace), condensed | Typography |
+
+Shared pieces built on them (`presentation/components/DesignComponents.kt`): `LauncherCard` (the
+card style at three emphasis levels), `SectionHeading` (follows the type style: uppercase
+monospace for technical, a serif title for editorial), `Hairline` and `TokenGap`. System info,
+the dashboard, the Feature Hub, the daily routine, the metric card and Settings' section titles
+use them; 31 hard-coded corner sizes in 12 screens now use the radius tokens, so a theme's corner
+style reaches the whole app. The motion tokens are in place, but in 1.18 only the home screen's
+entrance animation follows the animation level (Reduced and Minimal skip it); the app's other
+animations move onto the tokens in 1.22. Panels over the wallpaper (drawer, dock, search results, instant
+results) take their opacity from the theme.
+
+### Signature themes
+
+| Theme | Light | Dark | Look |
+| --- | --- | --- | --- |
+| Cyber Minimal (was Cyber Tech) | yes (new) | yes, the default | Graphite, cyan for actions, electric blue and lime; outlined cards, soft corners, technical type |
+| Liquid Glass (new) | yes | yes | See-through layers over the wallpaper with fine edges; wallpaper accents on Android 12 and later; rounder corners |
+| Studio (new) | yes | yes | Warm paper or charcoal, clay accent, serif titles, spacious |
+| System Terminal (was Terminal) | yes (new, green on paper) | yes, the default | Terminal green, outlined cards, sharp corners, all monospace, compact |
+
+Cyber Minimal and System Terminal stay dark when Light or dark is set to System; pick Light to
+see their light version.
+
+Liquid Glass is honest glass: Android only lets a launcher show the wallpaper, not blur it, so
+screens and panels are see-through with a veil just strong enough for text (`StudioColors.minVeil`
+finds the lowest veil that keeps 4.5:1 over a black, a white and a grey wallpaper; the default
+adds 6% to that). Menus, dialogs and sheets stay solid.
+
+### Theme editor
+
+Settings ▸ Appearance ▸ Theme editor, the Feature Hub, or search "theme editor". A live preview
+(a home screen and an app screen over a sample wallpaper) sits above the controls and redraws
+with every change; nothing is saved until **Apply**, and **Discard** or Back (which asks) leaves
+the current look untouched.
+
+- **Presets:** Cyber Minimal, Liquid Glass, Studio, System Terminal, Midnight (true black, deep
+  background, outlined cards), Paper (Studio with a sepia accent, outlined, light) and Wallpaper
+  (Material You). A preset sets the theme and look but keeps your animation choice.
+- **Theme and Light or dark**, as in Settings.
+- **Accent and second accent:** 12 swatches or any hex colour, or the theme's own.
+- **Background:** the theme's, tinted with the accent, or deep (black in dark, white in light).
+- **Panel opacity:** 40–100%, for the drawer, dock and search panels (never below what keeps text
+  readable).
+- **Cards, corners, typography and density:** each "Theme's (…)" by default, or a fixed choice.
+  Typography chips are written in their own font.
+- **Icons:** icon style, and shape and size where `ICON_CUSTOMIZATION` is on.
+- **Animation:** Standard, Reduced or Minimal. Reduced or Minimal also turns on Reduce motion, and
+  switching Reduce motion in Settings sets Reduced or Standard here.
+- **Reset look** returns every look setting to the theme's own (the theme, light or dark, icons
+  and animation stay).
+
+**Contrast guarantees.** `StudioColors` nudges each custom accent lighter or darker until accent
+text reaches 4.5:1 on the screen and on cards, and 3:1 on raised surfaces; the second accent
+reaches 3:1 on the screen. Text on an accent is always pure black or white
+(at least 4.58:1 on any colour). Tinted and deep backgrounds re-check every text colour.
+`StudioColorsTest` checks all 12 swatches in every theme, extreme custom colours, every
+background style, glass over any wallpaper and the panel opacity floor.
+
+**Storage.** One DataStore key, `theme_studio`, holding JSON (`ThemeStudio`): empty fields mean
+"the theme's own", and the key is removed when everything is the default. Unknown or broken values
+fall back to the default (`SettingsPreferencesTest`). Exported profiles carry it as `studio` in
+the Appearance category ([PROFILE_FORMAT.md](PROFILE_FORMAT.md)).
+
+### Screenshots
+
+`ThemeScreenshotTest` adds, for each signature theme in dark and light, System info over a
+wallpaper and the routine history; a custom accent with a deep background and sharp corners; the
+editor in Studio (with the Liquid Glass preset picked) and in Cyber Minimal; and the Liquid Glass
+home screen on a light wallpaper.

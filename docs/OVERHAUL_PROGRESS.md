@@ -9,7 +9,7 @@ Status: **done** (built, tested, in a signed APK), **partial** (some of it done,
 | Phase | Version | Status | Notes |
 |---|---|---|---|
 | 1. Repository audit | 1.18 | done | [OVERHAUL_AUDIT.md](OVERHAUL_AUDIT.md) |
-| 2. Design system and theme editor | 1.18 | pending | |
+| 2. Design system and theme editor | 1.18 | done | Tokens, Cyber Minimal, Liquid Glass, Studio, System Terminal (dark and light), theme editor with presets and live preview, motion levels; [DESIGN_SYSTEM.md](DESIGN_SYSTEM.md#design-tokens-signature-themes-and-the-theme-editor-118) |
 | 3. Home layouts and app drawer | 1.19 | pending | |
 | 4. Widget ecosystem | 1.20 | pending | |
 | 5. Daily AI assistant | 1.21 | pending | |
