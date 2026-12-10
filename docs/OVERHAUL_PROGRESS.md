@@ -1,0 +1,17 @@
+# AI Launcher 2.0 overhaul: progress
+
+Tracks the visual, UX and intelligence overhaul against [OVERHAUL_AUDIT.md](OVERHAUL_AUDIT.md).
+Everything here is in the full app only until the owner has tried it on their phone.
+
+Status: **done** (built, tested, in a signed APK), **partial** (some of it done, the rest listed),
+**pending** (not started).
+
+| Phase | Version | Status | Notes |
+|---|---|---|---|
+| 1. Repository audit | 1.18 | done | [OVERHAUL_AUDIT.md](OVERHAUL_AUDIT.md) |
+| 2. Design system and theme editor | 1.18 | pending | |
+| 3. Home layouts and app drawer | 1.19 | pending | |
+| 4. Widget ecosystem | 1.20 | pending | |
+| 5. Daily AI assistant | 1.21 | pending | |
+| 6. Technical dashboard | 1.22 | pending | |
+| 7. Performance and quality | 1.22 | pending | |
