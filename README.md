@@ -1151,6 +1151,30 @@ build/host/llm_host_harness --model /path/to/model.gguf app/build/prompt-fixture
 
 ## Verification performed
 
+1.19.0 (full version: home layouts and app drawer styles):
+
+- `assembleFullRelease` builds a **22.6 MB APK**, version 1.19.0 (22), signed with the same key,
+  16 KB aligned, with **the same permissions as 1.18.0**. Both versions pass `verify…NoTracking`
+  (225 libraries); the Play version passes `verifyPlayReleasePlayPolicy`. **425 JVM unit tests
+  pass on both versions** (1 JNI host test skipped unless configured). Zero Kotlin compiler
+  warnings, and lint has no notices besides `OldTargetApi`.
+- New tests:
+  - Drawer looks: a drawer from before 1.19 keeps its look, columns follow the style and stay in
+    range, and tabs and the letter index show only where they make sense. Choosing a look keeps
+    the older grid-or-list and column settings in step (`DrawerLookTest`).
+  - Arrangement: stable sorts that keep name order for ties, recently used within 3 days once
+    per app, and new apps limited to the user's own from this week. A restored phone shows no
+    new apps; also the "+N" preview (`DrawerArrangementTest`).
+  - Stored settings: the look stored and round-tripped, nothing extra stored when the older
+    settings say it, the older settings winning when only they changed, and broken or newer
+    values falling back to them (`SettingsPreferencesTest`).
+  - Home parts: the order of Today's items, Next and "all done", times for 12 and 24 hours, a
+    step ending at midnight, reminders tomorrow and later in the week, past alarms left out, an
+    empty day, the readout's four bars and unknown values. Without the flag, the new layouts and
+    parts stay out (`HomePartsTest`).
+  - Thirteen new screenshots: the six drawer styles in six themes, the Drawer style page, the
+    layout sketches, and Productivity and Technical on dark and light wallpapers.
+
 1.18.0 (full version: design system, signature themes and the theme editor):
 
 - `assembleFullRelease` builds a **22.6 MB APK**, version 1.18.0 (21), signed with the same key,
