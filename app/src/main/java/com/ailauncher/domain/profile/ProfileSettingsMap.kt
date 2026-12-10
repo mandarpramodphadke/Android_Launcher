@@ -34,6 +34,7 @@ object ProfileSettingsMap {
         ProfileCategory.APPEARANCE to setOf(
             "themeMode", "appTheme", "minimalMode", "homeTextColor", "homeTextShade", "iconStyle", "use24HourClock", "clockFace", "clockFont",
             "clockShowsBattery", "blurEffects", "wallpaperParallax", "hapticFeedback", "chatBackgroundDim", "mediaControls", "reduceMotion",
+            "studio",
         ),
         ProfileCategory.GESTURES to setOf(
             "doubleTapToLock", "swipeDownForNotifications", "swipeDownAction", "doubleTapAction", "twoFingerSwipeAction", "swipeDownApp", "doubleTapApp", "twoFingerApp",

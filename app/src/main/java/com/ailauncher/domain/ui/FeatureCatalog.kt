@@ -18,7 +18,7 @@ enum class FeatureArea(val title: String) {
 
 /** Where a feature is opened or set up. */
 enum class FeatureDestination {
-    SETTINGS, CHAT, PLANNER, CALENDARS, SEARCH, ROUTINES, MODEL_LAB, SYSTEM_INFO, ANDROID_LAB, PROFILE, PRIVACY_DATA, QUICK_CONTROLS, HOME_LAYOUT, DAY_ROUTINE,
+    SETTINGS, CHAT, PLANNER, CALENDARS, SEARCH, ROUTINES, MODEL_LAB, SYSTEM_INFO, ANDROID_LAB, PROFILE, PRIVACY_DATA, QUICK_CONTROLS, HOME_LAYOUT, DAY_ROUTINE, THEME_STUDIO,
 }
 
 data class Feature(
@@ -40,6 +40,7 @@ object FeatureCatalog {
         Feature("home_layout", FeatureArea.HOME, "Home layout", "Standard, Dashboard or Focus, and which parts of the home screen are shown.", "TECH_UI", FeatureDestination.HOME_LAYOUT),
         Feature("quick_controls", FeatureArea.HOME, "Quick controls", "Flashlight, Do Not Disturb, internet, Bluetooth, volume, display and AI Launcher's own switches in one panel.", "TECH_UI", FeatureDestination.QUICK_CONTROLS),
         Feature("dashboard_widgets", FeatureArea.HOME, "Dashboard widgets", "System status, AI status and device health on the home screen (long-press the home screen ▸ Widgets).", "TECH_UI", FeatureDestination.HOME_LAYOUT),
+        Feature("theme_studio", FeatureArea.HOME, "Theme editor", "Cyber Minimal, Liquid Glass, Studio and System Terminal; your own accents, background, cards, corners, type, motion and density, with a live preview.", "THEME_STUDIO", FeatureDestination.THEME_STUDIO),
         Feature("todo_widgets", FeatureArea.HOME, "To-do widgets", "Your to-dos, today's plan and a quick-add bar on the home screen.", "TODO_WIDGETS", FeatureDestination.PLANNER),
         Feature("drag_and_drop", FeatureArea.HOME, "Drag and drop", "Move apps between pages and onto each other to make folders.", "HOME_DRAG_AND_DROP", FeatureDestination.SETTINGS),
         Feature("smart_folders", FeatureArea.HOME, "Smart folders", "Folders that fill themselves: new apps, most used, unused, a category.", "SMART_FOLDERS", FeatureDestination.SETTINGS),

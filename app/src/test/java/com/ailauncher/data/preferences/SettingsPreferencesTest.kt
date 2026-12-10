@@ -6,9 +6,13 @@ import androidx.datastore.preferences.core.preferencesOf
 import com.ailauncher.domain.model.AppTheme
 import com.ailauncher.domain.model.AssistantProfile
 import com.ailauncher.domain.model.AssistantTone
+import com.ailauncher.domain.model.BackgroundStyle
+import com.ailauncher.domain.model.CardStyle
 import com.ailauncher.domain.model.ChatBackground
 import com.ailauncher.domain.model.ClockFace
 import com.ailauncher.domain.model.ClockFont
+import com.ailauncher.domain.model.CornerStyle
+import com.ailauncher.domain.model.Density
 import com.ailauncher.domain.model.DockStyle
 import com.ailauncher.domain.model.GestureAction
 import com.ailauncher.domain.model.HomeLayout
@@ -18,9 +22,12 @@ import com.ailauncher.domain.model.IconShape
 import com.ailauncher.domain.model.IconStyle
 import com.ailauncher.domain.model.LabelSize
 import com.ailauncher.domain.model.LauncherSettings
+import com.ailauncher.domain.model.MotionLevel
 import com.ailauncher.domain.model.ResponseLength
 import com.ailauncher.domain.model.SpokenReplies
 import com.ailauncher.domain.model.ThemeMode
+import com.ailauncher.domain.model.ThemeStudio
+import com.ailauncher.domain.model.TypeStyle
 import com.google.common.truth.Truth.assertThat
 import org.junit.Test
 
@@ -75,6 +82,40 @@ class SettingsPreferencesTest {
         // A row count outside the choices reads as automatic.
         prefs.writeLauncherSettings(settings.copy(homeRows = 12))
         assertThat(prefs.toLauncherSettings().homeRows).isEqualTo(LauncherSettings.AUTO_ROWS)
+    }
+
+    @Test
+    fun roundTripsTheThemeStudioOf118() {
+        val studio = ThemeStudio(
+            accent = 0x1E88E5,
+            secondaryAccent = 0x84CC16,
+            background = BackgroundStyle.DEEP,
+            surfaceOpacity = 72,
+            cards = CardStyle.GLASS,
+            corners = CornerStyle.SHARP,
+            type = TypeStyle.EDITORIAL,
+            motion = MotionLevel.MINIMAL,
+            density = Density.SPACIOUS,
+        )
+        val settings = LauncherSettings(appTheme = AppTheme.LIQUID_GLASS, studio = studio)
+        val prefs = mutablePreferencesOf().apply { writeLauncherSettings(settings) }
+        assertThat(prefs.toLauncherSettings()).isEqualTo(settings)
+        // Back to the theme's own: the key goes away.
+        prefs.writeLauncherSettings(settings.copy(studio = ThemeStudio()))
+        assertThat(prefs.asMap().keys.map { it.name }).doesNotContain("theme_studio")
+        assertThat(prefs.toLauncherSettings().studio).isEqualTo(ThemeStudio())
+    }
+
+    @Test
+    fun unreadableThemeStudioFallsBackSafely() {
+        assertThat(decodeStudio("not json")).isEqualTo(ThemeStudio())
+        assertThat(decodeStudio(null)).isEqualTo(ThemeStudio())
+        // A newer version's field and value: ignored, the rest kept, values brought into range.
+        val read = decodeStudio("""{"accent":-1,"cards":"HOLOGRAM","corners":"SHARP","surfaceOpacity":5,"sparkle":true}""")
+        assertThat(read.cards).isNull()
+        assertThat(read.corners).isEqualTo(CornerStyle.SHARP)
+        assertThat(read.surfaceOpacity).isEqualTo(ThemeStudio.MIN_OPACITY)
+        assertThat(read.accent).isEqualTo(0xFFFFFF)
     }
 
     @Test

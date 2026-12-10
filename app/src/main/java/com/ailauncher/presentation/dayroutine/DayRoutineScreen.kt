@@ -92,11 +92,15 @@ import com.ailauncher.domain.dayroutine.StepKind
 import com.ailauncher.domain.dayroutine.StepState
 import com.ailauncher.domain.dayroutine.StepView
 import com.ailauncher.domain.ui.StatusLevel
+import com.ailauncher.presentation.components.CardEmphasis
 import com.ailauncher.presentation.components.ConfirmationDialog
 import com.ailauncher.presentation.components.EmptyState
+import com.ailauncher.presentation.components.LauncherCard
+import com.ailauncher.presentation.components.NoPadding
 import com.ailauncher.presentation.components.StatusColors
 import com.ailauncher.presentation.components.ThemedSystemBarIcons
 import com.ailauncher.presentation.system.DashCard
+import com.ailauncher.presentation.theme.LauncherTheme
 import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
@@ -278,7 +282,7 @@ private fun StepRow(view: StepView, use24Hour: Boolean, onToggle: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
     Surface(
         onClick = onToggle,
-        shape = RoundedCornerShape(18.dp),
+        shape = RoundedCornerShape(LauncherTheme.tokens.radii.l),
         color = if (now) scheme.primaryContainer else scheme.surfaceContainerHigh,
         contentColor = if (now) scheme.onPrimaryContainer else scheme.onSurface,
         modifier = Modifier.fillMaxWidth(),
@@ -409,7 +413,7 @@ private fun HistoryTab(ui: DayRoutineUi, padding: PaddingValues, actions: DayRou
 
 @Composable
 private fun StatTile(title: String, value: String, unit: String, modifier: Modifier) {
-    Surface(shape = RoundedCornerShape(18.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh, modifier = modifier.semantics(mergeDescendants = true) { contentDescription = "$title: $value $unit" }) {
+    LauncherCard(contentPadding = NoPadding, emphasis = CardEmphasis.RAISED, modifier = modifier.semantics(mergeDescendants = true) { contentDescription = "$title: $value $unit" }) {
         Column(Modifier.padding(14.dp)) {
             Text(title, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Text(value, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
@@ -542,7 +546,7 @@ private fun SchedulesTab(ui: DayRoutineUi, padding: PaddingValues, actions: DayR
 
 @Composable
 private fun ScheduleCard(schedule: DaySchedule, use24Hour: Boolean, actions: DayRoutineActions) {
-    Surface(onClick = { actions.onEdit(schedule) }, shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surfaceContainer) {
+    LauncherCard(onClick = { actions.onEdit(schedule) }, contentPadding = NoPadding) {
         Column(Modifier.fillMaxWidth().padding(16.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
@@ -648,7 +652,7 @@ internal fun ScheduleEditor(
                         val step = sorted[i]
                         Surface(
                             onClick = { stepEdit = draft.steps.indexOf(step) to step },
-                            shape = RoundedCornerShape(16.dp),
+                            shape = RoundedCornerShape(LauncherTheme.tokens.radii.l),
                             color = MaterialTheme.colorScheme.surfaceContainerHigh,
                         ) {
                             Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {

@@ -67,6 +67,9 @@ import com.ailauncher.domain.system.MemoryPressure
 import com.ailauncher.domain.system.SectionKey
 import com.ailauncher.domain.system.SystemFormat
 import com.ailauncher.domain.system.ThermalAdvice
+import com.ailauncher.presentation.components.LauncherCard
+import com.ailauncher.presentation.components.NoPadding
+import com.ailauncher.presentation.theme.LauncherTheme
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -153,8 +156,8 @@ internal fun DashboardPageContent(
 
 @Composable
 internal fun DashCard(title: String?, icon: ImageVector? = null, content: @Composable ColumnScope.() -> Unit) {
-    Surface(shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surfaceContainer) {
-        Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp)) {
+    LauncherCard(contentPadding = NoPadding) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = LauncherTheme.tokens.spacing.l, vertical = LauncherTheme.tokens.spacing.m + 2.dp)) {
             if (title != null) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     if (icon != null) {

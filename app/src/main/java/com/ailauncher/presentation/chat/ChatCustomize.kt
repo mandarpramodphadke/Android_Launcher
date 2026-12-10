@@ -53,6 +53,7 @@ import com.ailauncher.domain.model.AssistantTone
 import com.ailauncher.domain.model.ChatBackground
 import com.ailauncher.domain.model.ResponseLength
 import com.ailauncher.presentation.components.LauncherTextField
+import com.ailauncher.presentation.theme.LauncherTheme
 
 /** Chat background and the assistant's behaviour, from the chat's top bar. */
 @Composable
@@ -167,7 +168,7 @@ internal fun ChatCustomizeContent(
             placeholder = "e.g. Reply in Hindi when I write in Hindi. Use metric units. I'm a student, keep it simple.",
             lineLimits = TextFieldLineLimits.MultiLine(minHeightInLines = 3, maxHeightInLines = 8),
             keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
-            shape = RoundedCornerShape(20.dp),
+            shape = RoundedCornerShape(LauncherTheme.tokens.radii.l),
             modifier = Modifier.fillMaxWidth(),
         )
         Text(
@@ -189,7 +190,7 @@ internal fun ChatCustomizeContent(
                 style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .background(MaterialTheme.colorScheme.surfaceContainerHighest, RoundedCornerShape(12.dp))
+                    .background(MaterialTheme.colorScheme.surfaceContainerHighest, RoundedCornerShape(LauncherTheme.tokens.radii.m))
                     .padding(12.dp),
             )
         }

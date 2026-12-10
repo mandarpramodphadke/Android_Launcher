@@ -15,6 +15,8 @@ import com.ailauncher.domain.model.GestureAction
 import com.ailauncher.domain.model.HomePart
 import com.ailauncher.domain.model.LauncherSettings
 import com.ailauncher.domain.model.ModelConfig
+import com.ailauncher.domain.model.ThemeStudio
+import kotlinx.serialization.json.Json
 
 // Mapping between DataStore Preferences and the settings models. Pure functions (no Context), so
 // defaults, clamping and migrations are covered by plain JVM unit tests.
@@ -92,6 +94,8 @@ internal object SettingsKeys {
     val HOME_LAYOUT = stringPreferencesKey("home_layout")
     val HOME_PARTS = stringSetPreferencesKey("home_parts")
     val REDUCE_MOTION = booleanPreferencesKey("reduce_motion")
+    /** THEME_STUDIO: the [ThemeStudio] as JSON (one key, so new studio fields need no new keys). */
+    val THEME_STUDIO = stringPreferencesKey("theme_studio")
 
     val CONTEXT_SIZE = intPreferencesKey("model_context_size")
     val THREADS = intPreferencesKey("model_threads")
@@ -189,8 +193,20 @@ internal fun Preferences.toLauncherSettings(): LauncherSettings {
         homeLayout = enumOrDefault(this[SettingsKeys.HOME_LAYOUT], defaults.homeLayout),
         homeParts = this[SettingsKeys.HOME_PARTS]?.mapNotNull { name -> HomePart.entries.firstOrNull { it.name == name } }?.toSet(),
         reduceMotion = this[SettingsKeys.REDUCE_MOTION] ?: defaults.reduceMotion,
+        studio = decodeStudio(this[SettingsKeys.THEME_STUDIO]),
     )
 }
+
+/** Unknown fields (a newer version) are ignored and unknown values fall back to their defaults. */
+private val studioJson = Json {
+    ignoreUnknownKeys = true
+    coerceInputValues = true
+}
+
+internal fun decodeStudio(text: String?): ThemeStudio =
+    text?.let { runCatching { studioJson.decodeFromString(ThemeStudio.serializer(), it) }.getOrNull() }?.cleaned() ?: ThemeStudio()
+
+internal fun encodeStudio(studio: ThemeStudio): String = studioJson.encodeToString(ThemeStudio.serializer(), studio)
 
 internal fun MutablePreferences.writeLauncherSettings(s: LauncherSettings) {
     this[SettingsKeys.ONBOARDING_COMPLETED] = s.onboardingCompleted
@@ -269,6 +285,7 @@ internal fun MutablePreferences.writeLauncherSettings(s: LauncherSettings) {
     val parts = s.homeParts
     if (parts != null) this[SettingsKeys.HOME_PARTS] = parts.mapTo(HashSet()) { it.name } else remove(SettingsKeys.HOME_PARTS)
     this[SettingsKeys.REDUCE_MOTION] = s.reduceMotion
+    if (s.studio.isDefault) remove(SettingsKeys.THEME_STUDIO) else this[SettingsKeys.THEME_STUDIO] = encodeStudio(s.studio.cleaned())
 }
 
 internal fun Preferences.toModelConfig(): ModelConfig {

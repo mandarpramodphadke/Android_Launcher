@@ -64,6 +64,7 @@ import com.ailauncher.presentation.profile.ProfileScreen
 import com.ailauncher.presentation.search.SearchDestination
 import com.ailauncher.presentation.search.SearchScreen
 import com.ailauncher.presentation.settings.SettingsScreen
+import com.ailauncher.presentation.settings.ThemeStudioScreen
 import com.ailauncher.presentation.system.SystemInfoScreen
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
@@ -116,6 +117,7 @@ import kotlinx.serialization.Serializable
 
 /** USER_PROFILE (1.14): what is stored, clearing it, deleting everything. */
 @Serializable data object PrivacyDataRoute
+@Serializable data object ThemeStudioRoute
 
 @Serializable data class SearchRoute(val query: String? = null)
 
@@ -334,7 +336,18 @@ fun LauncherNavHost(
                             null
                         },
                         onOpenFeatureHub = openFeatureHub,
+                        onOpenThemeStudio = if (BuildConfig.THEME_STUDIO) {
+                            { navController.navigate(ThemeStudioRoute) { launchSingleTop = true } }
+                        } else {
+                            null
+                        },
                     )
+                }
+
+                if (BuildConfig.THEME_STUDIO) {
+                    composable<ThemeStudioRoute>(enterTransition = slideFromEnd, popExitTransition = slideToEnd) {
+                        ThemeStudioScreen(onBack = { navController.popBackStack() })
+                    }
                 }
 
                 composable<CalendarsRoute>(enterTransition = slideFromEnd, popExitTransition = slideToEnd) {
@@ -400,6 +413,7 @@ fun LauncherNavHost(
                                         LauncherSettingsIndex.PRIVACY_DATA -> PrivacyDataRoute.takeIf { BuildConfig.USER_PROFILE } ?: SettingsRoute
                                         LauncherSettingsIndex.FEATURE_HUB -> FeatureHubRoute.takeIf { BuildConfig.TECH_UI } ?: SettingsRoute
                                         LauncherSettingsIndex.DAY_ROUTINE -> DayRoutineRoute().takeIf { BuildConfig.DAILY_ROUTINE } ?: PlannerRoute()
+                                        LauncherSettingsIndex.THEME_STUDIO -> ThemeStudioRoute.takeIf { BuildConfig.THEME_STUDIO } ?: SettingsRoute
                                         else -> SettingsRoute
                                     }
                                 }
@@ -428,6 +442,7 @@ fun LauncherNavHost(
                                     FeatureDestination.PRIVACY_DATA -> PrivacyDataRoute.takeIf { BuildConfig.USER_PROFILE }
                                     FeatureDestination.QUICK_CONTROLS -> null
                                     FeatureDestination.DAY_ROUTINE -> DayRoutineRoute().takeIf { BuildConfig.DAILY_ROUTINE }
+                                    FeatureDestination.THEME_STUDIO -> ThemeStudioRoute.takeIf { BuildConfig.THEME_STUDIO }
                                 }
                                 route?.let { navController.navigate(it) { launchSingleTop = true } }
                             },

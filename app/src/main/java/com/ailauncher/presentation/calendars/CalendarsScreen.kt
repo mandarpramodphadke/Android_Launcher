@@ -74,6 +74,7 @@ import com.ailauncher.domain.model.CalendarFeed
 import com.ailauncher.domain.model.DeviceCalendar
 import com.ailauncher.presentation.components.LauncherTextField
 import com.ailauncher.presentation.components.ThemedSystemBarIcons
+import com.ailauncher.presentation.theme.LauncherTheme
 
 /**
  * Which calendars the assistant, planner and Today widget read: every calendar on the phone
@@ -211,7 +212,7 @@ internal fun CalendarsContent(
                         Row(
                             Modifier
                                 .fillMaxWidth()
-                                .clip(RoundedCornerShape(12.dp))
+                                .clip(RoundedCornerShape(LauncherTheme.tokens.radii.m))
                                 .clickable(role = Role.Checkbox) { onShown(calendar, !shown) }
                                 .padding(vertical = 2.dp),
                             verticalAlignment = Alignment.CenterVertically,
@@ -227,7 +228,7 @@ internal fun CalendarsContent(
                     val target = state.deviceCalendars.firstOrNull { it.id == state.reminderCalendarId }
                     Surface(
                         onClick = onPickReminderCalendar,
-                        shape = RoundedCornerShape(16.dp),
+                        shape = RoundedCornerShape(LauncherTheme.tokens.radii.l),
                         color = MaterialTheme.colorScheme.surfaceContainerHigh,
                         modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
                     ) {
@@ -292,7 +293,7 @@ private fun ColorDot(argb: Int) {
 
 @Composable
 private fun InfoCard(text: String, action: String? = null, onAction: () -> Unit = {}) {
-    Surface(shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.secondaryContainer, contentColor = MaterialTheme.colorScheme.onSecondaryContainer, modifier = Modifier.fillMaxWidth()) {
+    Surface(shape = RoundedCornerShape(LauncherTheme.tokens.radii.l), color = MaterialTheme.colorScheme.secondaryContainer, contentColor = MaterialTheme.colorScheme.onSecondaryContainer, modifier = Modifier.fillMaxWidth()) {
         Row(Modifier.padding(14.dp), verticalAlignment = Alignment.Top) {
             Icon(Icons.Rounded.Info, null, Modifier.size(20.dp))
             Spacer(Modifier.width(10.dp))
@@ -308,7 +309,7 @@ private fun InfoCard(text: String, action: String? = null, onAction: () -> Unit 
 
 @Composable
 private fun FeedRow(feed: CalendarFeed, working: Boolean, onRefresh: () -> Unit, onRemove: () -> Unit) {
-    Surface(shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surfaceContainer, modifier = Modifier.fillMaxWidth()) {
+    Surface(shape = RoundedCornerShape(LauncherTheme.tokens.radii.l), color = MaterialTheme.colorScheme.surfaceContainer, modifier = Modifier.fillMaxWidth()) {
         Row(Modifier.padding(start = 14.dp, end = 4.dp, top = 10.dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
             ColorDot(feed.colorArgb)
             Spacer(Modifier.width(12.dp))
@@ -394,7 +395,7 @@ private fun ChoiceRow(title: String, subtitle: String, selected: Boolean, onClic
     Row(
         Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
+            .clip(RoundedCornerShape(LauncherTheme.tokens.radii.m))
             .selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
             .padding(vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,

@@ -62,8 +62,8 @@ android {
         applicationId = "com.ailauncher"
         minSdk = libs.versions.minSdk.get().toInt()
         targetSdk = libs.versions.targetSdk.get().toInt()
-        versionCode = 20
-        versionName = "1.17.0"
+        versionCode = 21
+        versionName = "1.18.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables.useSupportLibrary = true
@@ -171,6 +171,7 @@ android {
             buildConfigField("boolean", "TECH_UI", "true")
             buildConfigField("boolean", "DAILY_ROUTINE", "true")
             buildConfigField("boolean", "WIDGET_STYLES", "true")
+        buildConfigField("boolean", "THEME_STUDIO", "true")
         }
         create("play") {
             dimension = "distribution"
@@ -205,6 +206,7 @@ android {
             buildConfigField("boolean", "TECH_UI", "false")
             buildConfigField("boolean", "DAILY_ROUTINE", "false")
             buildConfigField("boolean", "WIDGET_STYLES", "false")
+        buildConfigField("boolean", "THEME_STUDIO", "false")
         }
     }
 

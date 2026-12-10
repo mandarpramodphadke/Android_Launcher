@@ -53,6 +53,7 @@ import com.ailauncher.domain.ai.ToggleState
 import com.ailauncher.domain.model.EngineState
 import com.ailauncher.domain.model.ThemeMode
 import com.ailauncher.domain.repository.SettingsRepository
+import com.ailauncher.presentation.theme.LauncherTheme
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -242,7 +243,7 @@ private fun QuickTileView(tile: QuickTile, modifier: Modifier) {
     val scheme = MaterialTheme.colorScheme
     Surface(
         onClick = tile.onClick,
-        shape = RoundedCornerShape(20.dp),
+        shape = RoundedCornerShape(LauncherTheme.tokens.radii.l),
         color = if (on) scheme.primaryContainer else scheme.surfaceContainerHigh,
         contentColor = if (on) scheme.onPrimaryContainer else scheme.onSurface,
         modifier = modifier.semantics {

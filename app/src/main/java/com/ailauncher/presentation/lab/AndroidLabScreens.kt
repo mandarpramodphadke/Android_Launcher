@@ -88,6 +88,7 @@ import com.ailauncher.presentation.system.CardSwitch
 import com.ailauncher.presentation.system.DashCard
 import com.ailauncher.presentation.system.Footnote
 import com.ailauncher.presentation.system.InfoRow
+import com.ailauncher.presentation.theme.LauncherTheme
 import kotlinx.coroutines.launch
 
 /*
@@ -180,7 +181,7 @@ internal fun AndroidLabContent(padding: PaddingValues, onOpen: (LabPage) -> Unit
         }
         items(LabPage.entries.filter { it.available }, key = { it.name }) { page ->
             Surface(
-                shape = RoundedCornerShape(24.dp),
+                shape = RoundedCornerShape(LauncherTheme.tokens.radii.xl),
                 color = MaterialTheme.colorScheme.surfaceContainer,
                 modifier = Modifier.fillMaxWidth().clickable { onOpen(page) },
             ) {
@@ -275,7 +276,7 @@ internal fun AppListContent(state: AppListUi, padding: PaddingValues, onQuery: (
         }
         items(state.apps, key = { it.packageName }) { app ->
             Surface(
-                shape = RoundedCornerShape(16.dp),
+                shape = RoundedCornerShape(LauncherTheme.tokens.radii.l),
                 color = MaterialTheme.colorScheme.surfaceContainer,
                 modifier = Modifier.fillMaxWidth().clickable { onOpenApp(app.packageName) },
             ) {
@@ -559,7 +560,7 @@ private fun LogRow(entry: LogEntry) {
         LogLevel.WARN -> MaterialTheme.colorScheme.tertiary
         else -> MaterialTheme.colorScheme.onSurfaceVariant
     }
-    Surface(shape = RoundedCornerShape(14.dp), color = MaterialTheme.colorScheme.surfaceContainer, modifier = Modifier.fillMaxWidth()) {
+    Surface(shape = RoundedCornerShape(LauncherTheme.tokens.radii.m), color = MaterialTheme.colorScheme.surfaceContainer, modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(horizontal = 14.dp, vertical = 8.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(entry.level.label.uppercase(), style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = color)

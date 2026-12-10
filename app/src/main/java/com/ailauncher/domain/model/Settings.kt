@@ -13,9 +13,13 @@ enum class DrawerLayout { GRID, LIST }
 @Serializable
 enum class DrawerTab { ALPHABETICAL, CATEGORIES, FOLDERS }
 
-/** Colour themes. [supportsLight] is false for themes that are always dark. */
+/**
+ * Colour themes. [supportsLight] is false for themes that are always dark. [darkByDefault] themes
+ * (THEME_STUDIO) have a light variant but are dark when the theme mode follows the system; only an
+ * explicit "Light" shows their light variant.
+ */
 @Serializable
-enum class AppTheme(val supportsLight: Boolean) {
+enum class AppTheme(val supportsLight: Boolean, val darkByDefault: Boolean = false) {
     /** Colours extracted from the wallpaper (Android 12+), Classic on older versions. */
     MATERIAL_YOU(true),
     CLASSIC(true),
@@ -29,25 +33,38 @@ enum class AppTheme(val supportsLight: Boolean) {
     MONOCHROME(true),
 
     // TECH_UI (1.15): technical themes. Colour stands for state (good, warning, problem), not decoration.
-    /** Deep navy with teal for actions and sky blue and amber for state. Always dark. */
-    CYBER_TECH(false),
+    /**
+     * "Cyber Minimal": graphite and black with cyan, electric blue and lime. Dark unless the user
+     * picks Light (THEME_STUDIO added the light variant; before 1.18 it was navy and always dark).
+     */
+    CYBER_TECH(true, darkByDefault = true),
     /** Graphite surfaces; green, amber and red mean good, warning and problem. */
     SYSTEM_MONITOR(true),
     /** Deep violet surfaces with lavender and cyan accents. */
     AI_CORE(true),
-    /** Near-black with terminal-green text and monospace type. Always dark. */
-    TERMINAL(false),
+    /** "System Terminal": near-black, terminal green and monospace type; a paper variant in Light (1.18). */
+    TERMINAL(true, darkByDefault = true),
     /** Neutral greys and one calm blue accent. */
     GRAPHITE(true),
     /** True black everywhere, dimmed text and one muted accent, for OLED screens at night. Always dark. */
     AMOLED_PRO(false),
+
+    // THEME_STUDIO (1.18)
+    /** Translucent layers over the wallpaper, fine edges and wallpaper colours where Android offers them. */
+    LIQUID_GLASS(true),
+    /** Neutral, spacious and editorial: serif headings, one considered accent, few outlines. */
+    STUDIO(true),
     ;
 
     /** TECH_UI: the technical themes (the other versions show the Classic colours instead). */
     val technical: Boolean get() = this in TECHNICAL
 
+    /** THEME_STUDIO: the 1.18 themes (the other versions show the Classic colours instead). */
+    val studio: Boolean get() = this in STUDIO_THEMES
+
     companion object {
         val TECHNICAL = setOf(CYBER_TECH, SYSTEM_MONITOR, AI_CORE, TERMINAL, GRAPHITE, AMOLED_PRO)
+        val STUDIO_THEMES = setOf(LIQUID_GLASS, STUDIO)
     }
 }
 
@@ -277,6 +294,8 @@ data class LauncherSettings(
     val homeParts: Set<HomePart>? = null,
     /** TECH_UI: fewer animations (also when Android's animations are off). */
     val reduceMotion: Boolean = false,
+    /** THEME_STUDIO: accents, background, panels, cards, corners, type, motion and density. */
+    val studio: ThemeStudio = ThemeStudio(),
 ) {
     /** TECH_UI: the home screen parts to show. */
     fun visibleHomeParts(): Set<HomePart> = homeParts ?: homeLayout.parts

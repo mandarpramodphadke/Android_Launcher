@@ -828,7 +828,7 @@ fun LauncherHomeScreen(
                     .offset(y = 120.dp)
                     .fillMaxWidth()
                     .height(120.dp)
-                    .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.97f)),
+                    .background(MaterialTheme.colorScheme.surface.copy(alpha = style.panelAlpha(0.97f))),
             )
             DrawerContent(
                 state = drawerUi,

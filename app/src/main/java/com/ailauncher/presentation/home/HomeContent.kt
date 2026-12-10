@@ -632,7 +632,7 @@ private fun DockBar(
         dropHere -> scheme.primaryContainer.copy(alpha = 0.92f) to BorderStroke(2.dp, scheme.primary)
         dockStyle == DockStyle.GLASS -> scheme.surface.copy(alpha = 0.3f) to BorderStroke(1.dp, Color.White.copy(alpha = if (LocalLauncherStyle.current.dark) 0.16f else 0.45f))
         dockStyle == DockStyle.NONE -> Color.Transparent to null
-        else -> scheme.surface.copy(alpha = 0.74f) to themedOutline()
+        else -> scheme.surface.copy(alpha = LocalLauncherStyle.current.panelAlpha(0.74f)) to themedOutline()
     }
     Surface(
         shape = RoundedCornerShape(28.dp),
@@ -691,7 +691,7 @@ private fun DockIcons(state: HomeUiState, callbacks: HomeCallbacks) {
 private fun SearchResultsRow(apps: List<AppInfo>, callbacks: HomeCallbacks) {
     Surface(
         shape = RoundedCornerShape(24.dp),
-        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.92f),
+        color = MaterialTheme.colorScheme.surface.copy(alpha = LocalLauncherStyle.current.panelAlpha(0.92f)),
         contentColor = MaterialTheme.colorScheme.onSurface,
         border = themedOutline(),
         modifier = Modifier.fillMaxWidth(),

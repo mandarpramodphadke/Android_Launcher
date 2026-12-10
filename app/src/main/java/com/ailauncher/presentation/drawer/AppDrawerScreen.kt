@@ -137,7 +137,7 @@ internal fun DrawerContent(
     val layout = if (minimal) DrawerLayout.LIST else state.layout
     val effective = state.copy(layout = layout)
     Surface(
-        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.97f),
+        color = MaterialTheme.colorScheme.surface.copy(alpha = LocalLauncherStyle.current.panelAlpha(0.97f)),
         // Explicit: Material can't infer a content colour for a translucent surface (it fell back to black).
         contentColor = MaterialTheme.colorScheme.onSurface,
         shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),

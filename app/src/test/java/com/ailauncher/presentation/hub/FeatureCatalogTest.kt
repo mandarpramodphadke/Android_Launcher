@@ -6,6 +6,7 @@ import com.ailauncher.domain.model.AppTheme
 import com.ailauncher.domain.model.HomeLayout
 import com.ailauncher.domain.model.HomePart
 import com.ailauncher.domain.model.LauncherSettings
+import com.ailauncher.domain.model.look
 import com.ailauncher.domain.ui.FeatureCatalog
 import com.ailauncher.domain.ui.FeatureDestination
 import com.ailauncher.presentation.theme.effectiveTheme
@@ -60,7 +61,7 @@ class FeatureCatalogTest {
             assertThat(effectiveTheme(theme, techUi = false)).isEqualTo(AppTheme.CLASSIC)
         }
         assertThat(effectiveTheme(AppTheme.NEON, techUi = false)).isEqualTo(AppTheme.NEON)
-        assertThat(typographyFor(AppTheme.TERMINAL).bodyMedium.fontFamily).isEqualTo(FontFamily.Monospace)
-        assertThat(typographyFor(AppTheme.GRAPHITE).bodyMedium.fontFamily).isNotEqualTo(FontFamily.Monospace)
+        assertThat(typographyFor(AppTheme.TERMINAL.look.type).bodyMedium.fontFamily).isEqualTo(FontFamily.Monospace)
+        assertThat(typographyFor(AppTheme.GRAPHITE.look.type).bodyMedium.fontFamily).isNotEqualTo(FontFamily.Monospace)
     }
 }

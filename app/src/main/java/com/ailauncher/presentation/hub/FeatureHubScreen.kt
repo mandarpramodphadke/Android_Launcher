@@ -27,10 +27,9 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
-import com.ailauncher.presentation.quick.QuickControlsSheet
-import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -39,10 +38,15 @@ import com.ailauncher.domain.ui.Feature
 import com.ailauncher.domain.ui.FeatureCatalog
 import com.ailauncher.domain.ui.FeatureDestination
 import com.ailauncher.domain.ui.StatusLevel
+import com.ailauncher.presentation.components.CardEmphasis
 import com.ailauncher.presentation.components.EmptyState
+import com.ailauncher.presentation.components.LauncherCard
 import com.ailauncher.presentation.components.LauncherTextField
+import com.ailauncher.presentation.components.NoPadding
 import com.ailauncher.presentation.components.SystemStatusIndicator
 import com.ailauncher.presentation.components.ThemedSystemBarIcons
+import com.ailauncher.presentation.quick.QuickControlsSheet
+import com.ailauncher.presentation.theme.LauncherTheme
 
 /*
  * TECH_UI (1.15): the Feature Hub. Everything AI Launcher can do, by area, whether this version
@@ -75,6 +79,7 @@ internal fun flagOn(flag: String): Boolean? = when (flag) {
     "USER_PROFILE" -> BuildConfig.USER_PROFILE
     "TECH_UI" -> BuildConfig.TECH_UI
     "DAILY_ROUTINE" -> BuildConfig.DAILY_ROUTINE
+    "THEME_STUDIO" -> BuildConfig.THEME_STUDIO
     else -> null
 }
 
@@ -132,7 +137,7 @@ internal fun FeatureHubContent(query: TextFieldState, padding: PaddingValues, on
 @Composable
 private fun FeatureRow(feature: Feature, onOpen: (FeatureDestination) -> Unit) {
     val available = feature.available()
-    Surface(shape = RoundedCornerShape(18.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh, modifier = Modifier.fillMaxWidth()) {
+    LauncherCard(contentPadding = NoPadding, emphasis = CardEmphasis.RAISED, modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(start = 14.dp, end = 6.dp, top = 12.dp, bottom = 6.dp)) {
             Text(feature.title, style = MaterialTheme.typography.titleSmall)
             Text(feature.description, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 2.dp, end = 8.dp))

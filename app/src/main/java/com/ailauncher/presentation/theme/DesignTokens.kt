@@ -1,0 +1,198 @@
+package com.ailauncher.presentation.theme
+
+import android.graphics.Typeface
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.FiniteAnimationSpec
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Shapes
+import androidx.compose.material3.Typography
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.ReadOnlyComposable
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
+import com.ailauncher.domain.model.CardStyle
+import com.ailauncher.domain.model.CornerStyle
+import com.ailauncher.domain.model.Density
+import com.ailauncher.domain.model.MotionLevel
+import com.ailauncher.domain.model.ThemeLook
+import com.ailauncher.domain.model.TypeStyle
+
+/*
+ * THEME_STUDIO (1.18): the design tokens. Screens take spacing, corners, motion and card treatment
+ * from here instead of choosing their own numbers, so a theme or the theme editor changes them all
+ * at once. See docs/DESIGN_SYSTEM.md.
+ */
+
+/** The spacing scale (a 4 dp rhythm), multiplied by the density. */
+@Immutable
+data class Spacing(
+    val xxs: Dp = 2.dp,
+    val xs: Dp = 4.dp,
+    val s: Dp = 8.dp,
+    val m: Dp = 12.dp,
+    val l: Dp = 16.dp,
+    val xl: Dp = 24.dp,
+    val xxl: Dp = 32.dp,
+) {
+    companion object {
+        fun scaled(scale: Float): Spacing = Spacing(
+            xxs = 2.dp,
+            xs = (4 * scale).dp,
+            s = (8 * scale).dp,
+            m = (12 * scale).dp,
+            l = (16 * scale).dp,
+            xl = (24 * scale).dp,
+            xxl = (32 * scale).dp,
+        )
+    }
+}
+
+/** The corner scale, multiplied by the corner style. Chips and pills keep their own full rounding. */
+@Immutable
+data class Radii(
+    val xs: Dp = 4.dp,
+    val s: Dp = 8.dp,
+    val m: Dp = 12.dp,
+    val l: Dp = 16.dp,
+    val xl: Dp = 24.dp,
+) {
+    companion object {
+        fun scaled(scale: Float): Radii = Radii((4 * scale).dp, (8 * scale).dp, (12 * scale).dp, (16 * scale).dp, (24 * scale).dp)
+    }
+}
+
+/** Durations and curves for each [MotionLevel]; Minimal is instant. */
+@Immutable
+data class MotionTokens(val level: MotionLevel = MotionLevel.STANDARD) {
+    val short: Int get() = when (level) { MotionLevel.STANDARD -> 120; MotionLevel.REDUCED -> 90; MotionLevel.MINIMAL -> 0 }
+    val medium: Int get() = when (level) { MotionLevel.STANDARD -> 220; MotionLevel.REDUCED -> 140; MotionLevel.MINIMAL -> 0 }
+    val long: Int get() = when (level) { MotionLevel.STANDARD -> 360; MotionLevel.REDUCED -> 200; MotionLevel.MINIMAL -> 0 }
+
+    /** Slides, scale and springs only at Standard; the other levels fade or cut. */
+    val movement: Boolean get() = level == MotionLevel.STANDARD
+
+    fun <T> standard(): FiniteAnimationSpec<T> = if (medium == 0) snap() else tween(medium, easing = FastOutSlowInEasing)
+    fun <T> quick(): FiniteAnimationSpec<T> = if (short == 0) snap() else tween(short, easing = FastOutSlowInEasing)
+
+    /** A gentle spring at Standard, a short tween otherwise (never a bounce). */
+    fun <T> settle(): FiniteAnimationSpec<T> = when (level) {
+        MotionLevel.STANDARD -> spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMediumLow)
+        MotionLevel.REDUCED -> tween(short)
+        MotionLevel.MINIMAL -> snap()
+    }
+}
+
+/** Elevation steps; Material's tonal elevation does the rest. */
+object Elevation {
+    val none: Dp = 0.dp
+    val low: Dp = 1.dp
+    val mid: Dp = 3.dp
+    val high: Dp = 6.dp
+}
+
+/** Everything a component needs to draw itself in the current look. */
+@Immutable
+data class DesignTokens(
+    val spacing: Spacing = Spacing(),
+    val radii: Radii = Radii(),
+    val motion: MotionTokens = MotionTokens(),
+    val cards: CardStyle = CardStyle.FILLED,
+    val type: TypeStyle = TypeStyle.STANDARD,
+    val density: Density = Density.COMFORTABLE,
+    val corners: CornerStyle = CornerStyle.ROUNDED,
+    /** Hairline separators and outlines. */
+    val hairline: Dp = 1.dp,
+) {
+    companion object {
+        fun of(look: ThemeLook, motion: MotionLevel): DesignTokens = DesignTokens(
+            spacing = Spacing.scaled(look.density.scale),
+            radii = Radii.scaled(look.corners.scale),
+            motion = MotionTokens(motion),
+            cards = look.cards,
+            type = look.type,
+            density = look.density,
+            corners = look.corners,
+        )
+    }
+}
+
+val LocalTokens = staticCompositionLocalOf { DesignTokens() }
+
+/** `LauncherTheme.tokens.spacing.l` and so on, next to MaterialTheme. */
+object LauncherTheme {
+    val tokens: DesignTokens
+        @Composable @ReadOnlyComposable
+        get() = LocalTokens.current
+}
+
+/** Material's shape scale for a corner style (dialogs, cards, menus, text fields). */
+fun shapesFor(corners: CornerStyle): Shapes {
+    val k = corners.scale
+    return Shapes(
+        extraSmall = RoundedCornerShape((4 * k).dp),
+        small = RoundedCornerShape((8 * k).dp),
+        medium = RoundedCornerShape((12 * k).dp),
+        large = RoundedCornerShape((16 * k).dp),
+        extraLarge = RoundedCornerShape((28 * k).dp),
+    )
+}
+
+/** The type scale for a [TypeStyle]. Only Android's own font families: nothing is downloaded. */
+fun typographyFor(type: TypeStyle): Typography = when (type) {
+    TypeStyle.STANDARD -> Typography()
+    TypeStyle.MONO -> monospaceTypography
+    TypeStyle.TECHNICAL -> technicalTypography
+    TypeStyle.EDITORIAL -> editorialTypography
+    TypeStyle.CONDENSED -> condensedTypography
+}
+
+private fun Typography.map(
+    display: (TextStyle) -> TextStyle = { it },
+    title: (TextStyle) -> TextStyle = { it },
+    body: (TextStyle) -> TextStyle = { it },
+    label: (TextStyle) -> TextStyle = { it },
+): Typography = copy(
+    displayLarge = display(displayLarge), displayMedium = display(displayMedium), displaySmall = display(displaySmall),
+    headlineLarge = display(headlineLarge), headlineMedium = display(headlineMedium), headlineSmall = display(headlineSmall),
+    titleLarge = title(titleLarge), titleMedium = title(titleMedium), titleSmall = title(titleSmall),
+    bodyLarge = body(bodyLarge), bodyMedium = body(bodyMedium), bodySmall = body(bodySmall),
+    labelLarge = label(labelLarge), labelMedium = label(labelMedium), labelSmall = label(labelSmall),
+)
+
+private val monospaceTypography: Typography by lazy {
+    val mono: (TextStyle) -> TextStyle = { it.copy(fontFamily = FontFamily.Monospace) }
+    Typography().map(mono, mono, mono, mono)
+}
+
+/** Technical: sans-serif text, monospace labels and figures (status lines, metrics, chips). */
+private val technicalTypography: Typography by lazy {
+    Typography().map(
+        display = { it.copy(fontWeight = FontWeight.Light) },
+        label = { it.copy(fontFamily = FontFamily.Monospace, letterSpacing = 0.02.em) },
+    )
+}
+
+/** Editorial: serif display and titles, roomy line height for reading. */
+private val editorialTypography: Typography by lazy {
+    Typography().map(
+        display = { it.copy(fontFamily = FontFamily.Serif, fontWeight = FontWeight.Normal) },
+        title = { it.copy(fontFamily = FontFamily.Serif, fontWeight = FontWeight.Medium) },
+        body = { it.copy(lineHeight = it.lineHeight * 1.08f) },
+    )
+}
+
+private val condensedTypography: Typography by lazy {
+    val condensed = FontFamily(Typeface.create("sans-serif-condensed", Typeface.NORMAL))
+    val apply: (TextStyle) -> TextStyle = { it.copy(fontFamily = condensed) }
+    Typography().map(apply, apply, apply, apply)
+}

@@ -101,6 +101,7 @@ import com.ailauncher.domain.model.TodoPriority
 import com.ailauncher.presentation.components.LauncherTextField
 import com.ailauncher.presentation.components.OnResume
 import com.ailauncher.presentation.components.ThemedSystemBarIcons
+import com.ailauncher.presentation.theme.LauncherTheme
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -282,7 +283,7 @@ private fun DayPlan(
         }
         state.allDayEvents.forEach { event ->
             item(key = "allday-${event.title}-${event.startMillis}") {
-                Surface(shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.tertiaryContainer, modifier = Modifier.fillMaxWidth()) {
+                Surface(shape = RoundedCornerShape(LauncherTheme.tokens.radii.m), color = MaterialTheme.colorScheme.tertiaryContainer, modifier = Modifier.fillMaxWidth()) {
                     Row(Modifier.padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                         Icon(Icons.Rounded.Event, null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onTertiaryContainer)
                         Spacer(Modifier.width(8.dp))
@@ -343,7 +344,7 @@ private fun TimelineRow(
                 }
             }
         }
-        is TimelineEntry.Event -> Surface(shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh, modifier = Modifier.fillMaxWidth()) {
+        is TimelineEntry.Event -> Surface(shape = RoundedCornerShape(LauncherTheme.tokens.radii.m), color = MaterialTheme.colorScheme.surfaceContainerHigh, modifier = Modifier.fillMaxWidth()) {
             Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Rounded.Event, null, tint = MaterialTheme.colorScheme.tertiary)
                 Spacer(Modifier.width(12.dp))
@@ -361,7 +362,7 @@ private fun TimelineRow(
         }
         is TimelineEntry.Free -> Surface(
             onClick = { onAddAt(entry.startMinutes) },
-            shape = RoundedCornerShape(12.dp),
+            shape = RoundedCornerShape(LauncherTheme.tokens.radii.m),
             color = Color.Transparent,
             border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
             modifier = Modifier.fillMaxWidth(),
@@ -570,7 +571,7 @@ internal fun TodoEditorSheet(
                 placeholder = "Notes (optional)",
                 lineLimits = TextFieldLineLimits.MultiLine(minHeightInLines = 2, maxHeightInLines = 6),
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
-                shape = RoundedCornerShape(20.dp),
+                shape = RoundedCornerShape(LauncherTheme.tokens.radii.l),
                 modifier = Modifier.fillMaxWidth(),
             )
             LauncherTextField(

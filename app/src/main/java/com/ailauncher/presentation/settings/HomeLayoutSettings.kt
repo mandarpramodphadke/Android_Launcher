@@ -7,9 +7,11 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import com.ailauncher.BuildConfig
 import com.ailauncher.domain.model.HomeLayout
 import com.ailauncher.domain.model.HomePart
 import com.ailauncher.domain.model.LauncherSettings
+import com.ailauncher.domain.model.MotionLevel
 import com.ailauncher.presentation.system.CardSegments
 
 /*
@@ -33,8 +35,8 @@ internal fun LazyListScope.homeLayoutSettings(settings: LauncherSettings, onUpda
         }
     }
     item(key = "reduce-motion") {
-        SwitchSetting("Reduce motion", "Fewer animations on the home screen (also when Android's animations are off)", settings.reduceMotion) { on ->
-            onUpdate { it.copy(reduceMotion = on) }
+        SwitchSetting("Reduce motion", "Fewer animations on the home screen (also when Android's animations are off)", settings.reduceMotion || (BuildConfig.THEME_STUDIO && settings.studio.motion != MotionLevel.STANDARD)) { on ->
+            onUpdate { it.copy(reduceMotion = on, studio = if (BuildConfig.THEME_STUDIO) it.studio.copy(motion = if (on) MotionLevel.REDUCED else MotionLevel.STANDARD) else it.studio) }
         }
     }
     onOpenQuickControls?.let { open ->

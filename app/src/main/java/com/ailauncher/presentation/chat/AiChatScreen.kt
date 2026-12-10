@@ -155,6 +155,7 @@ import com.ailauncher.presentation.components.horizontalSwipe
 import com.ailauncher.presentation.components.rememberSwipeAction
 import com.ailauncher.presentation.components.sharedCommandBar
 import com.ailauncher.presentation.planner.PlannerTab
+import com.ailauncher.presentation.theme.LauncherTheme
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonPrimitive
 import java.io.File
@@ -556,7 +557,7 @@ internal fun ChatInput(
                     placeholder = placeholder,
                     lineLimits = TextFieldLineLimits.MultiLine(maxHeightInLines = 5),
                     keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
-                    shape = RoundedCornerShape(24.dp),
+                    shape = RoundedCornerShape(LauncherTheme.tokens.radii.xl),
                     modifier = Modifier.weight(1f).sharedCommandBar(),
                 )
                 Spacer(Modifier.width(8.dp))
@@ -703,7 +704,7 @@ private fun MessageItem(
                     modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
                 )
             }
-            showTyping -> Surface(color = MaterialTheme.colorScheme.surfaceContainerHigh, shape = RoundedCornerShape(20.dp)) {
+            showTyping -> Surface(color = MaterialTheme.colorScheme.surfaceContainerHigh, shape = RoundedCornerShape(LauncherTheme.tokens.radii.l)) {
                 Text("…", style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(horizontal = 18.dp, vertical = 6.dp))
             }
         }
@@ -783,7 +784,7 @@ private fun ReportReplyDialog(
                     placeholder = "Add details (optional)",
                     lineLimits = TextFieldLineLimits.MultiLine(maxHeightInLines = 4),
                     keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
-                    shape = RoundedCornerShape(16.dp),
+                    shape = RoundedCornerShape(LauncherTheme.tokens.radii.l),
                     modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
                 )
                 Row(
@@ -825,7 +826,7 @@ private fun ThoughtAccordion(thinking: String, live: Boolean, messageId: Long) {
     val open = expanded || live
     Surface(
         color = MaterialTheme.colorScheme.surfaceContainerLow,
-        shape = RoundedCornerShape(14.dp),
+        shape = RoundedCornerShape(LauncherTheme.tokens.radii.m),
         modifier = Modifier.widthIn(max = 340.dp).clickable { expanded = !expanded },
     ) {
         Column(Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {

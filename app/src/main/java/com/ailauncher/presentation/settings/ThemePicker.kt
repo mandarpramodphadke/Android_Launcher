@@ -45,6 +45,7 @@ import com.ailauncher.BuildConfig
 import com.ailauncher.domain.model.AppTheme
 import com.ailauncher.domain.model.ThemeMode
 import com.ailauncher.presentation.theme.LauncherColorSchemes
+import com.ailauncher.presentation.theme.LauncherTheme
 import com.ailauncher.presentation.theme.resolveDarkTheme
 
 /** Row of miniature launcher previews, each drawn in its theme's real colours. */
@@ -56,7 +57,7 @@ internal fun ThemePicker(selected: AppTheme, mode: ThemeMode, onSelect: (AppThem
         Text("Theme", style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(horizontal = 16.dp))
         // Open scrolled so the current theme is in view (the row is wider than a phone screen).
         // TECH_UI: the technical themes are in the full version first.
-        val themes = remember { AppTheme.entries.filter { BuildConfig.TECH_UI || !it.technical } }
+        val themes = remember { AppTheme.entries.filter { (BuildConfig.TECH_UI || !it.technical) && (BuildConfig.THEME_STUDIO || !it.studio) } }
         val listState = rememberLazyListState(initialFirstVisibleItemIndex = (themes.indexOf(selected) - 1).coerceAtLeast(0))
         LazyRow(
             state = listState,
@@ -85,7 +86,7 @@ internal fun ThemePicker(selected: AppTheme, mode: ThemeMode, onSelect: (AppThem
 
 @Composable
 private fun ThemePreview(theme: AppTheme, scheme: ColorScheme, selected: Boolean, onClick: () -> Unit) {
-    val shape = RoundedCornerShape(18.dp)
+    val shape = RoundedCornerShape(LauncherTheme.tokens.radii.l)
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         modifier = Modifier
@@ -106,7 +107,7 @@ private fun ThemePreview(theme: AppTheme, scheme: ColorScheme, selected: Boolean
         ) {
             Column(Modifier.fillMaxSize().padding(10.dp)) {
                 // A tiny home screen: clock, date, accent dots and the command bar.
-                Box(Modifier.width(44.dp).height(12.dp).clip(RoundedCornerShape(6.dp)).background(clockBrush(theme, scheme)))
+                Box(Modifier.width(44.dp).height(12.dp).clip(RoundedCornerShape(LauncherTheme.tokens.radii.s)).background(clockBrush(theme, scheme)))
                 Spacer(Modifier.height(5.dp))
                 Box(Modifier.width(30.dp).height(6.dp).clip(RoundedCornerShape(3.dp)).background(scheme.onSurfaceVariant))
                 Spacer(Modifier.weight(1f))
@@ -116,7 +117,7 @@ private fun ThemePreview(theme: AppTheme, scheme: ColorScheme, selected: Boolean
                     }
                 }
                 Spacer(Modifier.height(8.dp))
-                val bar = RoundedCornerShape(8.dp)
+                val bar = RoundedCornerShape(LauncherTheme.tokens.radii.s)
                 Box(
                     Modifier
                         .fillMaxWidth()
@@ -164,10 +165,12 @@ internal fun themeLabel(theme: AppTheme): String = when (theme) {
     AppTheme.COLORFUL -> "Colourful"
     AppTheme.NEON -> "Neon"
     AppTheme.MONOCHROME -> "Mono"
-    AppTheme.CYBER_TECH -> "Cyber Tech"
+    AppTheme.CYBER_TECH -> if (BuildConfig.THEME_STUDIO) "Cyber Minimal" else "Cyber Tech"
     AppTheme.SYSTEM_MONITOR -> "Monitor"
     AppTheme.AI_CORE -> "AI Core"
-    AppTheme.TERMINAL -> "Terminal"
+    AppTheme.TERMINAL -> if (BuildConfig.THEME_STUDIO) "System Terminal" else "Terminal"
+    AppTheme.LIQUID_GLASS -> "Liquid Glass"
+    AppTheme.STUDIO -> "Studio"
     AppTheme.GRAPHITE -> "Graphite"
     AppTheme.AMOLED_PRO -> "AMOLED Pro"
 }
@@ -181,10 +184,12 @@ private fun themeDescription(theme: AppTheme): String = when (theme) {
     AppTheme.COLORFUL -> "Vibrant accents, a gradient clock and colour-coded app categories."
     AppTheme.NEON -> "Glowing cyan, magenta and lime on deep night. Always dark."
     AppTheme.MONOCHROME -> "Black, white and greys only. Pairs well with minimal mode."
-    AppTheme.CYBER_TECH -> "Deep navy with teal; sky blue and amber show state. Always dark."
+    AppTheme.CYBER_TECH -> "Graphite and black with cyan, electric blue and lime; thin lines and technical type. Dark, with a light version."
     AppTheme.SYSTEM_MONITOR -> "Graphite with green, amber and red for good, warning and problem."
     AppTheme.AI_CORE -> "Deep violet with lavender and cyan accents."
-    AppTheme.TERMINAL -> "Terminal green on near-black, monospace text. Always dark."
+    AppTheme.TERMINAL -> "Terminal green on near-black, monospace text and status colours. Dark, with a paper version in Light."
+    AppTheme.LIQUID_GLASS -> "See-through layers over your wallpaper, with fine edges. Accents from your wallpaper on Android 12 and later."
+    AppTheme.STUDIO -> "Warm neutrals, serif headings and generous spacing, with one clay accent."
     AppTheme.GRAPHITE -> "Neutral greys with one calm blue accent."
     AppTheme.AMOLED_PRO -> "True black, dimmed text and one muted accent, for OLED screens at night. Always dark."
 }

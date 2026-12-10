@@ -30,7 +30,6 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -78,9 +77,13 @@ import com.ailauncher.domain.model.withGesture
 import com.ailauncher.presentation.components.AccessibilityDisclosure
 import com.ailauncher.presentation.components.AppIcon
 import com.ailauncher.presentation.components.AppListItem
+import com.ailauncher.presentation.components.Hairline
+import com.ailauncher.presentation.components.LauncherCard
+import com.ailauncher.presentation.components.NoPadding
 import com.ailauncher.presentation.components.NotificationDigestDisclosure
 import com.ailauncher.presentation.components.OnResume
 import com.ailauncher.presentation.components.PassphraseDialog
+import com.ailauncher.presentation.components.SectionHeading
 import com.ailauncher.presentation.components.SpecialAccess
 import com.ailauncher.presentation.components.ThemedSystemBarIcons
 import com.ailauncher.presentation.components.findActivity
@@ -111,6 +114,8 @@ fun SettingsScreen(
     onOpenProfile: (() -> Unit)? = null,
     /** TECH_UI: the Feature Hub (null when this build doesn't have it). */
     onOpenFeatureHub: (() -> Unit)? = null,
+    /** THEME_STUDIO: the theme editor (null when this build doesn't have it). */
+    onOpenThemeStudio: (() -> Unit)? = null,
     viewModel: SettingsViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -222,11 +227,20 @@ fun SettingsScreen(
                     viewModel.updateSettings { it.copy(appTheme = theme) }
                 }
             }
+            onOpenThemeStudio?.let { open ->
+                item(key = "theme-studio") {
+                    ActionSetting("Theme editor", "Presets, your own accents, background, cards, corners, type, icons, motion and density, with a live preview", open)
+                }
+            }
             item {
                 val darkOnly = !state.settings.appTheme.supportsLight
                 SegmentedSetting(
                     title = "Light or dark",
-                    subtitle = if (darkOnly) "${themeLabel(state.settings.appTheme)} is always dark" else null,
+                    subtitle = when {
+                        darkOnly -> "${themeLabel(state.settings.appTheme)} is always dark"
+                        state.settings.appTheme.darkByDefault -> "${themeLabel(state.settings.appTheme)} stays dark with System; choose Light for its light version"
+                        else -> null
+                    },
                     options = listOf(ThemeMode.SYSTEM to "System", ThemeMode.LIGHT to "Light", ThemeMode.DARK to "Dark"),
                     selected = state.settings.themeMode,
                     enabled = !darkOnly,
@@ -751,7 +765,7 @@ fun SettingsScreen(
 /** There is no account: the launcher, its assistant and its data live on this phone only. */
 @Composable
 private fun OfflineCard() {
-    Card(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
+    LauncherCard(contentPadding = NoPadding, modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
         Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
             Icon(Icons.Rounded.WifiOff, null, Modifier.size(40.dp), tint = MaterialTheme.colorScheme.primary)
             Spacer(Modifier.width(16.dp))
@@ -770,13 +784,8 @@ private fun OfflineCard() {
 @Composable
 internal fun SectionTitle(text: String) {
     Column {
-        HorizontalDivider(Modifier.padding(top = 12.dp))
-        Text(
-            text,
-            style = MaterialTheme.typography.labelLarge,
-            color = MaterialTheme.colorScheme.primary,
-            modifier = Modifier.padding(start = 16.dp, top = 16.dp, bottom = 4.dp),
-        )
+        Hairline(Modifier.padding(top = 12.dp))
+        SectionHeading(text, Modifier.padding(horizontal = 16.dp))
     }
 }
 

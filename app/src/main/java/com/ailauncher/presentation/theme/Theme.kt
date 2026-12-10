@@ -3,9 +3,9 @@ package com.ailauncher.presentation.theme
 import android.os.Build
 import android.provider.Settings
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Typography
 import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.runtime.Composable
@@ -15,8 +15,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.FontFamily
 import com.ailauncher.BuildConfig
 import com.ailauncher.domain.model.AppCategory
 import com.ailauncher.domain.model.AppTheme
@@ -29,7 +27,12 @@ import com.ailauncher.domain.model.HomeTextColor
 import com.ailauncher.domain.model.IconShape
 import com.ailauncher.domain.model.IconStyle
 import com.ailauncher.domain.model.LauncherSettings
+import com.ailauncher.domain.model.MotionLevel
+import com.ailauncher.domain.model.ThemeLook
 import com.ailauncher.domain.model.ThemeMode
+import com.ailauncher.domain.model.ThemeStudio
+import com.ailauncher.domain.model.TypeStyle
+import kotlin.math.min
 
 /** Launcher-specific styling that Material's ColorScheme has no slot for. */
 @Immutable
@@ -69,36 +72,65 @@ data class LauncherStyle(
     val homeParts: Set<HomePart> = HomeLayout.STANDARD.parts,
     /** TECH_UI: fewer animations (the setting, or Android's animations switched off). */
     val reduceMotion: Boolean = false,
+    /** THEME_STUDIO: Liquid Glass (see-through screens and glass cards). */
+    val glass: Boolean = false,
+    /** THEME_STUDIO: the user's panel opacity (0..1), or null for each panel's own. */
+    val panelOpacity: Float? = null,
+    /** THEME_STUDIO: the thinnest panel that keeps text readable over anything. */
+    val panelFloor: Float = 0f,
 ) {
     fun categoryColor(category: AppCategory?): Color? = category?.let { categoryColors?.getOrNull(it.ordinal) }
+
+    /** Opacity for a panel drawn over the home screen whose own opacity is [default]. */
+    fun panelAlpha(default: Float): Float = panelOpacity?.let { min(default, it).coerceAtLeast(panelFloor) } ?: default
 }
 
 val LocalLauncherStyle = staticCompositionLocalOf { LauncherStyle() }
 
-/** Dark-only themes (AMOLED, Neon) ignore the light/dark setting. */
+/** Dark-only themes (AMOLED, Neon) ignore the light/dark setting; dark-by-default ones need an explicit Light. */
 fun resolveDarkTheme(theme: AppTheme, mode: ThemeMode, systemDark: Boolean): Boolean = when {
     !theme.supportsLight -> true
     mode == ThemeMode.LIGHT -> false
     mode == ThemeMode.DARK -> true
+    theme.darkByDefault -> true
     else -> systemDark
 }
 
-/** The theme to draw: the technical themes are TECH_UI's (other versions show Classic instead). */
-fun effectiveTheme(theme: AppTheme, techUi: Boolean = BuildConfig.TECH_UI): AppTheme = if (theme.technical && !techUi) AppTheme.CLASSIC else theme
+/** The theme to draw: the technical themes are TECH_UI's and the 1.18 ones THEME_STUDIO's (other versions show Classic instead). */
+fun effectiveTheme(theme: AppTheme, techUi: Boolean = BuildConfig.TECH_UI, studio: Boolean = BuildConfig.THEME_STUDIO): AppTheme = when {
+    theme.technical && !techUi -> AppTheme.CLASSIC
+    theme.studio && !studio -> AppTheme.CLASSIC
+    else -> theme
+}
 
-/** TECH_UI: Terminal sets every text style in a monospace face. */
-fun typographyFor(theme: AppTheme): Typography = if (theme == AppTheme.TERMINAL) monospaceTypography else Typography()
+/** The look before THEME_STUDIO: Material's defaults, monospace for Terminal (TECH_UI). */
+private fun legacyLook(theme: AppTheme): ThemeLook = ThemeLook(type = if (theme == AppTheme.TERMINAL) TypeStyle.MONO else TypeStyle.STANDARD)
 
-private val monospaceTypography: Typography by lazy {
-    val base = Typography()
-    fun TextStyle.mono() = copy(fontFamily = FontFamily.Monospace)
-    base.copy(
-        displayLarge = base.displayLarge.mono(), displayMedium = base.displayMedium.mono(), displaySmall = base.displaySmall.mono(),
-        headlineLarge = base.headlineLarge.mono(), headlineMedium = base.headlineMedium.mono(), headlineSmall = base.headlineSmall.mono(),
-        titleLarge = base.titleLarge.mono(), titleMedium = base.titleMedium.mono(), titleSmall = base.titleSmall.mono(),
-        bodyLarge = base.bodyLarge.mono(), bodyMedium = base.bodyMedium.mono(), bodySmall = base.bodySmall.mono(),
-        labelLarge = base.labelLarge.mono(), labelMedium = base.labelMedium.mono(), labelSmall = base.labelSmall.mono(),
-    )
+/** THEME_STUDIO: the theme's colours with the user's accents, background and (Liquid Glass) see-through surfaces. */
+fun studioScheme(base: ColorScheme, theme: AppTheme, dark: Boolean, studio: ThemeStudio): ColorScheme {
+    var scheme = StudioColors.withAccents(base, dark, studio.accent?.let(::rgb), studio.secondaryAccent?.let(::rgb))
+    scheme = StudioColors.withBackground(scheme, dark, studio.background)
+    if (theme == AppTheme.LIQUID_GLASS) {
+        val veil = studio.surfaceOpacity?.div(100f) ?: StudioColors.defaultGlassVeil(scheme)
+        scheme = StudioColors.glassify(scheme, veil)
+    }
+    return scheme
+}
+
+/** An opaque colour from 0xRRGGBB. */
+fun rgb(value: Int): Color = Color(0xFF000000 or (value.toLong() and 0xFFFFFF))
+
+/**
+ * The motion level to use: the theme editor's choice, the older Reduce motion switch, and Android's
+ * "Remove animations", whichever asks for the least movement.
+ */
+fun motionLevel(settings: LauncherSettings, systemRemovedAnimations: Boolean, studioOn: Boolean = BuildConfig.THEME_STUDIO, techUi: Boolean = BuildConfig.TECH_UI): MotionLevel {
+    val levels = buildList {
+        if (studioOn) add(settings.studio.motion)
+        if (techUi && settings.reduceMotion) add(MotionLevel.REDUCED)
+        if ((techUi || studioOn) && systemRemovedAnimations) add(if (studioOn) MotionLevel.MINIMAL else MotionLevel.REDUCED)
+    }
+    return levels.maxByOrNull { it.ordinal } ?: MotionLevel.STANDARD
 }
 
 @Composable
@@ -111,11 +143,17 @@ fun AiLauncherTheme(settings: LauncherSettings, content: @Composable () -> Unit)
     } else {
         null
     }
-    val scheme = LauncherColorSchemes.forTheme(theme, dark, dynamic)
+    val studioOn = BuildConfig.THEME_STUDIO
+    val studio = if (studioOn) settings.studio else ThemeStudio()
+    val base = LauncherColorSchemes.forTheme(theme, dark, dynamic)
+    val scheme = if (studioOn) studioScheme(base, theme, dark, studio) else base
+    val look = if (studioOn) studio.resolve(theme) else legacyLook(theme)
     // Android's "Remove animations" (animator duration scale 0) counts as reduce motion too.
     val systemReducedMotion = remember(context) {
         runCatching { Settings.Global.getFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f }.getOrDefault(false)
     }
+    val motion = motionLevel(settings, systemReducedMotion)
+    val glass = studioOn && theme == AppTheme.LIQUID_GLASS
     val style = LauncherStyle(
         theme = theme,
         dark = dark,
@@ -124,12 +162,18 @@ fun AiLauncherTheme(settings: LauncherSettings, content: @Composable () -> Unit)
         homeTextColor = settings.homeTextColor,
         homeTextShade = settings.homeTextShade,
         categoryColors = LauncherColorSchemes.categoryColors(theme, dark),
-    ).withLooks(settings).let { if (BuildConfig.TECH_UI && systemReducedMotion) it.copy(reduceMotion = true) else it }
-    MaterialTheme(colorScheme = scheme, typography = typographyFor(theme)) {
+    ).withLooks(settings).copy(
+        reduceMotion = motion != MotionLevel.STANDARD,
+        glass = glass,
+        panelOpacity = studio.surfaceOpacity?.div(100f) ?: if (glass) StudioColors.defaultGlassVeil(base) else null,
+        panelFloor = if (studioOn) StudioColors.minVeil(base.surface, base.onSurface) else 0f,
+    )
+    MaterialTheme(colorScheme = scheme, typography = typographyFor(look.type), shapes = shapesFor(look.corners)) {
         // Material infers content colour only for exact scheme colours; anything drawn on a
         // translucent surface would otherwise fall back to black, even in dark themes.
         CompositionLocalProvider(
             LocalLauncherStyle provides style,
+            LocalTokens provides DesignTokens.of(look, motion),
             LocalContentColor provides scheme.onSurface,
             content = content,
         )

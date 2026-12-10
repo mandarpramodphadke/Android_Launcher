@@ -83,10 +83,13 @@ import com.ailauncher.domain.system.InfoSection
 import com.ailauncher.domain.system.ReportFormat
 import com.ailauncher.domain.system.SectionKey
 import com.ailauncher.domain.system.SystemFormat
+import com.ailauncher.presentation.components.LauncherCard
+import com.ailauncher.presentation.components.NoPadding
 import com.ailauncher.presentation.components.SwipeDirection
 import com.ailauncher.presentation.components.ThemedSystemBarIcons
 import com.ailauncher.presentation.components.horizontalSwipe
 import com.ailauncher.presentation.components.rememberSwipeAction
+import com.ailauncher.presentation.theme.LauncherTheme
 import kotlinx.coroutines.launch
 
 /**
@@ -228,7 +231,7 @@ internal fun SystemInfoContent(
 private fun Overview(state: SystemInfoUiState) {
     val device = state.details?.device
     val live = state.live
-    Surface(shape = RoundedCornerShape(28.dp), color = MaterialTheme.colorScheme.primaryContainer, contentColor = MaterialTheme.colorScheme.onPrimaryContainer) {
+    Surface(shape = RoundedCornerShape(LauncherTheme.tokens.radii.xl), color = MaterialTheme.colorScheme.primaryContainer, contentColor = MaterialTheme.colorScheme.onPrimaryContainer) {
         Column(Modifier.fillMaxWidth().padding(20.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Rounded.Smartphone, null, Modifier.size(28.dp))
@@ -320,8 +323,8 @@ private val SectionKey.icon: ImageVector
 private fun SectionCard(section: InfoSection, state: SystemInfoUiState, onOpen: ((DashboardPage) -> Unit)?) {
     var expanded by rememberSaveable(section.key) { mutableStateOf(false) }
     val collapsible = section.key == SectionKey.SENSORS && section.rows.size > COLLAPSED_ROWS
-    Surface(shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surfaceContainer, modifier = Modifier.animateContentSize()) {
-        Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp)) {
+    LauncherCard(contentPadding = NoPadding, modifier = Modifier.animateContentSize()) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = LauncherTheme.tokens.spacing.l, vertical = LauncherTheme.tokens.spacing.m + 2.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(section.key.icon, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(22.dp))
                 Spacer(Modifier.width(10.dp))

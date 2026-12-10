@@ -57,6 +57,7 @@ import com.ailauncher.domain.model.FileEntry
 import com.ailauncher.domain.model.TodoItem
 import com.ailauncher.domain.search.QuickAnswer
 import com.ailauncher.domain.search.SettingsShortcut
+import com.ailauncher.presentation.theme.LocalLauncherStyle
 import com.ailauncher.presentation.theme.WallpaperTint
 import java.util.Locale
 
@@ -178,7 +179,7 @@ private fun AlbumArt(item: NowPlaying, sizeDp: Int) {
 internal fun InstantResultsCard(results: InstantResults, callbacks: HomeExtrasCallbacks, modifier: Modifier = Modifier, border: BorderStroke? = null) {
     Surface(
         shape = RoundedCornerShape(24.dp),
-        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.94f),
+        color = MaterialTheme.colorScheme.surface.copy(alpha = LocalLauncherStyle.current.panelAlpha(0.94f)),
         contentColor = MaterialTheme.colorScheme.onSurface,
         border = border,
         modifier = modifier.fillMaxWidth(),
