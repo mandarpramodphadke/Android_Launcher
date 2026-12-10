@@ -131,6 +131,8 @@ import com.ailauncher.domain.search.QuickAnswers
 import com.ailauncher.domain.search.SettingsShortcuts
 import com.ailauncher.domain.system.ModelAdvice
 import com.ailauncher.domain.system.SystemInfoSections
+import com.ailauncher.domain.ui.SettingsCatalog
+import com.ailauncher.domain.ui.SettingsSection
 import com.ailauncher.presentation.automation.RoutineEditorActions
 import com.ailauncher.presentation.automation.RoutineEditorContent
 import com.ailauncher.presentation.automation.RoutinesContent
@@ -181,18 +183,29 @@ import com.ailauncher.presentation.quick.QuickControlsContent
 import com.ailauncher.presentation.search.SearchActions
 import com.ailauncher.presentation.search.SearchContent
 import com.ailauncher.presentation.settings.ActionSetting
+import com.ailauncher.presentation.settings.ChoiceSetting
 import com.ailauncher.presentation.settings.DrawerStyleActions
 import com.ailauncher.presentation.settings.DrawerStyleContent
 import com.ailauncher.presentation.settings.HomeLayoutChoice
 import com.ailauncher.presentation.settings.HomeLayoutPreview
+import com.ailauncher.presentation.settings.OverheatSwitch
 import com.ailauncher.presentation.settings.SectionTitle
+import com.ailauncher.presentation.settings.SettingBlocks
+import com.ailauncher.presentation.settings.SettingsSearchField
 import com.ailauncher.presentation.settings.SwitchSetting
 import com.ailauncher.presentation.settings.ThemePicker
 import com.ailauncher.presentation.settings.ThemeStudioActions
 import com.ailauncher.presentation.settings.ThemeStudioContent
 import com.ailauncher.presentation.settings.ThemeStudioUiState
+import com.ailauncher.presentation.settings.WidgetsHelp
 import com.ailauncher.presentation.settings.digestOnSubtitle
+import com.ailauncher.presentation.settings.looksSettings
 import com.ailauncher.presentation.settings.notificationControlSettings
+import com.ailauncher.presentation.settings.refreshLabel
+import com.ailauncher.presentation.settings.searchResults
+import com.ailauncher.presentation.settings.sectionList
+import com.ailauncher.presentation.settings.sectionSettings
+import com.ailauncher.presentation.settings.sectionSummary
 import com.ailauncher.presentation.system.DashboardActions
 import com.ailauncher.presentation.system.DashboardPage
 import com.ailauncher.presentation.system.DashboardPageContent
@@ -589,6 +602,14 @@ class ThemeScreenshotTest {
                 })
             }
             // 1.21 (full version): the daily assistant's cards, copy and regenerate, the suggestions.
+            // 1.22 (full version): settings in 14 sections, search, a section page.
+            if (BuildConfig.SETTINGS_SECTIONS) {
+                add(Shot("settings-sections-material-you-dark") { SettingsSections(settings(AppTheme.MATERIAL_YOU, ThemeMode.DARK)) })
+                add(Shot("settings-search-battery-classic-light") { SettingsSections(settings(AppTheme.CLASSIC, ThemeMode.LIGHT), query = "battery") })
+                add(Shot("settings-section-dashboard-cyber-tech") {
+                    SettingsSections(settings(AppTheme.CYBER_TECH).copy(batteryHistory = true), section = SettingsSection.DASHBOARD)
+                })
+            }
             if (BuildConfig.DAILY_ASSISTANT) {
                 add(Shot("chat-daily-next-step-material-you") { Chat(settings(AppTheme.MATERIAL_YOU, ThemeMode.DARK), DailyAssistantFixture.nextStep) })
                 add(Shot("chat-daily-work-mode-classic-light") { Chat(settings(AppTheme.CLASSIC, ThemeMode.LIGHT), DailyAssistantFixture.workMode) })
@@ -1000,6 +1021,39 @@ class ThemeScreenshotTest {
     private fun Lab(settings: LauncherSettings, content: @Composable (PaddingValues) -> Unit) {
         AiLauncherTheme(settings) {
             Surface(color = MaterialTheme.colorScheme.surface, modifier = Modifier.fillMaxSize()) { content(PaddingValues(top = 32.dp)) }
+        }
+    }
+
+    @Composable
+    private fun SettingsSections(settings: LauncherSettings, query: String = "", section: SettingsSection? = null) {
+        AiLauncherTheme(settings) {
+            // Every setting as a plain row, and the real controls for the ones these shots show.
+            val blocks = SettingBlocks()
+            SettingsCatalog.entries.forEach { entry -> blocks.add(entry.id) { item { ActionSetting(entry.title, null) {} } } }
+            blocks.add("system_info") { item { ActionSetting("System info", "Processor, graphics, memory, battery, temperature, storage, sensors and the AI model") {} } }
+            blocks.add("dashboard_refresh") { item { ChoiceSetting("Live readings refresh every", LauncherSettings.DASHBOARD_REFRESH_CHOICES.map { it to refreshLabel(it) }, settings.dashboardRefreshMillis) {} } }
+            blocks.add("battery_history") {
+                item { SwitchSetting("Battery and temperature history", "Level, charging and temperature when they change, on this phone only. Kept 7 days; turning this off deletes it.", settings.batteryHistory) {} }
+            }
+            blocks.add("overheat_warnings") { item { OverheatSwitch(settings.overheatWarnings) {} } }
+            blocks.add("looks") { looksSettings(settings, emptyList(), onUpdate = {}, onFindIconPacks = {}) }
+            blocks.add("widgets_help") { item { WidgetsHelp() } }
+            val field = rememberTextFieldState(query)
+            Scaffold(topBar = { TopAppBar(title = { Text(section?.title ?: "Settings") }) }) { padding ->
+                LazyColumn(Modifier.padding(padding)) {
+                    when {
+                        section != null -> sectionSettings(section, blocks)
+                        query.isNotBlank() -> {
+                            item { SettingsSearchField(field) }
+                            searchResults(query, blocks)
+                        }
+                        else -> {
+                            item { SettingsSearchField(field) }
+                            sectionList(SettingsCatalog.sections(blocks.ids), summary = { sectionSummary(it, settings, "Qwen3 1.7B") }, onOpen = {})
+                        }
+                    }
+                }
+            }
         }
     }
 

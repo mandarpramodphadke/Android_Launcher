@@ -9,6 +9,7 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.AnimationSpec
 import androidx.compose.animation.core.FastOutLinearInEasing
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animate
@@ -123,6 +124,7 @@ import com.ailauncher.presentation.planner.PlannerTab
 import com.ailauncher.presentation.planner.TodoEditorSheet
 import com.ailauncher.presentation.quick.QuickControlsSheet
 import com.ailauncher.presentation.system.SystemInfoScreen
+import com.ailauncher.presentation.theme.LauncherTheme
 import com.ailauncher.presentation.theme.LocalLauncherStyle
 import com.ailauncher.presentation.theme.rememberWallpaperTint
 import kotlinx.coroutines.Dispatchers
@@ -216,6 +218,10 @@ fun LauncherHomeScreen(
     // The assistant and System info slide in beside the home pages and follow the finger.
     val panelsEnabled = BuildConfig.CHAT_PANELS
     val panels = remember { HomePanelState(systemPanel = BuildConfig.SYSTEM_INFO) }
+    // MOTION_SYSTEM: no bounce; a short tween at Reduced and no movement at Minimal (null: 1.21).
+    val motion = LauncherTheme.motion
+    val drawerSpec: AnimationSpec<Float> = motion?.spatial() ?: DrawerSpring
+    panels.settleSpec = motion?.let { if (it.movement) HomePanelState.PanelSpring else it.spatial() } ?: HomePanelState.PanelSpring
     var pendingPrompt by rememberSaveable { mutableStateOf<String?>(null) }
     val panelDrag = rememberDraggableState { delta -> panels.dispatch(delta) }
 
@@ -300,18 +306,18 @@ fun LauncherHomeScreen(
         drawer.anchoredDrag(target) { anchors, latestTarget ->
             val to = anchors.positionOf(latestTarget)
             if (!to.isNaN()) {
-                animate(currentDrawerOffset(), to, velocity, DrawerSpring) { value, speed -> dragTo(value, speed) }
+                animate(currentDrawerOffset(), to, velocity, drawerSpec) { value, speed -> dragTo(value, speed) }
             }
         }
     }
 
     fun openDrawer() {
         focusManager.clearFocus()
-        scope.launch { drawer.animateTo(DrawerValue.Open, DrawerSpring) }
+        scope.launch { drawer.animateTo(DrawerValue.Open, drawerSpec) }
     }
 
     fun closeDrawer(animated: Boolean = true) {
-        scope.launch { if (animated) drawer.animateTo(DrawerValue.Closed, DrawerSpring) else drawer.snapTo(DrawerValue.Closed) }
+        scope.launch { if (animated) drawer.animateTo(DrawerValue.Closed, drawerSpec) else drawer.snapTo(DrawerValue.Closed) }
     }
 
     // Swipe up anywhere on home drags the drawer; a downward swipe opens the notification shade.
@@ -383,6 +389,7 @@ fun LauncherHomeScreen(
             scope.launch { lockFade.snapTo(0f) }
         },
         reduceMotion = style.reduceMotion,
+        spec = motion?.spatial(),
     )
     /** Dims and scales home out, then locks; [onUnavailable] when no lock method is set up yet. */
     val lockWithAnimation: (onUnavailable: () -> Unit) -> Unit = { onUnavailable ->
@@ -511,7 +518,7 @@ fun LauncherHomeScreen(
             viewModel.clearQuery()
             when {
                 panelsEnabled && panels.showingPanel -> if (press.alreadyOnHome) panels.animateTo(HomePanel.HOME) else panels.snapTo(HomePanel.HOME)
-                drawerVisible -> if (press.alreadyOnHome) drawer.animateTo(DrawerValue.Closed, DrawerSpring) else drawer.snapTo(DrawerValue.Closed)
+                drawerVisible -> if (press.alreadyOnHome) drawer.animateTo(DrawerValue.Closed, drawerSpec) else drawer.snapTo(DrawerValue.Closed)
                 press.alreadyOnHome && pagerState.currentPage != 0 -> pagerState.animateScrollToPage(0)
             }
         }
@@ -581,7 +588,7 @@ fun LauncherHomeScreen(
 
     // Blur the home screen behind sheets and menus (full version: BLUR_EFFECTS, Android 12+).
     val sheetOpen = sheetApp != null || folderMenu != null || openFolderId != null || folderEdit != null || showHomeMenu || showWidgetPicker || showPages
-    val sheetBlur by animateFloatAsState(if (style.blur && sheetOpen) 1f else 0f, label = "sheet-blur")
+    val sheetBlur by animateFloatAsState(if (style.blur && sheetOpen) 1f else 0f, motion?.standard() ?: spring(), label = "sheet-blur")
     WallpaperParallax(enabled = style.wallpaperParallax && !style.minimal, pagerState = pagerState)
 
     val callbacks = HomeCallbacks(

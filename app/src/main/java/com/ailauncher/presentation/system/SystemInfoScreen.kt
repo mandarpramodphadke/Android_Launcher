@@ -90,6 +90,7 @@ import com.ailauncher.presentation.components.ThemedSystemBarIcons
 import com.ailauncher.presentation.components.horizontalSwipe
 import com.ailauncher.presentation.components.rememberSwipeAction
 import com.ailauncher.presentation.theme.LauncherTheme
+import com.ailauncher.presentation.theme.motionResize
 import kotlinx.coroutines.launch
 
 /**
@@ -323,7 +324,7 @@ private val SectionKey.icon: ImageVector
 private fun SectionCard(section: InfoSection, state: SystemInfoUiState, onOpen: ((DashboardPage) -> Unit)?) {
     var expanded by rememberSaveable(section.key) { mutableStateOf(false) }
     val collapsible = section.key == SectionKey.SENSORS && section.rows.size > COLLAPSED_ROWS
-    LauncherCard(contentPadding = NoPadding, modifier = Modifier.animateContentSize()) {
+    LauncherCard(contentPadding = NoPadding, modifier = Modifier.animateContentSize(motionResize())) {
         Column(Modifier.fillMaxWidth().padding(horizontal = LauncherTheme.tokens.spacing.l, vertical = LauncherTheme.tokens.spacing.m + 2.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(section.key.icon, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(22.dp))

@@ -1,6 +1,10 @@
 package com.ailauncher.presentation.theme
 
+import android.content.Context
+import android.database.ContentObserver
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import android.provider.Settings
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.ColorScheme
@@ -10,8 +14,12 @@ import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
@@ -149,9 +157,7 @@ fun AiLauncherTheme(settings: LauncherSettings, content: @Composable () -> Unit)
     val scheme = if (studioOn) studioScheme(base, theme, dark, studio) else base
     val look = if (studioOn) studio.resolve(theme) else legacyLook(theme)
     // Android's "Remove animations" (animator duration scale 0) counts as reduce motion too.
-    val systemReducedMotion = remember(context) {
-        runCatching { Settings.Global.getFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f }.getOrDefault(false)
-    }
+    val systemReducedMotion = rememberAnimationsRemoved(context, live = BuildConfig.MOTION_SYSTEM)
     val motion = motionLevel(settings, systemReducedMotion)
     val glass = studioOn && theme == AppTheme.LIQUID_GLASS
     val style = LauncherStyle(
@@ -208,4 +214,30 @@ fun LauncherStyle.withLooks(settings: LauncherSettings): LauncherStyle {
         homeParts = if (BuildConfig.TECH_UI) settings.visibleHomeParts(BuildConfig.DRAWER_STYLES) else HomeLayout.STANDARD.parts,
         reduceMotion = BuildConfig.TECH_UI && settings.reduceMotion,
     )
+}
+
+/**
+ * Whether Android's "Remove animations" is on. MOTION_SYSTEM ([live]): follows the setting while the
+ * launcher runs, so turning it on in Developer options or Accessibility applies without a restart.
+ */
+@Composable
+private fun rememberAnimationsRemoved(context: Context, live: Boolean): Boolean {
+    val resolver = context.contentResolver
+    fun read(): Boolean = runCatching { Settings.Global.getFloat(resolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f }.getOrDefault(false)
+    var removed by remember(context) { mutableStateOf(read()) }
+    if (live) {
+        DisposableEffect(resolver) {
+            val observer = object : ContentObserver(Handler(Looper.getMainLooper())) {
+                override fun onChange(selfChange: Boolean) {
+                    removed = read()
+                }
+            }
+            val registered = runCatching {
+                resolver.registerContentObserver(Settings.Global.getUriFor(Settings.Global.ANIMATOR_DURATION_SCALE), false, observer)
+            }.isSuccess
+            removed = read()
+            onDispose { if (registered) resolver.unregisterContentObserver(observer) }
+        }
+    }
+    return removed
 }

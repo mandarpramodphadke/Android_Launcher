@@ -1,5 +1,6 @@
 package com.ailauncher.presentation.home
 
+import androidx.compose.animation.core.AnimationSpec
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.spring
@@ -29,6 +30,9 @@ enum class HomePanel { HOME, CHAT, SYSTEM }
 class HomePanelState(private val systemPanel: Boolean) {
 
     val draggable = AnchoredDraggableState(HomePanel.HOME)
+
+    /** How a release or a tap settles on a panel (MOTION_SYSTEM: follows the motion level). */
+    var settleSpec: AnimationSpec<Float> = PanelSpring
 
     var width = 0f
         private set
@@ -100,7 +104,7 @@ class HomePanelState(private val systemPanel: Boolean) {
         val target = if (panel == HomePanel.SYSTEM && !systemPanel) HomePanel.CHAT else panel
         draggable.anchoredDrag(target) { anchors, latest ->
             val to = anchors.positionOf(latest)
-            if (!to.isNaN()) animate(offset, to, velocity, PanelSpring) { value, speed -> dragTo(value, speed) }
+            if (!to.isNaN()) animate(offset, to, velocity, settleSpec) { value, speed -> dragTo(value, speed) }
         }
     }
 
@@ -133,9 +137,9 @@ class HomePanelState(private val systemPanel: Boolean) {
         }
     }
 
-    private companion object {
+    companion object {
         /** Pixels per second that count as a flick. */
-        const val FLING_VELOCITY = 900f
+        private const val FLING_VELOCITY = 900f
 
         /** Quick and without overshoot, so the edge of the next panel never peeks in. */
         val PanelSpring = spring<Float>(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = 500f)

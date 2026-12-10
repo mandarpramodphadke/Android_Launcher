@@ -51,6 +51,7 @@ import com.ailauncher.domain.model.ClockFont
 import com.ailauncher.domain.model.IconStyle
 import com.ailauncher.presentation.home.clockFontFamily
 import com.ailauncher.presentation.theme.LocalLauncherStyle
+import com.ailauncher.presentation.theme.motionLift
 
 /** Where an icon is on screen, captured without recomposition (read on tap for the launch animation). */
 class IconBounds {
@@ -122,7 +123,7 @@ fun AppGridTile(
     val haptics = LocalHapticFeedback.current
     val bounds = remember { IconBounds() }
     var held by remember { mutableStateOf(false) }
-    val lift by animateFloatAsState(if (held) 1.08f else 1f, label = "tile-lift")
+    val lift by animateFloatAsState(if (held) 1.08f else 1f, motionLift(), label = "tile-lift")
     val gestures = if (drag != null) {
         val state = rememberTileGestureState(onTap = { onClick(bounds.rect) }, onLongPress = onLongClick, drag = drag, onHeld = { held = it })
         Modifier.tileGestures(state, tapLabel = "Open ${app.label}", longPressLabel = "App options")

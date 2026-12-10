@@ -164,6 +164,9 @@ import com.ailauncher.presentation.components.rememberSwipeAction
 import com.ailauncher.presentation.components.sharedCommandBar
 import com.ailauncher.presentation.planner.PlannerTab
 import com.ailauncher.presentation.theme.LauncherTheme
+import com.ailauncher.presentation.theme.motionFold
+import com.ailauncher.presentation.theme.motionResize
+import com.ailauncher.presentation.theme.motionUnfold
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonPrimitive
 import java.io.File
@@ -565,7 +568,7 @@ internal fun ChatInput(
         modifier = Modifier.fillMaxWidth(),
     ) {
         Column(Modifier.navigationBarsPadding().imePadding().padding(horizontal = 12.dp, vertical = 8.dp)) {
-            AnimatedVisibility(visible = !busy && state.text.isEmpty()) {
+            AnimatedVisibility(visible = !busy && state.text.isEmpty(), enter = motionUnfold(), exit = motionFold()) {
                 Row(Modifier.horizontalScroll(rememberScrollState()).padding(bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     (if (BuildConfig.DAILY_ASSISTANT) DAILY_ACTIONS else QUICK_ACTIONS).forEach { action ->
                         SuggestionChip(onClick = { onQuickAction(action) }, label = { Text(action) })
@@ -711,7 +714,7 @@ private fun MessageItem(
         return
     }
 
-    Column(Modifier.fillMaxWidth().animateContentSize(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    Column(Modifier.fillMaxWidth().animateContentSize(motionResize()), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         message.thinking?.let { thinking ->
             ThoughtAccordion(thinking = thinking, live = item.streaming && !item.thinkingComplete, messageId = message.id)
         }
@@ -885,7 +888,7 @@ private fun ThoughtAccordion(thinking: String, live: Boolean, messageId: Long) {
                 Icon(if (open) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore, null, Modifier.size(18.dp))
             }
             if (live) LinearProgressIndicator(Modifier.fillMaxWidth().padding(top = 6.dp))
-            AnimatedVisibility(visible = open) {
+            AnimatedVisibility(visible = open, enter = motionUnfold(), exit = motionFold()) {
                 Text(
                     thinking.ifBlank { "…" },
                     style = MaterialTheme.typography.bodySmall.copy(fontStyle = FontStyle.Italic),

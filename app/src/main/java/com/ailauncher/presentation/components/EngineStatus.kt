@@ -44,6 +44,7 @@ import com.ailauncher.domain.model.DeviceHealth
 import com.ailauncher.domain.model.EngineState
 import com.ailauncher.domain.model.ModelRuntimeInfo
 import com.ailauncher.domain.model.ThermalLevel
+import com.ailauncher.presentation.theme.LauncherTheme
 import kotlinx.coroutines.delay
 
 /** Seconds until the idle watchdog frees the model, ticking once per second. */
@@ -101,7 +102,8 @@ fun EngineStatusChip(state: EngineState, health: DeviceHealth?, onClick: () -> U
 
 @Composable
 private fun StatusDot(active: Boolean) {
-    val alpha = if (active) {
+    // MOTION_SYSTEM: the dot stays still at Minimal (the label already says what is happening).
+    val alpha = if (active && LauncherTheme.motion?.pulses != false) {
         val transition = rememberInfiniteTransition(label = "dot")
         transition.animateFloat(
             initialValue = 0.3f,

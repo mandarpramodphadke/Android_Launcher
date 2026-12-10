@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.AnimationSpec
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
 import androidx.compose.runtime.Composable
@@ -26,12 +27,13 @@ import kotlinx.coroutines.launch
  * one after another (clock → pages → dock → command bar).
  */
 @Composable
-fun rememberHomeEntrance(onScreenOff: () -> Unit, reduceMotion: Boolean = false): HomeEntrance {
+fun rememberHomeEntrance(onScreenOff: () -> Unit, reduceMotion: Boolean = false, spec: AnimationSpec<Float>? = null): HomeEntrance {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val parts = remember { List(4) { Animatable(1f) } }
     val screenOff by rememberUpdatedState(onScreenOff)
     val reduced by rememberUpdatedState(reduceMotion)
+    val entranceSpec by rememberUpdatedState(spec ?: spring(dampingRatio = Spring.DampingRatioLowBouncy, stiffness = Spring.StiffnessMediumLow))
 
     fun play() {
         if (parts.all { it.value >= 1f && !it.isRunning }) return
@@ -43,7 +45,7 @@ fun rememberHomeEntrance(onScreenOff: () -> Unit, reduceMotion: Boolean = false)
         parts.forEachIndexed { index, part ->
             scope.launch {
                 delay(index * STAGGER_MILLIS)
-                part.animateTo(1f, spring(dampingRatio = Spring.DampingRatioLowBouncy, stiffness = Spring.StiffnessMediumLow))
+                part.animateTo(1f, entranceSpec)
             }
         }
     }

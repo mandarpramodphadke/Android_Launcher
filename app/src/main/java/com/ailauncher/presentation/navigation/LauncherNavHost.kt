@@ -67,6 +67,7 @@ import com.ailauncher.presentation.settings.DrawerStyleScreen
 import com.ailauncher.presentation.settings.SettingsScreen
 import com.ailauncher.presentation.settings.ThemeStudioScreen
 import com.ailauncher.presentation.system.SystemInfoScreen
+import com.ailauncher.presentation.theme.LauncherTheme
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.serialization.Serializable
@@ -218,16 +219,25 @@ fun LauncherNavHost(
         }
     }
 
+    // MOTION_SYSTEM: transitions follow the motion level (null: the transitions of 1.21).
+    val motion = LauncherTheme.motion
+    val slideFromEnd: AnimatedContentTransitionScope<NavBackStackEntry>.() -> EnterTransition = {
+        motion?.screenEnter(slide = true) ?: legacySlideFromEnd()
+    }
+    val slideToEnd: AnimatedContentTransitionScope<NavBackStackEntry>.() -> ExitTransition = {
+        motion?.screenExit(slide = true) ?: legacySlideToEnd()
+    }
+
     // Shared bounds: the home AI command bar morphs into the chat input bar and back.
     SharedTransitionLayout {
         CompositionLocalProvider(LocalSharedTransitionScope provides this) {
             NavHost(
                 navController = navController,
                 startDestination = startDestination,
-                enterTransition = { fadeIn(tween(220)) },
-                exitTransition = { fadeOut(tween(160)) },
-                popEnterTransition = { fadeIn(tween(220)) },
-                popExitTransition = { fadeOut(tween(160)) },
+                enterTransition = { motion?.screenEnter(slide = false) ?: fadeIn(tween(220)) },
+                exitTransition = { motion?.screenExit(slide = false) ?: fadeOut(tween(160)) },
+                popEnterTransition = { motion?.screenEnter(slide = false) ?: fadeIn(tween(220)) },
+                popExitTransition = { motion?.screenExit(slide = false) ?: fadeOut(tween(160)) },
             ) {
                 composable<OnboardingRoute> {
                     OnboardingScreen(
@@ -257,8 +267,10 @@ fun LauncherNavHost(
 
                 composable<HomeRoute>(
                     // Home recedes slightly while another screen springs in over it.
-                    exitTransition = { fadeOut(tween(180)) + scaleOut(spring(stiffness = Spring.StiffnessMediumLow), targetScale = 0.96f) },
-                    popEnterTransition = { fadeIn(tween(220)) + scaleIn(spring(dampingRatio = Spring.DampingRatioLowBouncy, stiffness = Spring.StiffnessMediumLow), initialScale = 0.96f) },
+                    exitTransition = { motion?.homeExit() ?: (fadeOut(tween(180)) + scaleOut(spring(stiffness = Spring.StiffnessMediumLow), targetScale = 0.96f)) },
+                    popEnterTransition = {
+                        motion?.homeEnter() ?: (fadeIn(tween(220)) + scaleIn(spring(dampingRatio = Spring.DampingRatioLowBouncy, stiffness = Spring.StiffnessMediumLow), initialScale = 0.96f))
+                    },
                 ) {
                     CompositionLocalProvider(LocalNavAnimatedVisibilityScope provides this) {
                         LauncherHomeScreen(
@@ -294,10 +306,10 @@ fun LauncherNavHost(
                 }
 
                 composable<ChatRoute>(
-                    enterTransition = { fadeIn(tween(200)) },
-                    exitTransition = { fadeOut(tween(160)) },
-                    popEnterTransition = { fadeIn(tween(200)) },
-                    popExitTransition = { fadeOut(tween(200)) },
+                    enterTransition = { motion?.screenEnter(slide = false) ?: fadeIn(tween(200)) },
+                    exitTransition = { motion?.screenExit(slide = false) ?: fadeOut(tween(160)) },
+                    popEnterTransition = { motion?.screenEnter(slide = false) ?: fadeIn(tween(200)) },
+                    popExitTransition = { motion?.screenExit(slide = false) ?: fadeOut(tween(200)) },
                 ) {
                     CompositionLocalProvider(LocalNavAnimatedVisibilityScope provides this) {
                         AiChatScreen(
@@ -351,6 +363,8 @@ fun LauncherNavHost(
                             null
                         },
                         onOpenDrawerStyle = openDrawerStyle,
+                        onOpenSystemInfo = openSystemInfo,
+                        onOpenDayRoutine = openDayRoutine,
                     )
                 }
 
@@ -543,10 +557,8 @@ private val slideSpring = spring(
     visibilityThreshold = IntOffset.VisibilityThreshold,
 )
 
-private val slideFromEnd: AnimatedContentTransitionScope<NavBackStackEntry>.() -> EnterTransition = {
-    slideInHorizontally(slideSpring) { it } + fadeIn(tween(200))
-}
+/** 1.21 and before (MOTION_SYSTEM off): a slight bounce as a screen slides in. */
+private fun legacySlideFromEnd(): EnterTransition = slideInHorizontally(slideSpring) { it } + fadeIn(tween(200))
 
-private val slideToEnd: AnimatedContentTransitionScope<NavBackStackEntry>.() -> ExitTransition = {
+private fun legacySlideToEnd(): ExitTransition =
     slideOutHorizontally(spring(stiffness = Spring.StiffnessMediumLow, visibilityThreshold = IntOffset.VisibilityThreshold)) { it } + fadeOut(tween(200))
-}

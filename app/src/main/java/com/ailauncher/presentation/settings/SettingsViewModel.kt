@@ -15,6 +15,7 @@ import com.ailauncher.data.system.DefaultLauncherHelper
 import com.ailauncher.data.system.LockMethod
 import com.ailauncher.data.system.SystemGestureController
 import com.ailauncher.domain.ai.LlmEngine
+import com.ailauncher.domain.lab.LogRepository
 import com.ailauncher.domain.memory.MemoryExport
 import com.ailauncher.domain.memory.MemoryRules
 import com.ailauncher.domain.model.AppInfo
@@ -30,6 +31,7 @@ import com.ailauncher.domain.repository.AppRepository
 import com.ailauncher.domain.repository.AppUsageRepository
 import com.ailauncher.domain.repository.BackupRepository
 import com.ailauncher.domain.repository.BackupSummary
+import com.ailauncher.domain.repository.BatteryHistoryRepository
 import com.ailauncher.domain.repository.CategorizationScheduler
 import com.ailauncher.domain.repository.ContactRepository
 import com.ailauncher.domain.repository.FileRepository
@@ -107,6 +109,8 @@ class SettingsViewModel @Inject constructor(
     private val gpuGuard: GpuOffloadGuard,
     private val iconPackRepository: IconPackRepository,
     private val memoryRepository: MemoryRepository,
+    private val batteryHistory: BatteryHistoryRepository,
+    private val logs: LogRepository,
 ) : ViewModel() {
 
     /** What the assistant remembers (full version: ASSISTANT_MEMORY), newest first. */
@@ -249,6 +253,37 @@ class SettingsViewModel @Inject constructor(
 
     fun showMessage(text: String) {
         _messages.trySend(text)
+    }
+
+    /** SETTINGS_SECTIONS ▸ Device dashboard: how often System info reads live values. */
+    fun setDashboardRefresh(millis: Int) {
+        viewModelScope.launch { settingsRepository.updateLauncherSettings { it.copy(dashboardRefreshMillis = millis) } }
+    }
+
+    /** As on the Battery lab page: turning the history off deletes what it recorded. */
+    fun setBatteryHistory(on: Boolean) {
+        viewModelScope.launch {
+            settingsRepository.updateLauncherSettings { it.copy(batteryHistory = on) }
+            if (!on) {
+                batteryHistory.clear()
+                _messages.send("Battery history off. What it recorded was deleted")
+            }
+        }
+    }
+
+    fun setOverheatWarnings(on: Boolean) {
+        viewModelScope.launch { settingsRepository.updateLauncherSettings { it.copy(overheatWarnings = on) } }
+    }
+
+    /** As in the Log Center: turning the technical log off deletes it. */
+    fun setTechnicalLogs(on: Boolean) {
+        viewModelScope.launch {
+            settingsRepository.updateLauncherSettings { it.copy(technicalLogs = on) }
+            if (!on) {
+                logs.clear()
+                _messages.send("Technical logs off. They were deleted")
+            }
+        }
     }
 
     fun setDigestRetention(hours: Int) {

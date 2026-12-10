@@ -5,6 +5,7 @@ import androidx.compose.animation.AnimatedVisibilityScope
 import androidx.compose.animation.BoundsTransform
 import androidx.compose.animation.SharedTransitionScope
 import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.VisibilityThreshold
 import androidx.compose.animation.core.spring
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.compositionLocalOf
@@ -13,6 +14,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.platform.LocalView
 import com.ailauncher.domain.model.AppInfo
+import com.ailauncher.presentation.theme.LauncherTheme
 import kotlin.math.roundToInt
 
 /**
@@ -50,11 +52,12 @@ const val COMMAND_BAR_SHARED_KEY = "ai-command-bar"
 fun Modifier.sharedCommandBar(): Modifier {
     val shared = LocalSharedTransitionScope.current ?: return this
     val visibility = LocalNavAnimatedVisibilityScope.current ?: return this
+    val motion = LauncherTheme.motion
     return with(shared) {
         this@sharedCommandBar.sharedBounds(
             sharedContentState = rememberSharedContentState(COMMAND_BAR_SHARED_KEY),
             animatedVisibilityScope = visibility,
-            boundsTransform = BoundsTransform { _, _ -> spring(dampingRatio = Spring.DampingRatioLowBouncy, stiffness = Spring.StiffnessMediumLow) },
+            boundsTransform = BoundsTransform { _, _ -> motion?.spatial(Rect.VisibilityThreshold) ?: spring(dampingRatio = Spring.DampingRatioLowBouncy, stiffness = Spring.StiffnessMediumLow) },
             resizeMode = SharedTransitionScope.ResizeMode.RemeasureToBounds,
         )
     }

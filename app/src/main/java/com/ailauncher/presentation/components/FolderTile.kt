@@ -50,6 +50,7 @@ import com.ailauncher.domain.model.CustomFolder
 import com.ailauncher.domain.model.FolderAccent
 import com.ailauncher.domain.model.LauncherTool
 import com.ailauncher.presentation.theme.LocalLauncherStyle
+import com.ailauncher.presentation.theme.motionLift
 
 /** Container / content colours for a folder accent, legible in light and dark themes. */
 @Composable
@@ -162,7 +163,7 @@ fun FolderTile(
 ) {
     val haptics = LocalHapticFeedback.current
     var held by remember { mutableStateOf(false) }
-    val lift by animateFloatAsState(if (held) 1.08f else 1f, label = "folder-lift")
+    val lift by animateFloatAsState(if (held) 1.08f else 1f, motionLift(), label = "folder-lift")
     val gestures = if (drag != null) {
         val state = rememberTileGestureState(onTap = onClick, onLongPress = onLongClick, drag = drag, onHeld = { held = it })
         Modifier.tileGestures(state, tapLabel = "Open folder ${folder.name}", longPressLabel = "Folder options")

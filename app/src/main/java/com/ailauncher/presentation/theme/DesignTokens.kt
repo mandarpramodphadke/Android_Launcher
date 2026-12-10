@@ -1,12 +1,23 @@
 package com.ailauncher.presentation.theme
 
 import android.graphics.Typeface
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.FiniteAnimationSpec
 import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.VisibilityThreshold
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Shapes
 import androidx.compose.material3.Typography
@@ -18,8 +29,11 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
+import com.ailauncher.BuildConfig
 import com.ailauncher.domain.model.CardStyle
 import com.ailauncher.domain.model.CornerStyle
 import com.ailauncher.domain.model.Density
@@ -90,6 +104,73 @@ data class MotionTokens(val level: MotionLevel = MotionLevel.STANDARD) {
         MotionLevel.REDUCED -> tween(short)
         MotionLevel.MINIMAL -> snap()
     }
+
+    // MOTION_SYSTEM (1.22): the motion language for transitions. No level bounces.
+
+    /** Something moving or resizing into place (drawer, panels, app launch, a card opening). */
+    fun <T> spatial(visibilityThreshold: T? = null): FiniteAnimationSpec<T> = when (level) {
+        MotionLevel.STANDARD -> spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMediumLow, visibilityThreshold = visibilityThreshold)
+        MotionLevel.REDUCED -> tween(medium, easing = FastOutSlowInEasing)
+        MotionLevel.MINIMAL -> snap()
+    }
+
+    /** A loading indicator may pulse, except at Minimal, where it stays still. */
+    val pulses: Boolean get() = level != MotionLevel.MINIMAL
+
+    /** A screen opening: from the end edge ([slide]) or fading at Standard, fading at Reduced, at once at Minimal. */
+    fun screenEnter(slide: Boolean): EnterTransition = when (level) {
+        MotionLevel.STANDARD ->
+            if (slide) slideInHorizontally(spatial(IntOffset.VisibilityThreshold)) { it } + fadeIn(tween(medium)) else fadeIn(tween(medium))
+        MotionLevel.REDUCED -> fadeIn(tween(short))
+        MotionLevel.MINIMAL -> EnterTransition.None
+    }
+
+    /** A screen closing: back to the end edge ([slide]) or fading. */
+    fun screenExit(slide: Boolean): ExitTransition = when (level) {
+        MotionLevel.STANDARD ->
+            if (slide) slideOutHorizontally(spatial(IntOffset.VisibilityThreshold)) { it } + fadeOut(tween(medium)) else fadeOut(tween(short))
+        MotionLevel.REDUCED -> fadeOut(tween(short))
+        MotionLevel.MINIMAL -> ExitTransition.None
+    }
+
+    /** The home screen stepping back a little while another screen opens over it. */
+    fun homeExit(): ExitTransition = when (level) {
+        MotionLevel.STANDARD -> fadeOut(tween(medium)) + scaleOut(spatial(), targetScale = HOME_SCALE)
+        MotionLevel.REDUCED -> fadeOut(tween(short))
+        MotionLevel.MINIMAL -> ExitTransition.None
+    }
+
+    /** ... and coming forward again. */
+    fun homeEnter(): EnterTransition = when (level) {
+        MotionLevel.STANDARD -> fadeIn(tween(medium)) + scaleIn(spatial(), initialScale = HOME_SCALE)
+        MotionLevel.REDUCED -> fadeIn(tween(short))
+        MotionLevel.MINIMAL -> EnterTransition.None
+    }
+
+    /** Content appearing in place (search results, a hint): a short fade, none at Minimal. */
+    fun enterFade(): EnterTransition = if (level == MotionLevel.MINIMAL) EnterTransition.None else fadeIn(tween(short))
+
+    fun exitFade(): ExitTransition = if (level == MotionLevel.MINIMAL) ExitTransition.None else fadeOut(tween(short))
+
+    /** A panel unfolding (a card's details, a menu): it grows at Standard, fades at Reduced. */
+    fun unfold(): EnterTransition = when (level) {
+        MotionLevel.STANDARD -> fadeIn(tween(short)) + expandVertically(spatial(IntSize.VisibilityThreshold))
+        MotionLevel.REDUCED -> fadeIn(tween(short))
+        MotionLevel.MINIMAL -> EnterTransition.None
+    }
+
+    fun fold(): ExitTransition = when (level) {
+        MotionLevel.STANDARD -> fadeOut(tween(short)) + shrinkVertically(spatial(IntSize.VisibilityThreshold))
+        MotionLevel.REDUCED -> fadeOut(tween(short))
+        MotionLevel.MINIMAL -> ExitTransition.None
+    }
+
+    /** A card or list changing size. */
+    fun resize(): FiniteAnimationSpec<IntSize> = spatial(IntSize.VisibilityThreshold)
+
+    private companion object {
+        const val HOME_SCALE = 0.96f
+    }
 }
 
 /** Elevation steps; Material's tonal elevation does the rest. */
@@ -133,6 +214,11 @@ object LauncherTheme {
     val tokens: DesignTokens
         @Composable @ReadOnlyComposable
         get() = LocalTokens.current
+
+    /** MOTION_SYSTEM: the motion tokens, or null without the feature (callers keep their 1.21 motion). */
+    val motion: MotionTokens?
+        @Composable @ReadOnlyComposable
+        get() = if (BuildConfig.MOTION_SYSTEM) LocalTokens.current.motion else null
 }
 
 /** Material's shape scale for a corner style (dialogs, cards, menus, text fields). */

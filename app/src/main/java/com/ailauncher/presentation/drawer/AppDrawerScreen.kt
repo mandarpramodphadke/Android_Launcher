@@ -1,6 +1,8 @@
 package com.ailauncher.presentation.drawer
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
@@ -102,6 +104,8 @@ import com.ailauncher.presentation.components.AppListRow
 import com.ailauncher.presentation.components.FolderIcon
 import com.ailauncher.presentation.components.LauncherTextField
 import com.ailauncher.presentation.theme.LocalLauncherStyle
+import com.ailauncher.presentation.theme.motionFadeIn
+import com.ailauncher.presentation.theme.motionFadeOut
 import kotlinx.coroutines.launch
 
 /** What the drawer can ask for; wired up by the home screen, which hosts the drawer as an overlay. */
@@ -614,7 +618,7 @@ private fun FastScroller(letters: List<String>, onLetter: (String) -> Unit, modi
                 )
             }
         }
-        AnimatedVisibility(visible = active != null, modifier = Modifier.align(Alignment.Center)) {
+        AnimatedVisibility(visible = active != null, modifier = Modifier.align(Alignment.Center), enter = motionFadeIn() + scaleIn(), exit = motionFadeOut() + scaleOut()) {
             Box(
                 Modifier
                     .padding(end = 48.dp)

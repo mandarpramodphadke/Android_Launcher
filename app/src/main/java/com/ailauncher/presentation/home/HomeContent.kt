@@ -1,8 +1,6 @@
 package com.ailauncher.presentation.home
 
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -108,6 +106,8 @@ import com.ailauncher.presentation.theme.LauncherColorSchemes
 import com.ailauncher.presentation.theme.LauncherStyle
 import com.ailauncher.presentation.theme.LocalLauncherStyle
 import com.ailauncher.presentation.theme.WallpaperTint
+import com.ailauncher.presentation.theme.motionFadeIn
+import com.ailauncher.presentation.theme.motionFadeOut
 import java.time.Instant
 import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
@@ -233,10 +233,10 @@ internal fun HomeContent(
                 } else {
                     Spacer(Modifier.height(6.dp))
                 }
-                AnimatedVisibility(visible = !instant.isEmpty && queryState.text.isNotBlank(), enter = fadeIn(), exit = fadeOut()) {
+                AnimatedVisibility(visible = !instant.isEmpty && queryState.text.isNotBlank(), enter = motionFadeIn(), exit = motionFadeOut()) {
                     InstantResultsCard(instant, extras, border = themedOutline(), modifier = Modifier.padding(bottom = 6.dp))
                 }
-                AnimatedVisibility(visible = state.searchResults.isNotEmpty(), enter = fadeIn(), exit = fadeOut()) {
+                AnimatedVisibility(visible = state.searchResults.isNotEmpty(), enter = motionFadeIn(), exit = motionFadeOut()) {
                     SearchResultsRow(state.searchResults, callbacks)
                 }
                 Spacer(Modifier.height(8.dp))
@@ -497,7 +497,7 @@ private fun MinimalHome(
             MinimalMediaLine(it, tint, extras)
         }
         Spacer(Modifier.weight(1f))
-        AnimatedVisibility(visible = !instant.isEmpty && queryState.text.isNotBlank(), enter = fadeIn(), exit = fadeOut()) {
+        AnimatedVisibility(visible = !instant.isEmpty && queryState.text.isNotBlank(), enter = motionFadeIn(), exit = motionFadeOut()) {
             InstantResultsCard(instant, extras, modifier = Modifier.padding(bottom = 12.dp))
         }
         Box(Modifier.entrance(entrance.dock)) {
@@ -584,7 +584,7 @@ private fun CommandBarArea(
     val onFocus by rememberUpdatedState(callbacks.onCommandBarFocus)
     LaunchedEffect(focused) { onFocus(focused) }
     Column(modifier) {
-        AnimatedVisibility(visible = focused && clip != null, enter = fadeIn(), exit = fadeOut()) {
+        AnimatedVisibility(visible = focused && clip != null, enter = motionFadeIn(), exit = motionFadeOut()) {
             clip?.let { ClipboardChips(it, callbacks) }
         }
         val style = LocalLauncherStyle.current

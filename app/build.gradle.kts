@@ -62,8 +62,8 @@ android {
         applicationId = "com.ailauncher"
         minSdk = libs.versions.minSdk.get().toInt()
         targetSdk = libs.versions.targetSdk.get().toInt()
-        versionCode = 24
-        versionName = "1.21.0"
+        versionCode = 25
+        versionName = "1.22.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables.useSupportLibrary = true
@@ -144,6 +144,9 @@ android {
     // that adapt to the widget's size; the full widget editor with previews at several sizes).
     // 1.21: DAILY_ASSISTANT ("what should I do next?" and "prepare work mode" from the user's own
     // day; timeline, work-mode and device cards in the chat; copy, regenerate and suggestions).
+    // 1.22: SETTINGS_SECTIONS (settings in 14 sections with search), MOTION_SYSTEM (the motion
+    // levels applied to screen, drawer, panel, folder and card transitions) and DASHBOARD_INSIGHTS
+    // (status labels, trends and expandable details on the dashboard; the AI performance page).
     flavorDimensions += "distribution"
     productFlavors {
         create("full") {
@@ -181,6 +184,9 @@ android {
             buildConfigField("boolean", "DRAWER_STYLES", "true")
             buildConfigField("boolean", "WIDGET_KIT", "true")
             buildConfigField("boolean", "DAILY_ASSISTANT", "true")
+            buildConfigField("boolean", "SETTINGS_SECTIONS", "true")
+            buildConfigField("boolean", "MOTION_SYSTEM", "true")
+            buildConfigField("boolean", "DASHBOARD_INSIGHTS", "true")
         }
         create("play") {
             dimension = "distribution"
@@ -219,6 +225,9 @@ android {
             buildConfigField("boolean", "DRAWER_STYLES", "false")
             buildConfigField("boolean", "WIDGET_KIT", "false")
             buildConfigField("boolean", "DAILY_ASSISTANT", "false")
+            buildConfigField("boolean", "SETTINGS_SECTIONS", "false")
+            buildConfigField("boolean", "MOTION_SYSTEM", "false")
+            buildConfigField("boolean", "DASHBOARD_INSIGHTS", "false")
         }
     }
 

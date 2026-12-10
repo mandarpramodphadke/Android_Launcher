@@ -54,6 +54,8 @@ import com.ailauncher.domain.model.ChatBackground
 import com.ailauncher.domain.model.ResponseLength
 import com.ailauncher.presentation.components.LauncherTextField
 import com.ailauncher.presentation.theme.LauncherTheme
+import com.ailauncher.presentation.theme.motionFold
+import com.ailauncher.presentation.theme.motionUnfold
 
 /** Chat background and the assistant's behaviour, from the chat's top bar. */
 @Composable
@@ -184,7 +186,7 @@ internal fun ChatCustomizeContent(
             Switch(checked = think, onCheckedChange = { think = it })
         }
         TextButton(onClick = { showPrompt = !showPrompt }) { Text(if (showPrompt) "Hide the full system prompt" else "Show the full system prompt") }
-        AnimatedVisibility(showPrompt) {
+        AnimatedVisibility(showPrompt, enter = motionUnfold(), exit = motionFold()) {
             Text(
                 promptFor(draft()),
                 style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),
