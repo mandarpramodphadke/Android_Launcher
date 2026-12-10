@@ -70,6 +70,8 @@ import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -96,13 +98,16 @@ import androidx.compose.ui.unit.sp
 import com.ailauncher.BuildConfig
 import com.ailauncher.domain.model.AppInfo
 import com.ailauncher.domain.model.CustomFolder
+import com.ailauncher.domain.model.DrawerLabelWeight
 import com.ailauncher.domain.model.DrawerLayout
+import com.ailauncher.domain.model.DrawerLook
 import com.ailauncher.domain.model.DrawerStyle
 import com.ailauncher.domain.model.DrawerTab
 import com.ailauncher.presentation.components.AppGridTile
 import com.ailauncher.presentation.components.AppListRow
 import com.ailauncher.presentation.components.FolderIcon
 import com.ailauncher.presentation.components.LauncherTextField
+import com.ailauncher.presentation.components.LocalLabelWeight
 import com.ailauncher.presentation.theme.LocalLauncherStyle
 import com.ailauncher.presentation.theme.motionFadeIn
 import com.ailauncher.presentation.theme.motionFadeOut
@@ -160,61 +165,64 @@ internal fun DrawerContent(
     val textOnly = minimal || (styled && look.style == DrawerStyle.MINIMAL_TEXT)
     val tab = if (styled && !look.showsTabs) DrawerTab.ALPHABETICAL else state.tab
     Surface(
-        color = MaterialTheme.colorScheme.surface.copy(alpha = LocalLauncherStyle.current.panelAlpha(0.97f)),
+        color = MaterialTheme.colorScheme.surface.copy(alpha = drawerAlpha(look, styled)),
         // Explicit: Material can't infer a content colour for a translucent surface (it fell back to black).
         contentColor = MaterialTheme.colorScheme.onSurface,
         shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
         modifier = modifier.fillMaxSize(),
     ) {
-        Column(Modifier.fillMaxSize().statusBarsPadding().imePadding()) {
-            // Grab here (or pull down at the top of the list) to close.
-            Box(handleModifier.fillMaxWidth().padding(top = 8.dp, bottom = 4.dp), contentAlignment = Alignment.Center) {
-                Box(Modifier.size(width = 36.dp, height = 4.dp).background(MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f), RoundedCornerShape(50)))
-            }
-            DrawerTopBar(
-                queryState = queryState,
-                layout = layout,
-                onToggleLayout = callbacks.onToggleLayout.takeUnless { minimal || BuildConfig.DRAWER_STYLES },
-                onOpenPrivateSpace = callbacks.onOpenPrivateSpace,
-                onOpenSettings = callbacks.onOpenSettings,
-                searchFocus = searchFocus,
-                styleMenu = if (styled) StyleMenu(look.style, callbacks.onSetStyle, callbacks.onCustomizeDrawer) else null,
-            )
-            val queryText = queryState.text.toString()
-            val searching = queryText.isNotBlank()
-            if (!searching && (!styled || look.showsTabs)) {
-                SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)) {
-                    val tabs = listOf(
-                        Triple(DrawerTab.ALPHABETICAL, "A–Z", Icons.Rounded.SortByAlpha),
-                        Triple(DrawerTab.CATEGORIES, "AI Smart", Icons.Rounded.AutoAwesome),
-                        Triple(DrawerTab.FOLDERS, "Folders", Icons.Rounded.Folder),
-                    )
-                    tabs.forEachIndexed { index, (tab, label, icon) ->
-                        SegmentedButton(
-                            selected = state.tab == tab,
-                            onClick = { callbacks.onSelectTab(tab) },
-                            shape = SegmentedButtonDefaults.itemShape(index, tabs.size),
-                            icon = { Icon(icon, null, Modifier.size(18.dp)) },
-                        ) { Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+        // DRAWER_STYLES (1.22): the chosen weight for app names.
+        CompositionLocalProvider(LocalLabelWeight provides if (styled) look.labelWeight.fontWeight() else null) {
+            Column(Modifier.fillMaxSize().statusBarsPadding().imePadding()) {
+                // Grab here (or pull down at the top of the list) to close.
+                Box(handleModifier.fillMaxWidth().padding(top = 8.dp, bottom = 4.dp), contentAlignment = Alignment.Center) {
+                    Box(Modifier.size(width = 36.dp, height = 4.dp).background(MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f), RoundedCornerShape(50)))
+                }
+                DrawerTopBar(
+                    queryState = queryState,
+                    layout = layout,
+                    onToggleLayout = callbacks.onToggleLayout.takeUnless { minimal || BuildConfig.DRAWER_STYLES },
+                    onOpenPrivateSpace = callbacks.onOpenPrivateSpace,
+                    onOpenSettings = callbacks.onOpenSettings,
+                    searchFocus = searchFocus,
+                    styleMenu = if (styled) StyleMenu(look.style, callbacks.onSetStyle, callbacks.onCustomizeDrawer) else null,
+                )
+                val queryText = queryState.text.toString()
+                val searching = queryText.isNotBlank()
+                if (!searching && (!styled || look.showsTabs)) {
+                    SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)) {
+                        val tabs = listOf(
+                            Triple(DrawerTab.ALPHABETICAL, "A–Z", Icons.Rounded.SortByAlpha),
+                            Triple(DrawerTab.CATEGORIES, "AI Smart", Icons.Rounded.AutoAwesome),
+                            Triple(DrawerTab.FOLDERS, "Folders", Icons.Rounded.Folder),
+                        )
+                        tabs.forEachIndexed { index, (tab, label, icon) ->
+                            SegmentedButton(
+                                selected = state.tab == tab,
+                                onClick = { callbacks.onSelectTab(tab) },
+                                shape = SegmentedButtonDefaults.itemShape(index, tabs.size),
+                                icon = { Icon(icon, null, Modifier.size(18.dp)) },
+                            ) { Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                        }
                     }
                 }
-            }
-            Box(Modifier.weight(1f).then(listModifier)) {
-                when {
-                    state.loading -> Unit
-                    // Results trail the field by a frame; don't flash "no match" while they catch up.
-                    searching -> SearchResults(effective, queryText, current = state.query == queryText, textOnly, callbacks)
-                    styled && look.style == DrawerStyle.CATEGORY_CARDS -> CategoryCardsContent(effective, callbacks)
-                    styled && look.style == DrawerStyle.SMART -> SmartContent(effective, callbacks)
-                    tab == DrawerTab.ALPHABETICAL -> AlphabeticalContent(effective, textOnly, callbacks, large = styled && look.style == DrawerStyle.MINIMAL_TEXT)
-                    tab == DrawerTab.FOLDERS -> FoldersContent(effective, callbacks)
-                    else -> CategoryContent(
-                        state = effective,
-                        minimal = textOnly,
-                        onLaunch = callbacks.onLaunch,
-                        onLongPress = callbacks.onLongPress,
-                        onOrganize = callbacks.onOrganize,
-                    )
+                Box(Modifier.weight(1f).then(listModifier)) {
+                    when {
+                        state.loading -> Unit
+                        // Results trail the field by a frame; don't flash "no match" while they catch up.
+                        searching -> SearchResults(effective, queryText, current = state.query == queryText, textOnly, callbacks)
+                        styled && look.style == DrawerStyle.CATEGORY_CARDS -> CategoryCardsContent(effective, callbacks)
+                        styled && look.style == DrawerStyle.SMART -> SmartContent(effective, callbacks)
+                        tab == DrawerTab.ALPHABETICAL -> AlphabeticalContent(effective, textOnly, callbacks, large = styled && look.style == DrawerStyle.MINIMAL_TEXT)
+                        tab == DrawerTab.FOLDERS -> FoldersContent(effective, callbacks)
+                        else -> CategoryContent(
+                            state = effective,
+                            minimal = textOnly,
+                            onLaunch = callbacks.onLaunch,
+                            onLongPress = callbacks.onLongPress,
+                            onOrganize = callbacks.onOrganize,
+                        )
+                    }
                 }
             }
         }
@@ -301,7 +309,27 @@ private fun DrawerStyleButton(menu: StyleMenu) {
     }
 }
 
-/** Five predicted apps (usage habits, time of day, connected audio). */
+/**
+ * DRAWER_STYLES (1.22): the drawer's background opacity, its own or the theme's panels'; the
+ * theme's floor still applies, so names stay readable over any wallpaper.
+ */
+@Composable
+@ReadOnlyComposable
+internal fun drawerAlpha(look: DrawerLook, styled: Boolean = BuildConfig.DRAWER_STYLES): Float {
+    val style = LocalLauncherStyle.current
+    val own = look.opacity?.takeIf { styled }?.let { it / 100f } ?: return style.panelAlpha(0.97f)
+    return own.coerceAtLeast(style.panelFloor)
+}
+
+/** DRAWER_STYLES (1.22): the font weight for the drawer's app names. */
+internal fun DrawerLabelWeight.fontWeight(): FontWeight? = when (this) {
+    DrawerLabelWeight.THEME -> null
+    DrawerLabelWeight.REGULAR -> FontWeight.Normal
+    DrawerLabelWeight.MEDIUM -> FontWeight.Medium
+    DrawerLabelWeight.BOLD -> FontWeight.Bold
+}
+
+/** Predicted apps (usage habits, time of day, connected audio): five, or the drawer style's choice. */
 @Composable
 internal fun SuggestedRow(state: DrawerUiState, callbacks: DrawerCallbacks) {
     if (state.suggestions.isEmpty()) return
@@ -326,7 +354,8 @@ internal fun SuggestedRow(state: DrawerUiState, callbacks: DrawerCallbacks) {
                     modifier = Modifier.weight(1f),
                 )
             }
-            repeat(5 - state.suggestions.size) { Spacer(Modifier.weight(1f)) }
+            val slots = if (BuildConfig.DRAWER_STYLES) state.look.suggestionCount else 5
+            repeat((slots - state.suggestions.size).coerceAtLeast(0)) { Spacer(Modifier.weight(1f)) }
         }
     }
 }

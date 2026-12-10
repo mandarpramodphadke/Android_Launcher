@@ -6,6 +6,7 @@ import android.os.Build
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -26,6 +27,9 @@ import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
+import androidx.compose.material.icons.rounded.ExpandLess
+import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -53,23 +57,37 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
+import com.ailauncher.BuildConfig
+import com.ailauncher.domain.ai.InferenceAdvice
+import com.ailauncher.domain.ai.InferencePhase
+import com.ailauncher.domain.model.EngineState
 import com.ailauncher.domain.model.LauncherSettings
+import com.ailauncher.domain.system.AiPerformance
 import com.ailauncher.domain.system.BatteryHistory
 import com.ailauncher.domain.system.BatterySample
 import com.ailauncher.domain.system.CpuClusters
 import com.ailauncher.domain.system.CpuRoles
 import com.ailauncher.domain.system.InfoSection
 import com.ailauncher.domain.system.MemoryPressure
+import com.ailauncher.domain.system.MetricStatus
+import com.ailauncher.domain.system.MetricStatuses
 import com.ailauncher.domain.system.SectionKey
+import com.ailauncher.domain.system.StatusLevel
 import com.ailauncher.domain.system.SystemFormat
 import com.ailauncher.domain.system.ThermalAdvice
+import com.ailauncher.domain.system.Trend
+import com.ailauncher.domain.system.Trends
 import com.ailauncher.presentation.components.LauncherCard
 import com.ailauncher.presentation.components.NoPadding
 import com.ailauncher.presentation.theme.LauncherTheme
+import com.ailauncher.presentation.theme.motionFold
+import com.ailauncher.presentation.theme.motionUnfold
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -85,6 +103,9 @@ enum class DashboardPage(val title: String, val action: String) {
     THERMAL("Temperature", "Thermal monitor"),
     STORAGE("Storage analyser", "Storage analyser"),
     SENSORS("Sensor lab", "Sensor lab"),
+
+    /** DASHBOARD_INSIGHTS: the assistant's model, speed, memory and heat. */
+    AI("AI performance", "AI performance"),
     ;
 
     companion object {
@@ -106,6 +127,8 @@ internal class DashboardActions(
     val onRefresh: (Int) -> Unit = {},
     val onBatteryHistory: (Boolean) -> Unit = {},
     val onOverheatWarnings: (Boolean) -> Unit = {},
+    /** DASHBOARD_INSIGHTS: opens another page (the AI performance page from the memory page). */
+    val onOpenPage: (DashboardPage) -> Unit = {},
 )
 
 /** One dashboard page: its own top bar (Back returns to System info) and a list of cards. */
@@ -142,7 +165,8 @@ internal fun DashboardPageContent(
                 when (page) {
                     DashboardPage.CPU -> cpuPage(state, actions)
                     DashboardPage.GPU -> gpuPage(state)
-                    DashboardPage.MEMORY -> memoryPage(state)
+                    DashboardPage.MEMORY -> memoryPage(state, actions)
+                    DashboardPage.AI -> aiPage(state)
                     DashboardPage.BATTERY -> batteryPage(state, actions)
                     DashboardPage.THERMAL -> thermalPage(state, actions)
                 }
@@ -155,7 +179,14 @@ internal fun DashboardPageContent(
 // ------------------------------------------------------------------------------------- cards
 
 @Composable
-internal fun DashCard(title: String?, icon: ImageVector? = null, content: @Composable ColumnScope.() -> Unit) {
+internal fun DashCard(
+    title: String?,
+    icon: ImageVector? = null,
+    /** DASHBOARD_INSIGHTS: a status label and a trend arrow beside the title. */
+    status: MetricStatus? = null,
+    trend: Trend? = null,
+    content: @Composable ColumnScope.() -> Unit,
+) {
     LauncherCard(contentPadding = NoPadding) {
         Column(Modifier.fillMaxWidth().padding(horizontal = LauncherTheme.tokens.spacing.l, vertical = LauncherTheme.tokens.spacing.m + 2.dp)) {
             if (title != null) {
@@ -164,7 +195,8 @@ internal fun DashCard(title: String?, icon: ImageVector? = null, content: @Compo
                         Icon(icon, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(22.dp))
                         Spacer(Modifier.width(10.dp))
                     }
-                    Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                    Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                    if (status != null || trend != null) StatusAndTrend(status, trend, Modifier.padding(start = LauncherTheme.tokens.spacing.s))
                 }
                 Spacer(Modifier.height(10.dp))
             }
@@ -227,10 +259,73 @@ internal fun CardSwitch(title: String, subtitle: String, checked: Boolean, onCha
     }
 }
 
-private fun LazyListScope.sectionRows(state: SystemInfoUiState, key: SectionKey, title: String? = null) {
+private fun LazyListScope.sectionRows(state: SystemInfoUiState, key: SectionKey, title: String? = null, status: MetricStatus? = null) {
     val section: InfoSection = state.sections.firstOrNull { it.key == key } ?: return
     item(key = "rows-$key") {
-        DashCard(title ?: section.title) { section.rows.forEach { (label, value) -> InfoRow(label, value) } }
+        DashCard(title ?: section.title, status = status) {
+            // DASHBOARD_INSIGHTS: long lists of details open on request.
+            if (BuildConfig.DASHBOARD_INSIGHTS && section.rows.size > DETAIL_ROWS + 1) {
+                ExpandableRows(section.rows, key.name)
+            } else {
+                section.rows.forEach { (label, value) -> InfoRow(label, value) }
+            }
+        }
+    }
+}
+
+/** The first [DETAIL_ROWS] rows, then the rest behind "Show all". */
+@Composable
+private fun ColumnScope.ExpandableRows(rows: List<Pair<String, String>>, saveKey: String) {
+    var open by rememberSaveable(saveKey) { mutableStateOf(false) }
+    rows.take(DETAIL_ROWS).forEach { (label, value) -> InfoRow(label, value) }
+    AnimatedVisibility(open, enter = motionUnfold(), exit = motionFold()) {
+        Column { rows.drop(DETAIL_ROWS).forEach { (label, value) -> InfoRow(label, value) } }
+    }
+    TextButton(onClick = { open = !open }, contentPadding = PaddingValues(horizontal = 0.dp, vertical = LauncherTheme.tokens.spacing.s)) {
+        Text(if (open) "Show fewer" else "Show all ${rows.size}")
+        Icon(if (open) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore, null, Modifier.padding(start = LauncherTheme.tokens.spacing.xs).size(18.dp))
+    }
+}
+
+/** A status label in its colour, with the trend arrow before it. */
+@Composable
+internal fun StatusAndTrend(status: MetricStatus?, trend: Trend?, modifier: Modifier = Modifier) {
+    Row(modifier, verticalAlignment = Alignment.CenterVertically) {
+        if (trend != null) {
+            Text(
+                "${trend.arrow} ${trend.label}",
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                modifier = Modifier.semantics { contentDescription = "Trend: ${trend.label}" },
+            )
+        }
+        if (status != null) {
+            if (trend != null) Spacer(Modifier.width(LauncherTheme.tokens.spacing.s))
+            StatusPill(status)
+        }
+    }
+}
+
+@Composable
+internal fun StatusPill(status: MetricStatus) {
+    val scheme = MaterialTheme.colorScheme
+    val (background, content) = when (status.level) {
+        StatusLevel.GOOD -> scheme.secondaryContainer to scheme.onSecondaryContainer
+        StatusLevel.NOTICE -> scheme.tertiaryContainer to scheme.onTertiaryContainer
+        StatusLevel.WARNING -> scheme.errorContainer to scheme.onErrorContainer
+        StatusLevel.CRITICAL -> scheme.error to scheme.onError
+    }
+    Surface(color = background, contentColor = content, shape = RoundedCornerShape(LauncherTheme.tokens.radii.xl)) {
+        Text(
+            status.label,
+            style = MaterialTheme.typography.labelMedium,
+            fontWeight = FontWeight.Medium,
+            maxLines = 1,
+            modifier = Modifier
+                .padding(horizontal = LauncherTheme.tokens.spacing.s + 2.dp, vertical = 3.dp)
+                .semantics { contentDescription = "Status: ${status.label}" },
+        )
     }
 }
 
@@ -239,8 +334,13 @@ private fun LazyListScope.sectionRows(state: SystemInfoUiState, key: SectionKey,
 private fun LazyListScope.cpuPage(state: SystemInfoUiState, actions: DashboardActions) {
     val cores = state.live?.cpuCores.orEmpty()
     item(key = "clock") {
-        DashCard("Clock speed") {
-            val load = CpuClusters.clockLoad(cores)
+        val load = CpuClusters.clockLoad(cores)
+        val insights = BuildConfig.DASHBOARD_INSIGHTS
+        DashCard(
+            "Clock speed",
+            status = if (insights) MetricStatuses.processor(load) else null,
+            trend = if (insights) Trends.of(state.cpuHistory) else null,
+        ) {
             BigValue(load?.let { SystemFormat.percent(it) } ?: "Not available", "of top speed, averaged over the cores · last ${state.historySeconds} s")
             Sparkline(state.cpuHistory, Modifier.fillMaxWidth().height(96.dp).padding(top = 10.dp))
             Spacer(Modifier.height(8.dp))
@@ -317,16 +417,21 @@ private fun LazyListScope.gpuPage(state: SystemInfoUiState) {
 
 // ------------------------------------------------------------------------------------ memory
 
-private fun LazyListScope.memoryPage(state: SystemInfoUiState) {
+private fun LazyListScope.memoryPage(state: SystemInfoUiState, actions: DashboardActions) {
     val memory = state.live?.memory ?: return
     val pressure = MemoryPressure.of(memory)
+    val insights = BuildConfig.DASHBOARD_INSIGHTS
     item(key = "ram") {
-        DashCard("In use") {
+        DashCard(
+            "In use",
+            status = if (insights) MetricStatuses.memory(pressure) else null,
+            trend = if (insights) Trends.of(state.ramHistory, margin = 0.02f) else null,
+        ) {
             BigValue(SystemFormat.memory(memory.usedBytes), "of ${SystemFormat.memory(memory.totalBytes)} · ${SystemFormat.memory(memory.availableBytes)} available")
             Sparkline(state.ramHistory, Modifier.fillMaxWidth().height(96.dp).padding(top = 10.dp))
             Footnote("Last ${state.historySeconds} s")
             Spacer(Modifier.height(10.dp))
-            InfoRow("Memory pressure", pressure.label)
+            if (!insights) InfoRow("Memory pressure", pressure.label)
             pressure.advice?.let { advice ->
                 Text(advice, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(top = 4.dp))
             }
@@ -344,6 +449,7 @@ private fun LazyListScope.memoryPage(state: SystemInfoUiState) {
             }
             state.live.appMemoryBytes?.let { InfoRow("AI Launcher uses", SystemFormat.memory(it)) }
             Footnote("AI Launcher's own memory includes the parts of the model Android keeps in RAM; Android loads them as they are needed.")
+            if (insights) PageLink(DashboardPage.AI, actions.onOpenPage)
         }
     }
     if (state.modelFits.isNotEmpty()) {
@@ -366,7 +472,7 @@ private fun LazyListScope.memoryPage(state: SystemInfoUiState) {
 // ----------------------------------------------------------------------------------- battery
 
 private fun LazyListScope.batteryPage(state: SystemInfoUiState, actions: DashboardActions) {
-    sectionRows(state, SectionKey.BATTERY, "Now")
+    sectionRows(state, SectionKey.BATTERY, "Now", status = if (BuildConfig.DASHBOARD_INSIGHTS) MetricStatuses.battery(state.live?.battery) else null)
     item(key = "battery-note") {
         Footnote(
             "Capacity is an estimate from the charge counter. Current is as the phone reports it; makers differ in sign and accuracy. " +
@@ -468,7 +574,7 @@ private fun LazyListScope.thermalPage(state: SystemInfoUiState, actions: Dashboa
     val thermal = state.live?.thermal
     val battery = state.live?.battery
     item(key = "thermal-now") {
-        DashCard("Now") {
+        DashCard("Now", status = if (BuildConfig.DASHBOARD_INSIGHTS) MetricStatuses.thermal(thermal, battery?.temperatureC) else null) {
             BigValue(thermal?.status ?: "Unknown", "Android's thermal state")
             thermal?.headroom?.let { headroom ->
                 Spacer(Modifier.height(10.dp))
@@ -533,6 +639,99 @@ private fun OverheatWarningsCard(on: Boolean, onChange: (Boolean) -> Unit) {
         }
     }
 }
+
+// ---------------------------------------------------------------------------- AI performance
+
+/** DASHBOARD_INSIGHTS: the assistant's own measurements; nothing here is shown as 0 before it is measured. */
+private fun LazyListScope.aiPage(state: SystemInfoUiState) {
+    val snapshot = state.inference
+    val last = snapshot.last
+    val speed = AiPerformance.writingSpeed(snapshot)
+    val writingNow = snapshot.phase == InferencePhase.GENERATING
+    item(key = "ai-now") {
+        DashCard("Assistant", status = MetricStatuses.aiSpeed(speed)) {
+            BigValue(
+                AiPerformance.tokensPerSecond(speed),
+                when {
+                    writingNow -> "writing speed now"
+                    speed != null -> "writing speed of the last reply"
+                    else -> "Ask the assistant something; its speed shows here"
+                },
+            )
+            Spacer(Modifier.height(10.dp))
+            InfoRow("State", AiPerformance.state(state.engine, snapshot))
+            (state.engine as? EngineState.Loading)?.let { loading ->
+                LinearProgressIndicator(progress = { loading.progress.coerceIn(0f, 1f) }, modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp).height(6.dp), drawStopIndicator = {}, gapSize = 0.dp)
+            }
+        }
+    }
+    item(key = "ai-speed") {
+        DashCard("Speed") {
+            InfoRow("Writing", AiPerformance.tokensPerSecond(AiPerformance.lastWritingSpeed(last)))
+            InfoRow("Reading the prompt", AiPerformance.promptSpeed(last)?.let { String.format(Locale.US, "%.0f tokens/s", it) } ?: AiPerformance.NOT_MEASURED)
+            InfoRow("First word after", AiPerformance.seconds(AiPerformance.firstTokenMillis(snapshot)))
+            InfoRow("Whole reply", AiPerformance.seconds(snapshot.lastDurationMillis?.takeIf { it > 0 }))
+            AiPerformance.cacheReuse(last)?.let { InfoRow("Prompt reused from the cache", it) }
+            InfoRow("Replies since the app started", snapshot.requests.toString())
+            Footnote("Measured by the engine on this phone. Prompts and replies are never shown or stored here.", Modifier.padding(top = 6.dp))
+        }
+    }
+    item(key = "ai-model") {
+        DashCard("Model") {
+            val model = state.loadedModel
+            if (model != null) {
+                InfoRow("Model", model.name)
+                InfoRow("File size", SystemFormat.memory(model.sizeBytes))
+                InfoRow("Runs on", model.accelerator)
+                InfoRow("Context", "${model.contextSize} tokens")
+                InfoRow("Threads", model.threads.toString())
+            } else {
+                InfoRow("Model", "Not in memory")
+                state.modelFits.firstOrNull { it.inUse }?.let { InfoRow("Chosen model", it.spec.displayName) }
+                Footnote("The model loads with the next message, and Android gets the memory back when it unloads.")
+            }
+        }
+    }
+    item(key = "ai-resources") {
+        val memory = state.live?.memory
+        val thermal = state.live?.thermal
+        DashCard("Memory and heat") {
+            InfoRow("AI Launcher uses", state.live?.appMemoryBytes?.let { SystemFormat.memory(it) } ?: "Not available on this phone")
+            memory?.let { InfoRow("Phone memory", "${SystemFormat.percent(it.usedFraction)} in use · ${MemoryPressure.of(it).label.lowercase(Locale.ROOT)} pressure") }
+            InfoRow("Thermal state", thermal?.status ?: "Not available on this phone")
+            if (thermal?.powerSaver == true) InfoRow("Battery saver", "On (slows the processor)")
+            Footnote("AI Launcher's memory includes the parts of the model Android keeps in RAM.", Modifier.padding(top = 6.dp))
+        }
+    }
+    val tips = InferenceAdvice.tips(
+        tokensPerSecond = AiPerformance.lastWritingSpeed(last),
+        onGpu = state.loadedModel?.accelerator?.startsWith("GPU") == true,
+        gpuAvailable = false,
+        thermalLevel = state.live?.thermal?.level,
+        modelTooBigForRam = state.modelFits.any { it.inUse && it.verdict == "too big" },
+        powerSaver = state.live?.thermal?.powerSaver == true,
+        contextSize = state.loadedModel?.contextSize,
+    )
+    if (tips.isNotEmpty()) {
+        item(key = "ai-tips") {
+            DashCard("Why it may be slow") { tips.forEach { Text("• $it", style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(vertical = 2.dp)) } }
+        }
+    }
+}
+
+/** A button to another dashboard page, at the end of a card. */
+@Composable
+internal fun PageLink(page: DashboardPage, onOpen: (DashboardPage) -> Unit) {
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+        TextButton(onClick = { onOpen(page) }) {
+            Text(page.action)
+            Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, Modifier.size(18.dp))
+        }
+    }
+}
+
+/** Rows shown before "Show all" on a long details card. */
+private const val DETAIL_ROWS = 5
 
 /** "Today 08:10" or "Mon 21:40", in the language the phone uses now. */
 internal fun dayTime(millis: Long): String {

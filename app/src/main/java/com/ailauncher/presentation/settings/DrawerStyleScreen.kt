@@ -58,7 +58,9 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
+import com.ailauncher.domain.model.DrawerLabelWeight
 import com.ailauncher.domain.model.DrawerLook
+import com.ailauncher.domain.model.DrawerOpening
 import com.ailauncher.domain.model.DrawerSort
 import com.ailauncher.domain.model.DrawerStyle
 import com.ailauncher.domain.model.LauncherSettings
@@ -70,11 +72,11 @@ import com.ailauncher.presentation.drawer.DrawerUiState
 import com.ailauncher.presentation.drawer.drawerStyleIcon
 import com.ailauncher.presentation.theme.LauncherTheme
 import dagger.hilt.android.lifecycle.HiltViewModel
-import javax.inject.Inject
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import javax.inject.Inject
 
 /*
  * DRAWER_STYLES (1.19): Settings ▸ App drawer ▸ Drawer style. The six styles and their options,
@@ -172,7 +174,53 @@ internal fun DrawerStyleContent(settings: LauncherSettings, drawer: DrawerUiStat
                         }
                     }
                     item(key = "suggested") {
-                        SwitchSetting("Suggested apps", "Five predictions from your habits, the time of day and connected audio", settings.showSuggestedApps, actions.setSuggestions)
+                        SwitchSetting(
+                            "Suggested apps",
+                            "${suggestionWord(look.suggestionCount)} predictions from your habits, the time of day and connected audio",
+                            settings.showSuggestedApps,
+                            actions.setSuggestions,
+                        )
+                    }
+                    // 1.22: how many suggestions, how names look, the drawer's own background and how it opens.
+                    if (settings.showSuggestedApps) {
+                        item(key = "suggestion-count") {
+                            ChoiceRow(
+                                title = "Number of suggestions",
+                                subtitle = null,
+                                options = (DrawerLook.MIN_SUGGESTIONS..DrawerLook.MAX_SUGGESTIONS).map { it to it.toString() },
+                                selected = look.suggestionCount,
+                                onSelect = { count -> actions.edit { it.copy(suggestions = count) } },
+                            )
+                        }
+                    }
+                    if (look.style != DrawerStyle.MINIMAL_TEXT) {
+                        item(key = "label-weight") {
+                            ChoiceRow(
+                                title = "App names",
+                                subtitle = "How heavy the names are in the drawer",
+                                options = DrawerLabelWeight.entries.map { it to it.label },
+                                selected = look.labelWeight,
+                                onSelect = { weight -> actions.edit { it.copy(labelWeight = weight) } },
+                            )
+                        }
+                    }
+                    item(key = "opacity") {
+                        ChoiceRow(
+                            title = "Background",
+                            subtitle = "The drawer's own opacity; the home screen shows through below 100%",
+                            options = listOf<Pair<Int?, String>>(null to "Theme's") + DrawerLook.OPACITY_CHOICES.map { it to "$it%" },
+                            selected = look.opacity,
+                            onSelect = { opacity -> actions.edit { it.copy(opacity = opacity) } },
+                        )
+                    }
+                    item(key = "opening") {
+                        ChoiceRow(
+                            title = "Opening",
+                            subtitle = "Slide up follows your finger; fade in stays in place. Both follow the motion level in the theme editor.",
+                            options = DrawerOpening.entries.map { it to it.label },
+                            selected = look.opening,
+                            onSelect = { opening -> actions.edit { it.copy(opening = opening) } },
+                        )
                     }
                 }
             }
@@ -267,4 +315,12 @@ private fun StyleCard(style: DrawerStyle, chosen: Boolean, onClick: () -> Unit, 
             overflow = TextOverflow.Ellipsis,
         )
     }
+}
+
+private fun suggestionWord(count: Int): String = when (count) {
+    3 -> "Three"
+    4 -> "Four"
+    5 -> "Five"
+    6 -> "Six"
+    else -> count.toString()
 }

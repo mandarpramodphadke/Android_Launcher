@@ -6,6 +6,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -22,6 +23,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
@@ -33,6 +35,7 @@ import androidx.compose.material.icons.rounded.DeveloperBoard
 import androidx.compose.material.icons.rounded.Memory
 import androidx.compose.material.icons.rounded.NetworkCheck
 import androidx.compose.material.icons.rounded.PhoneAndroid
+import androidx.compose.material.icons.rounded.Psychology
 import androidx.compose.material.icons.rounded.SdStorage
 import androidx.compose.material.icons.rounded.Sensors
 import androidx.compose.material.icons.rounded.Smartphone
@@ -64,6 +67,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -78,11 +82,18 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.ailauncher.BuildConfig
 import com.ailauncher.domain.model.CpuCoreStatus
+import com.ailauncher.domain.system.AiPerformance
 import com.ailauncher.domain.system.CpuClusters
 import com.ailauncher.domain.system.InfoSection
+import com.ailauncher.domain.system.MemoryPressure
+import com.ailauncher.domain.system.MetricStatus
+import com.ailauncher.domain.system.MetricStatuses
 import com.ailauncher.domain.system.ReportFormat
 import com.ailauncher.domain.system.SectionKey
+import com.ailauncher.domain.system.StatusLevel
 import com.ailauncher.domain.system.SystemFormat
+import com.ailauncher.domain.system.Trend
+import com.ailauncher.domain.system.Trends
 import com.ailauncher.presentation.components.LauncherCard
 import com.ailauncher.presentation.components.NoPadding
 import com.ailauncher.presentation.components.SwipeDirection
@@ -131,6 +142,7 @@ fun SystemInfoScreen(
                 onRefresh = viewModel::setRefresh,
                 onBatteryHistory = viewModel::setBatteryHistory,
                 onOverheatWarnings = viewModel::setOverheatWarnings,
+                onOpenPage = { page = it },
             ),
             onBack = { page = null },
             snackbar = snackbar,
@@ -213,6 +225,8 @@ internal fun SystemInfoContent(
             modifier = Modifier.fillMaxSize(),
         ) {
             item(key = "overview") { Overview(state) }
+            // DASHBOARD_INSIGHTS: the assistant at a glance, with its own page.
+            if (BuildConfig.DASHBOARD_INSIGHTS && onOpen != null) item(key = "ai") { AiGlance(state, onOpen) }
             items(state.sections, key = { it.key.name }) { section -> SectionCard(section, state, onOpen) }
             item(key = "footer") {
                 Text(
@@ -254,24 +268,29 @@ private fun Overview(state: SystemInfoUiState) {
             }
             Spacer(Modifier.height(20.dp))
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+                val insights = BuildConfig.DASHBOARD_INSIGHTS
                 val battery = live?.battery
                 Ring(
+                    status = if (insights) MetricStatuses.battery(battery) else null,
                     fraction = battery?.levelPercent?.div(100f),
                     value = battery?.levelPercent?.let { "$it%" } ?: "—",
                     label = when {
                         battery == null -> "Battery"
-                        battery.state == "Charging" -> "Charging"
+                        // DASHBOARD_INSIGHTS: the status under the ring says "Charging".
+                        battery.state == "Charging" && !insights -> "Charging"
                         else -> "Battery"
                     },
                 )
                 val memory = live?.memory
                 Ring(
+                    status = if (insights) memory?.let { MetricStatuses.memory(MemoryPressure.of(it)) } else null,
                     fraction = memory?.usedFraction,
                     value = memory?.let { SystemFormat.percent(it.usedFraction) } ?: "—",
                     label = memory?.let { "RAM · ${SystemFormat.installedRam(it.totalBytes)}" } ?: "RAM",
                 )
                 val storage = live?.storage?.firstOrNull()
                 Ring(
+                    status = if (insights) MetricStatuses.storage(storage) else null,
                     fraction = storage?.usedFraction,
                     value = storage?.let { SystemFormat.percent(it.usedFraction) } ?: "—",
                     label = storage?.let { "Storage · ${SystemFormat.bytes(it.capacityBytes ?: it.totalBytes)}" } ?: "Storage",
@@ -282,7 +301,7 @@ private fun Overview(state: SystemInfoUiState) {
 }
 
 @Composable
-private fun Ring(fraction: Float?, value: String, label: String) {
+private fun Ring(fraction: Float?, value: String, label: String, status: MetricStatus? = null) {
     val track = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.18f)
     val progress = MaterialTheme.colorScheme.primary
     Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.semantics { contentDescription = "$label $value" }) {
@@ -300,6 +319,34 @@ private fun Ring(fraction: Float?, value: String, label: String) {
         }
         Spacer(Modifier.height(4.dp))
         Text(label, style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        // DASHBOARD_INSIGHTS: what the number means; the dot's colour repeats the word.
+        if (status != null) {
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 2.dp)) {
+                Box(Modifier.size(6.dp).background(statusColor(status.level), CircleShape))
+                Spacer(Modifier.width(4.dp))
+                Text(status.label, style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+        }
+    }
+}
+
+/** A status level's colour, for small marks next to a word that says the same. */
+@Composable
+private fun statusColor(level: StatusLevel): Color = when (level) {
+    StatusLevel.GOOD -> MaterialTheme.colorScheme.primary
+    StatusLevel.NOTICE -> MaterialTheme.colorScheme.tertiary
+    StatusLevel.WARNING, StatusLevel.CRITICAL -> MaterialTheme.colorScheme.error
+}
+
+/** DASHBOARD_INSIGHTS: the on-device model's state and speed, and the way to its page. */
+@Composable
+private fun AiGlance(state: SystemInfoUiState, onOpen: (DashboardPage) -> Unit) {
+    val speed = AiPerformance.writingSpeed(state.inference)
+    DashCard("On-device AI", icon = Icons.Rounded.Psychology, status = MetricStatuses.aiSpeed(speed)) {
+        InfoRow("Model", state.loadedModel?.let { "${it.name} · ${it.accelerator}" } ?: "Not in memory")
+        InfoRow("State", AiPerformance.state(state.engine, state.inference))
+        InfoRow("Writing speed", AiPerformance.tokensPerSecond(speed))
+        PageLink(DashboardPage.AI, onOpen)
     }
 }
 
@@ -329,7 +376,11 @@ private fun SectionCard(section: InfoSection, state: SystemInfoUiState, onOpen: 
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(section.key.icon, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(22.dp))
                 Spacer(Modifier.width(10.dp))
-                Text(section.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                Text(section.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                if (BuildConfig.DASHBOARD_INSIGHTS) {
+                    val (status, trend) = sectionInsight(section.key, state)
+                    StatusAndTrend(status, trend)
+                }
             }
             Spacer(Modifier.height(10.dp))
             when (section.key) {
@@ -444,3 +495,16 @@ private fun CoreBar(core: CpuCoreStatus, modifier: Modifier = Modifier) {
 }
 
 private const val COLLAPSED_ROWS = 6
+
+/** DASHBOARD_INSIGHTS: the status and trend shown on a section's card, where there is one. */
+private fun sectionInsight(key: SectionKey, state: SystemInfoUiState): Pair<MetricStatus?, Trend?> {
+    val live = state.live
+    return when (key) {
+        SectionKey.CPU -> MetricStatuses.processor(live?.cpuCores?.let(CpuClusters::clockLoad)) to Trends.of(state.cpuHistory)
+        SectionKey.MEMORY -> live?.memory?.let { MetricStatuses.memory(MemoryPressure.of(it)) } to Trends.of(state.ramHistory, margin = 0.02f)
+        SectionKey.BATTERY -> MetricStatuses.battery(live?.battery) to null
+        SectionKey.THERMAL -> MetricStatuses.thermal(live?.thermal, live?.battery?.temperatureC) to null
+        SectionKey.STORAGE -> MetricStatuses.storage(live?.storage?.firstOrNull()) to null
+        else -> null to null
+    }
+}

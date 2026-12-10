@@ -435,3 +435,95 @@ Done and missed items are left out; missed routine steps are counted under it.
 `ThemeScreenshotTest` adds 3 for 1.21: the next-step timeline (Material You dark), work mode with
 the Do Not Disturb confirm card (Classic light), and the phone health card with copy and
 regenerate under the follow-up answer (Cyber Minimal).
+
+## Settings sections, motion and dashboard insights (1.22)
+
+Full version first: flags `SETTINGS_SECTIONS`, `MOTION_SYSTEM` and `DASHBOARD_INSIGHTS`. The drawer
+options at the end are part of `DRAWER_STYLES`. Without a flag, that part is as in 1.21.
+
+### Settings sections and search (`SETTINGS_SECTIONS`)
+
+- `domain/ui/SettingsCatalog.kt` (pure Kotlin) lists every setting once: an id, its section, its
+  title, search keywords and an optional group heading inside the section. `SettingsCatalogTest`
+  checks there are 14 sections and that ids are unique.
+- `SettingsScreen` registers each setting's composable under its id (`SettingBlocks`), with the same
+  conditions as before, so a setting for a feature that is off is never registered, and a section
+  with nothing registered is not listed. With the flag off, the blocks are drawn in the 1.21 order
+  with the 1.21 headings.
+- The first page is a search field, the default-launcher prompt when needed, then the sections:
+  icon in a tonal circle, title, and a summary that leads with the current choice where there is
+  one (Appearance, Home screen, App drawer, On-device AI).
+- Search rules: every word typed must match the start of a word in the title (10 points), a
+  keyword (5) or the section's title (2). A trailing "s" is ignored ("widgets" finds "widget").
+  The whole phrase at the start of a title scores 40, inside it 20, at the start of a keyword 10.
+  Ties keep page order. Results are grouped under their section, with working controls.
+- Back closes a section first, then clears the search, then leaves Settings.
+
+### Motion levels (`MOTION_SYSTEM`)
+
+`LauncherTheme.motion` returns the level's `MotionTokens` (null without the flag, and each place
+then keeps its 1.21 animation). The level is the calmest of: the theme editor's choice, the Reduce
+motion switch and Android's "Remove animations", which is now observed (`ContentObserver`), so
+changing it applies while the launcher runs.
+
+| | Standard | Reduced | Minimal |
+|---|---|---|---|
+| Durations (short, medium, long) | 120, 220, 360 ms | 90, 140, 200 ms | 0 |
+| Movement (`spatial`) | spring, damping 1 (no bounce), stiffness medium-low | 140 ms tween | snap |
+| Screens (`screenEnter`/`screenExit`) | slide from the end edge and fade | fade | none |
+| Home behind a screen (`homeExit`/`homeEnter`) | fade and scale to 96% | fade | none |
+| Appearing in place (`enterFade`) | short fade | short fade | none |
+| Unfolding (`unfold`/`fold`) | fade and grow | fade | none |
+| Pulsing indicators (`pulses`) | yes | yes | no |
+
+Where it applies: the nav host (every screen, the chat and the home screen), the app drawer
+(settle after a drag, open, close, Home press), the assistant and System info panels (Standard
+keeps their tuned spring, also without bounce), the command bar's shared-bounds morph into the
+chat box, the unlock entrance, icon and folder lift, the blur behind sheets, home search results
+and clipboard chip, the drawer's letter bubble, chat suggestions and thinking panel, the system
+prompt preview, expanding dashboard cards and chat bubbles (`animateContentSize(motionResize())`),
+and the engine status dot. `theme/Motion.kt` has the helpers that fall back to Compose's defaults
+without the flag. `MotionTokensTest` checks that no level bounces, that Reduced never moves, and
+that Minimal snaps and has no transitions.
+
+### Dashboard insights (`DASHBOARD_INSIGHTS`)
+
+Rules in `domain/system/DashboardInsights.kt` (pure; `DashboardInsightsTest`). A missing reading
+gives null, and null is shown as "Not measured yet" or "Not available on this phone", never 0.
+
+| Metric | Good | Notice | Warning | Critical |
+|---|---|---|---|---|
+| Memory (`MemoryPressure`) | Normal | Moderate | High pressure | Critical |
+| Processor (clock load) | Light load (< 60%) | Busy (60–84%) | Working hard (85%+) | – |
+| Temperature (Android level, battery °C; the worse counts) | Cool | Warm (level 1+, 40 °C+) | Hot (level 3+, 45 °C+) | Too hot (level 4+, 50 °C+) |
+| Battery (unplugged) | Good (> 30%), Charging or Full when plugged | Getting low (≤ 30%) | Low (≤ 15%) | Almost empty (≤ 5%) |
+| Storage (free) | Plenty of space (20%+) | Filling up (< 20%) | Low on space (< 10%) | Almost full (< 5%) |
+| AI writing speed | Fast (8+ tokens/s) | Usable (4–8) | Slow (< 4) | – |
+
+- Colours: Good on secondary container, Notice on tertiary container, Warning on error container,
+  Critical on error. The label is always written out, so the colour is never the only signal.
+  Under the overview rings the status is a word with a small dot in the same colour.
+- Trend (`Trends.of`): the average of the newest third of the graph against the oldest third;
+  at least 6 readings; a margin of 5 points (2 for memory, which moves slowly). Shown as "↑
+  Rising", "→ Steady" or "↓ Falling" beside the status, with "Trend: Rising" for TalkBack.
+- Details: a details card with more than six rows shows five and "Show all N", unfolding at the
+  motion level.
+- AI performance page: from the engine's own `InferenceSnapshot` and `EngineState`, combined in
+  `SystemInfoViewModel` only while System info is on screen. Writing speed is the live speed while
+  writing, else the last reply's; a reply that wrote nothing has no speed (its stats would say 0).
+  Prompt speed counts only the tokens not reused from the cache. Tips come from the existing
+  `InferenceAdvice`.
+- Per-core graphs: a core whose current speed the phone doesn't report adds no point (it added 0
+  before). An offline core still adds 0, which is true.
+
+### App drawer options (`DRAWER_STYLES`, 1.22)
+
+New `DrawerLook` fields, stored in the same JSON as the 1.19 look, so settings and profiles from
+before 1.22 read with the defaults (`SettingsPreferencesTest.roundTripsTheDrawerOptionsOf122`):
+
+| Field | Choices | Default | Where |
+|---|---|---|---|
+| `suggestions` | 3 to 6 | 5 | The view model asks the ranker for that many; the row keeps that many slots |
+| `labelWeight` | Theme's, Regular, Medium, Bold | Theme's | `LocalLabelWeight` around the drawer; grid labels and list names read it |
+| `opacity` | Theme's, 100, 85, 70, 55% | Theme's | The drawer's surface and the strip below it; the theme's readability floor still applies |
+| `opening` | Slide up, Fade in | Slide up | Fade keeps the drawer in place and fades it with the finger; it sits off screen when closed, so it never takes a touch |

@@ -54,9 +54,18 @@ Google Play doesn't allow, such as all-files access, stay in the full version.
 | 1.19 | Productivity and Technical home layouts (Today, System readout), layout sketches; six app drawer styles, Drawer style page with live preview, drawer order | `DRAWER_STYLES` | Full only: waiting for a phone test (the layouts need `TECH_UI`, Today's routine needs `DAILY_ROUTINE`) |
 | 1.20 | Clock, Battery, Ask AI and Up next widgets; Minimal to Expanded densities that follow the widget's size; widget editor with previews, border, padding, text size, accent, show title/icons/graphs, apply to the group or all | `WIDGET_KIT` | Full only: waiting for a phone test (Battery also needs `TECH_UI`) |
 | 1.21 | "What should I do next?" and "Prepare work mode" worked out on the phone; timeline, work-mode and device cards; Do Not Disturb offered as a confirm card; copy and regenerate; daily suggestions; memory provenance | `DAILY_ASSISTANT` | Full only: waiting for a phone test (the slow-phone phrases and device card need `AI_CORE`, the routine needs `DAILY_ROUTINE`) |
+| 1.22 | Settings in 14 sections with search; motion levels applied to every transition, Android's Remove animations followed live; dashboard status labels, trends, collapsible details and the AI performance page; drawer suggestion count, name weight, opacity and opening | `SETTINGS_SECTIONS`, `MOTION_SYSTEM`, `DASHBOARD_INSIGHTS` (drawer options: `DRAWER_STYLES`) | Full only: waiting for a phone test (motion levels need `THEME_STUDIO` or `TECH_UI` to be chosen; the dashboard needs `SYSTEM_DASHBOARD`) |
 
 Policy check for 1.17: no new permission and no new data. Widget styles are stored with each
 widget on the phone (and in exported profiles, as part of the home screen).
+
+Policy check for 1.22: no new permission, no network use and no new data. Settings search runs
+over a fixed list in the app. The motion level reads Android's animator duration scale, a global
+setting any app may read, and only to change the launcher's own animations. The AI performance
+page shows measurements the engine already kept in memory for the Inference Monitor (speeds and
+times, never prompts or replies); nothing is stored or sent. The drawer options are stored with
+the drawer's other settings on the phone and in exported profiles. Overheating warnings still ask
+for the notification permission only when the user turns them on (Android 13+).
 
 Policy check for 1.21: no new permission, no network use and no new data. The two new requests
 read what the assistant's tools already read on the phone (calendar events with the calendar

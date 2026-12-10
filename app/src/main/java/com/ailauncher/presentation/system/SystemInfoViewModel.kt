@@ -3,6 +3,7 @@ package com.ailauncher.presentation.system
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.ailauncher.BuildConfig
+import com.ailauncher.domain.ai.InferenceSnapshot
 import com.ailauncher.domain.ai.LlmEngine
 import com.ailauncher.domain.model.EngineState
 import com.ailauncher.domain.model.LauncherSettings
@@ -29,6 +30,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
@@ -61,6 +63,9 @@ data class SystemInfoUiState(
     val modelFits: List<ModelFit> = emptyList(),
     /** The AI model in RAM right now, if any. */
     val loadedModel: ModelRuntimeInfo? = null,
+    /** DASHBOARD_INSIGHTS: the engine's state and its own measurements (AI performance page). */
+    val engine: EngineState = EngineState.Unloaded,
+    val inference: InferenceSnapshot = InferenceSnapshot(),
 ) {
     val loading: Boolean get() = details == null && live == null
 
@@ -104,8 +109,11 @@ class SystemInfoViewModel @Inject constructor(
             val ram = (acc.ram + status.memory.usedFraction).takeLast(SystemInfoUiState.HISTORY)
             val cores = if (BuildConfig.SYSTEM_DASHBOARD) {
                 status.cpuCores.associate { core ->
-                    val load = if (!core.online) 0f else core.currentKhz?.let { current -> core.maxKhz?.takeIf { it > 0 }?.let { (current.toFloat() / it).coerceIn(0f, 1f) } } ?: 0f
-                    core.index to (acc.cores[core.index].orEmpty() + load).takeLast(SystemInfoUiState.HISTORY)
+                    val reading = core.currentKhz?.let { current -> core.maxKhz?.takeIf { it > 0 }?.let { (current.toFloat() / it).coerceIn(0f, 1f) } }
+                    val load = if (!core.online) 0f else reading ?: if (BuildConfig.DASHBOARD_INSIGHTS) null else 0f
+                    // DASHBOARD_INSIGHTS: a speed the phone didn't report adds no point (it isn't 0).
+                    val past = acc.cores[core.index].orEmpty()
+                    core.index to (if (load == null) past else (past + load).takeLast(SystemInfoUiState.HISTORY))
                 }
             } else {
                 emptyMap()
@@ -119,16 +127,24 @@ class SystemInfoViewModel @Inject constructor(
         flowOf(emptyList())
     }
 
-    private val loadedModel: Flow<ModelRuntimeInfo?> = engine.state.map { state ->
-        when (state) {
-            is EngineState.Ready -> state.info
-            is EngineState.Generating -> state.info
-            else -> null
-        }
-    }.distinctUntilChanged()
+    private data class AiView(val engine: EngineState, val inference: InferenceSnapshot) {
+        val loadedModel: ModelRuntimeInfo?
+            get() = when (engine) {
+                is EngineState.Ready -> engine.info
+                is EngineState.Generating -> engine.info
+                else -> null
+            }
+    }
+
+    /** The engine (DASHBOARD_INSIGHTS: with its measurements; otherwise only the loaded model matters). */
+    private val ai: Flow<AiView> = if (BuildConfig.DASHBOARD_INSIGHTS) {
+        combine(engine.state, engine.monitor) { state, snapshot -> AiView(state, snapshot) }.conflate()
+    } else {
+        engine.state.map { AiView(it, InferenceSnapshot()) }.distinctUntilChanged { a, b -> a.loadedModel == b.loadedModel }
+    }
 
     /** Reads only while the page is visible (and a few seconds after, for rotation). */
-    val uiState: StateFlow<SystemInfoUiState> = combine(details, live, settings, samples, loadedModel) { d, l, s, history, model ->
+    val uiState: StateFlow<SystemInfoUiState> = combine(details, live, settings, samples, ai) { d, l, s, history, aiView ->
         val dashboard = BuildConfig.SYSTEM_DASHBOARD
         SystemInfoUiState(
             details = d,
@@ -144,7 +160,9 @@ class SystemInfoViewModel @Inject constructor(
             } else {
                 emptyList()
             },
-            loadedModel = model,
+            loadedModel = aiView.loadedModel,
+            engine = if (BuildConfig.DASHBOARD_INSIGHTS) aiView.engine else EngineState.Unloaded,
+            inference = aiView.inference,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(3_000), SystemInfoUiState())
 

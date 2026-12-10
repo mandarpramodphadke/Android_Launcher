@@ -52,6 +52,8 @@ import com.ailauncher.BuildConfig
 import com.ailauncher.data.download.ModelCatalog
 import com.ailauncher.data.media.NowPlaying
 import com.ailauncher.data.packages.AppIconData
+import com.ailauncher.domain.ai.InferencePhase
+import com.ailauncher.domain.ai.InferenceSnapshot
 import com.ailauncher.domain.ai.ToolNames
 import com.ailauncher.domain.home.DrawerArrangement
 import com.ailauncher.domain.model.AppCategory
@@ -76,6 +78,7 @@ import com.ailauncher.domain.model.CustomFolder
 import com.ailauncher.domain.model.DeviceCalendar
 import com.ailauncher.domain.model.DockEntry
 import com.ailauncher.domain.model.DockStyle
+import com.ailauncher.domain.model.DrawerLabelWeight
 import com.ailauncher.domain.model.DrawerLayout
 import com.ailauncher.domain.model.DrawerLook
 import com.ailauncher.domain.model.DrawerSort
@@ -88,6 +91,7 @@ import com.ailauncher.domain.model.FileAccessLevel
 import com.ailauncher.domain.model.FileEntry
 import com.ailauncher.domain.model.FolderAccent
 import com.ailauncher.domain.model.FolderRule
+import com.ailauncher.domain.model.GenerationStats
 import com.ailauncher.domain.model.GridPosition
 import com.ailauncher.domain.model.HomeItem
 import com.ailauncher.domain.model.HomeItemContent
@@ -107,6 +111,7 @@ import com.ailauncher.domain.model.ResponseLength
 import com.ailauncher.domain.model.SensorReading
 import com.ailauncher.domain.model.SmartExtraction
 import com.ailauncher.domain.model.SmartPill
+import com.ailauncher.domain.model.StopReason
 import com.ailauncher.domain.model.StorageBreakdown
 import com.ailauncher.domain.model.StorageCategory
 import com.ailauncher.domain.model.StorageCategoryUsage
@@ -547,6 +552,10 @@ class ThemeScreenshotTest {
                 add(Shot("drawer-style-category-cards-liquid-glass") { StyledDrawer(settings(AppTheme.LIQUID_GLASS, ThemeMode.DARK), DrawerLook(DrawerStyle.CATEGORY_CARDS)) })
                 add(Shot("drawer-style-smart-studio-light") { StyledDrawer(settings(AppTheme.STUDIO, ThemeMode.LIGHT), DrawerLook(DrawerStyle.SMART)) })
                 add(Shot("drawer-style-minimal-text-terminal") { StyledDrawer(settings(AppTheme.TERMINAL), DrawerLook(DrawerStyle.MINIMAL_TEXT, tabs = false)) })
+                // 1.22: four suggestions, bold names and a 70% background over the wallpaper.
+                add(Shot("drawer-options-bold-70-cyber-tech") {
+                    StyledDrawer(settings(AppTheme.CYBER_TECH), DrawerLook(DrawerStyle.CLASSIC_GRID, suggestions = 4, labelWeight = DrawerLabelWeight.BOLD, opacity = 70))
+                })
                 add(Shot("settings-drawer-style-material-you-dark") { DrawerStylePage(settings(AppTheme.MATERIAL_YOU, ThemeMode.DARK), DrawerLook(DrawerStyle.SMART)) })
                 add(Shot("settings-drawer-style-classic-light") { DrawerStylePage(settings(AppTheme.CLASSIC, ThemeMode.LIGHT), DrawerLook(DrawerStyle.CLASSIC_GRID, columns = 5)) })
                 add(Shot("home-productivity-material-you") {
@@ -608,6 +617,15 @@ class ThemeScreenshotTest {
                 add(Shot("settings-search-battery-classic-light") { SettingsSections(settings(AppTheme.CLASSIC, ThemeMode.LIGHT), query = "battery") })
                 add(Shot("settings-section-dashboard-cyber-tech") {
                     SettingsSections(settings(AppTheme.CYBER_TECH).copy(batteryHistory = true), section = SettingsSection.DASHBOARD)
+                })
+            }
+            // 1.22 (full version): dashboard status labels and trends, the AI performance page.
+            if (BuildConfig.DASHBOARD_INSIGHTS) {
+                add(Shot("dashboard-insights-overview-cyber-tech") { DashboardList(settings(AppTheme.CYBER_TECH), firstItem = 0, ai = AiFixture.writing) })
+                add(Shot("dashboard-ai-performance-material-you-dark") { Dashboard(settings(AppTheme.MATERIAL_YOU, ThemeMode.DARK), DashboardPage.AI, ai = AiFixture.measured) })
+                add(Shot("dashboard-ai-not-measured-classic-light") { Dashboard(settings(AppTheme.CLASSIC, ThemeMode.LIGHT), DashboardPage.AI, ai = AiFixture.cold) })
+                add(Shot("dashboard-thermal-hot-insights-amoled") {
+                    Dashboard(settings(AppTheme.AMOLED), DashboardPage.THERMAL, live = SystemFixture.hotLive)
                 })
             }
             if (BuildConfig.DAILY_ASSISTANT) {
@@ -740,7 +758,8 @@ class ThemeScreenshotTest {
         AiLauncherTheme(settings) {
             Box(Modifier.fillMaxSize().background(DarkWallpaper)) {
                 DrawerContent(
-                    state = styledDrawerState(look),
+                    // As the view model fills it: as many suggestions as the look asks for.
+                    state = styledDrawerState(look).let { it.copy(suggestions = it.suggestions.take(look.suggestionCount)) },
                     queryState = rememberTextFieldState(),
                     minimal = false,
                     callbacks = DrawerCallbacks(onCustomizeDrawer = {}),
@@ -929,7 +948,26 @@ class ThemeScreenshotTest {
         }
     }
 
-    private fun dashboardState(settings: LauncherSettings, live: LiveSystemStatus = SystemFixture.dashboardLive) = SystemInfoUiState(
+    /** The engine as the AI performance page sees it. */
+    private data class AiView(val engine: EngineState, val inference: InferenceSnapshot) {
+        val loaded: ModelRuntimeInfo? get() = (engine as? EngineState.Ready)?.info ?: (engine as? EngineState.Generating)?.info
+    }
+
+    private object AiFixture {
+        private val info = ModelRuntimeInfo("Qwen3 1.7B", "", 4096, 6, "q8_0", 1_280_000_000, 1_700_000_000, "GPU · Adreno (TM) 740 · 29 layers")
+        private val last = GenerationStats(StopReason.END_OF_TURN, 1_480, 1_190, 212, 1_350, 17_800)
+        val measured = AiView(
+            EngineState.Ready(info, null),
+            InferenceSnapshot(last = last, lastDurationMillis = 19_400, lastFirstTokenMillis = 1_420, lastOutcome = "Finished", requests = 7),
+        )
+        val writing = AiView(
+            EngineState.Generating(info),
+            InferenceSnapshot(phase = InferencePhase.GENERATING, firstTokenAfterMillis = 1_310, generatedTokens = 64, tokensPerSecond = 11.6f, last = last, requests = 8),
+        )
+        val cold = AiView(EngineState.Unloaded, InferenceSnapshot())
+    }
+
+    private fun dashboardState(settings: LauncherSettings, live: LiveSystemStatus = SystemFixture.dashboardLive, ai: AiView? = null) = SystemInfoUiState(
         details = SystemFixture.dashboardDetails,
         live = live,
         cpuHistory = SystemFixture.history,
@@ -939,13 +977,16 @@ class ThemeScreenshotTest {
         settings = settings,
         batterySamples = if (settings.batteryHistory) SystemFixture.batterySamples else emptyList(),
         modelFits = ModelAdvice.forDevice(ModelCatalog.all, live.memory.totalBytes, live.storage.first().freeBytes, ModelCatalog.DEFAULT.id),
+        loadedModel = ai?.loaded,
+        engine = ai?.engine ?: EngineState.Unloaded,
+        inference = ai?.inference ?: InferenceSnapshot(),
     )
 
     @Composable
-    private fun DashboardList(settings: LauncherSettings, firstItem: Int) {
+    private fun DashboardList(settings: LauncherSettings, firstItem: Int, ai: AiView? = null) {
         AiLauncherTheme(settings) {
             SystemInfoContent(
-                state = dashboardState(settings),
+                state = dashboardState(settings, ai = ai),
                 onBack = {},
                 onCopy = {},
                 listState = rememberLazyListState(initialFirstVisibleItemIndex = firstItem),
@@ -956,9 +997,9 @@ class ThemeScreenshotTest {
     }
 
     @Composable
-    private fun Dashboard(settings: LauncherSettings, page: DashboardPage, firstItem: Int = 0, live: LiveSystemStatus = SystemFixture.dashboardLive) {
+    private fun Dashboard(settings: LauncherSettings, page: DashboardPage, firstItem: Int = 0, live: LiveSystemStatus = SystemFixture.dashboardLive, ai: AiView? = null) {
         AiLauncherTheme(settings) {
-            DashboardPageContent(page, dashboardState(settings, live), DashboardActions(), onBack = {}, listState = rememberLazyListState(initialFirstVisibleItemIndex = firstItem))
+            DashboardPageContent(page, dashboardState(settings, live, ai), DashboardActions(), onBack = {}, listState = rememberLazyListState(initialFirstVisibleItemIndex = firstItem))
         }
     }
 

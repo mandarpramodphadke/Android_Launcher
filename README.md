@@ -14,6 +14,7 @@ WorkManager, Navigation Compose and Coil. No account, no Google Play services, n
 
 ## Contents
 
+1. [What's new in 1.22: dashboard insights, motion levels and settings search](#whats-new-in-122-dashboard-insights-motion-levels-and-settings-search)
 1. [What's new in 1.21: the daily assistant](#whats-new-in-121-the-daily-assistant)
 1. [What's new in 1.20: the widget kit and the widget editor](#whats-new-in-120-the-widget-kit-and-the-widget-editor)
 1. [What's new in 1.19: home layouts and app drawer styles](#whats-new-in-119-home-layouts-and-app-drawer-styles)
@@ -45,6 +46,59 @@ WorkManager, Navigation Compose and Coil. No account, no Google Play services, n
 8. [Verification performed](#verification-performed)
 9. [Known limitations](#known-limitations)
 10. [Deliverables map](#deliverables-map)
+
+---
+
+## What's new in 1.22: dashboard insights, motion levels and settings search
+
+Full version first (flags `SETTINGS_SECTIONS`, `MOTION_SYSTEM` and `DASHBOARD_INSIGHTS`; the
+drawer options are part of `DRAWER_STYLES`). Phases 6 and 7 of the 2.0 overhaul, which this
+release completes. Details:
+[docs/DESIGN_SYSTEM.md](docs/DESIGN_SYSTEM.md#settings-sections-motion-and-dashboard-insights-122).
+
+- **Settings in 14 sections, with search.** Settings opens on a search field and a list of
+  sections (Home screen, App drawer, Widgets, Appearance, Gestures, AI assistant, On-device AI,
+  Daily routine, Smart automation, Device dashboard, Developer mode, Privacy & data, User profile,
+  About), each with a summary that starts with what is set now (the theme and light or dark, the home
+  layout, the drawer style, the AI model).
+  Type a few words ("battery", "dark mode", "unload") and the matching settings show at once,
+  grouped by section, with their switches and choices ready to use. Back closes a section, then
+  clears the search. Nothing was removed: every setting of 1.21 is in one of the sections, and
+  sections for features that are off stay hidden.
+- **New in settings:** how to add, resize, move and style widgets; the Daily routine; the
+  dashboard's refresh rate, battery history and overheating warnings; the technical log switch.
+  Turning off the battery history or the technical log deletes what they kept.
+- **Motion levels everywhere.** The theme editor's Standard, Reduced and Minimal now apply to the
+  whole launcher: screens opening and closing, the app drawer, the assistant and System info
+  panels, the command bar turning into the chat box, the home screen coming back after unlock,
+  icons lifting under the finger, search results, expanding cards and panels.
+  - Standard: smooth, and nothing bounces any more (the drawer, the screen slides, the launch
+    morph and the unlock entrance used a slight bounce up to 1.21).
+  - Reduced: short fades instead of slides and zooms.
+  - Minimal: changes happen at once, and the assistant's status dot stops pulsing.
+  - Android's **Remove animations** picks Minimal, and is now followed while the launcher runs
+    (before, it was read once at start).
+- **Dashboard insights** (System info and its pages):
+  - A **status label** on each metric card and under each ring: memory Normal, Moderate, High
+    pressure or Critical; processor Light load, Busy or Working hard; temperature Cool, Warm, Hot
+    or Too hot; battery Good, Getting low, Low, Almost empty or Charging; storage Plenty of
+    space, Filling up, Low on space or Almost full. The label says it in words; the colour
+    repeats it.
+  - A **trend arrow** (rising, steady, falling) for the processor and memory, from their graphs.
+  - Long lists of details show five rows and **Show all**.
+  - An **AI performance page** (from the new On-device AI card, or the memory page): writing
+    speed (live while it writes, else the last reply), how fast the prompt was read, time to the
+    first word, the whole reply, how much of the prompt came from the cache, the model, its file
+    size, CPU or GPU, context and threads, the loading progress, AI Launcher's memory, memory
+    pressure, the thermal state, battery saver, and why it may be slow.
+  - A reading nothing has measured yet says "Not measured yet" or "Not available on this
+    phone", never 0. A core whose speed the phone doesn't report no longer adds a 0 to its graph.
+- **App drawer options** (Settings ▸ App drawer ▸ Drawer style, from the 1.19 backlog): the number
+  of suggested apps (3 to 6), how heavy app names are (Theme's, Regular, Medium, Bold), the
+  drawer's own background (Theme's, 100, 85, 70 or 55%) and how it opens (slide up with your
+  finger, or fade in place). Settings and profiles from before 1.22 keep their drawer as it was.
+- Not in 1.22: a custom category order in the drawer (it needs a reorder screen); an inference
+  speed widget. See [docs/OVERHAUL_PROGRESS.md](docs/OVERHAUL_PROGRESS.md).
 
 ---
 

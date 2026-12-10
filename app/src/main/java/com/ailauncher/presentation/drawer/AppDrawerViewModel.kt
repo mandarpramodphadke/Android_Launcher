@@ -123,17 +123,21 @@ class AppDrawerViewModel @Inject constructor(
     private val suggestionRefresh = MutableStateFlow(0)
 
     private val suggestions: Flow<Pair<String?, List<AppInfo>>> = combine(visibleApps, suggestionRefresh, settingsRepository.launcherSettings) { apps, _, settings ->
-        Triple(apps, settings.showSuggestedApps, ZonedDateTime.now())
-    }.mapLatest { (apps, enabled, now) ->
+        // DRAWER_STYLES (1.22): the user picks how many (3 to 6); five before.
+        val count = if (BuildConfig.DRAWER_STYLES) settings.drawerLook.suggestionCount else SUGGESTIONS
+        SuggestionRequest(apps, settings.showSuggestedApps, ZonedDateTime.now(), count)
+    }.mapLatest { (apps, enabled, now, count) ->
         if (!enabled || apps.isEmpty()) return@mapLatest null to emptyList()
         val history = usage.launchHistory(now.minusDays(HISTORY_DAYS).toInstant().toEpochMilli())
-        val habits = AppSuggestionRanker.rank(apps, history, SuggestionContext(now, audioRoutes.current()), SUGGESTIONS)
+        val habits = AppSuggestionRanker.rank(apps, history, SuggestionContext(now, audioRoutes.current()), count)
         // UNIVERSAL_SEARCH: what is happening now (car, headphones, a meeting, low battery, a routine) goes first.
         val hint = if (BuildConfig.UNIVERSAL_SEARCH) ContextualSuggestions.hint(contextSignals.read(now)) else null
         if (hint == null) return@mapLatest null to habits
         val fromContext = ContextualSuggestions.apps(hint, apps, CONTEXT_FIRST)
-        if (fromContext.isEmpty()) null to habits else hint.reason to (fromContext + habits).distinctBy { it.packageName }.take(SUGGESTIONS)
+        if (fromContext.isEmpty()) null to habits else hint.reason to (fromContext + habits).distinctBy { it.packageName }.take(count)
     }.flowOn(Dispatchers.IO)
+
+    private data class SuggestionRequest(val apps: List<AppInfo>, val enabled: Boolean, val now: ZonedDateTime, val count: Int)
 
     private data class Extras(
         val folders: List<CustomFolder>,

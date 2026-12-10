@@ -91,6 +91,7 @@ import com.ailauncher.domain.clipboard.ClipAction
 import com.ailauncher.domain.clipboard.ClipboardAnalyzer
 import com.ailauncher.domain.model.AppInfo
 import com.ailauncher.domain.model.CustomFolder
+import com.ailauncher.domain.model.DrawerOpening
 import com.ailauncher.domain.model.GestureAction
 import com.ailauncher.domain.model.HomeGesture
 import com.ailauncher.domain.model.HomeItem
@@ -117,6 +118,7 @@ import com.ailauncher.presentation.drawer.DrawerContent
 import com.ailauncher.presentation.drawer.PrivateSpaceAuth
 import com.ailauncher.presentation.drawer.PrivateSpaceSheet
 import com.ailauncher.presentation.drawer.authenticatePrivateSpace
+import com.ailauncher.presentation.drawer.drawerAlpha
 import com.ailauncher.presentation.folders.FolderEditorSheet
 import com.ailauncher.presentation.folders.FolderSheet
 import com.ailauncher.presentation.folders.FoldersViewModel
@@ -823,6 +825,8 @@ fun LauncherHomeScreen(
                     .background(Color.Black.copy(alpha = 0.45f)),
             )
         }
+        // DRAWER_STYLES (1.22): "Fade in" keeps the drawer in place and fades it with the finger.
+        val drawerFades = BuildConfig.DRAWER_STYLES && !style.minimal && drawerUi.look.opening == DrawerOpening.FADE
         Box(
             Modifier
                 .fillMaxSize()
@@ -831,9 +835,12 @@ fun LauncherHomeScreen(
                     layout(placeable.width, placeable.height) {
                         // Until the anchors exist (first frame) the drawer waits below the screen.
                         val offset = drawer.offset.takeUnless { it.isNaN() || drawerHeight <= 0f } ?: placeable.height.toFloat()
-                        placeable.place(0, offset.roundToInt())
+                        // Fading: in place while any of it shows, below the screen otherwise (so it never takes a touch).
+                        val y = if (drawerFades) (if (offset < placeable.height - 0.5f) 0f else placeable.height.toFloat()) else offset
+                        placeable.place(0, y.roundToInt())
                     }
-                },
+                }
+                .graphicsLayer { alpha = if (drawerFades) drawerProgress else 1f },
         ) {
             // A strip of drawer colour below the bottom edge, revealed when the spring overshoots.
             Box(
@@ -842,7 +849,7 @@ fun LauncherHomeScreen(
                     .offset(y = 120.dp)
                     .fillMaxWidth()
                     .height(120.dp)
-                    .background(MaterialTheme.colorScheme.surface.copy(alpha = style.panelAlpha(0.97f))),
+                    .background(MaterialTheme.colorScheme.surface.copy(alpha = drawerAlpha(drawerUi.look))),
             )
             DrawerContent(
                 state = drawerUi,

@@ -24,6 +24,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -158,13 +159,17 @@ fun AppGridTile(
     }
 }
 
+/** DRAWER_STYLES (1.22): the drawer's choice of name weight; null keeps each label's own. */
+val LocalLabelWeight = staticCompositionLocalOf<FontWeight?> { null }
+
 @Composable
 fun TileLabel(text: String, color: Color, shadow: Shadow?) {
     val style = LocalLauncherStyle.current
     val base = MaterialTheme.typography.labelMedium.copy(fontSize = 12.sp * style.labelScale, lineHeight = 16.sp * style.labelScale, shadow = shadow)
+    val weight = LocalLabelWeight.current
     Text(
         text = text,
-        style = base.withLabelFont(style.labelFont),
+        style = base.withLabelFont(style.labelFont).let { if (weight != null) it.copy(fontWeight = weight) else it },
         color = color,
         maxLines = 1,
         softWrap = false,
@@ -216,7 +221,7 @@ fun AppListRow(
                     showIcon -> MaterialTheme.typography.bodyLarge
                     large -> MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Light)
                     else -> MaterialTheme.typography.titleMedium
-                },
+                }.let { base -> LocalLabelWeight.current?.let { base.copy(fontWeight = it) } ?: base },
                 color = MaterialTheme.colorScheme.onSurface,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,

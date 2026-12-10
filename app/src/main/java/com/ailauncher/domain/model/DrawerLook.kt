@@ -29,10 +29,30 @@ enum class DrawerSort(val label: String) {
     NEWEST("Newest"),
 }
 
+/** DRAWER_STYLES (1.22): how heavy app names are in the drawer; [THEME] keeps the theme's own. */
+@Serializable
+enum class DrawerLabelWeight(val label: String) {
+    THEME("Theme's"),
+    REGULAR("Regular"),
+    MEDIUM("Medium"),
+    BOLD("Bold"),
+}
+
+/** DRAWER_STYLES (1.22): how the drawer appears: sliding up with the finger, or fading in place. */
+@Serializable
+enum class DrawerOpening(val label: String) {
+    SLIDE("Slide up"),
+    FADE("Fade in"),
+}
+
 /**
  * DRAWER_STYLES: the drawer's look. [columns] null follows the style's default; [labels] shows
  * names under grid icons; [tabs] shows the A–Z, AI Smart and Folders tabs; [letterIndex] shows
  * the A–Z scroller on the right (only when sorted by name).
+ *
+ * 1.22: [suggestions] is how many suggested apps the row shows, [labelWeight] how heavy names are,
+ * [opacity] the drawer's own background opacity in percent (null follows the theme's panels) and
+ * [opening] how it appears. Profiles and settings saved before 1.22 read with the defaults.
  */
 @Serializable
 data class DrawerLook(
@@ -42,6 +62,10 @@ data class DrawerLook(
     val sort: DrawerSort = DrawerSort.NAME,
     val tabs: Boolean = true,
     val letterIndex: Boolean = true,
+    val suggestions: Int = DEFAULT_SUGGESTIONS,
+    val labelWeight: DrawerLabelWeight = DrawerLabelWeight.THEME,
+    val opacity: Int? = null,
+    val opening: DrawerOpening = DrawerOpening.SLIDE,
 ) {
     val gridColumns: Int get() = (columns ?: style.defaultColumns).coerceIn(MIN_COLUMNS, MAX_COLUMNS)
 
@@ -54,7 +78,14 @@ data class DrawerLook(
     /** The legacy two-way layout this look matches (kept in step for older code paths and profiles). */
     val layout: DrawerLayout get() = if (style.grid) DrawerLayout.GRID else DrawerLayout.LIST
 
-    fun cleaned(): DrawerLook = copy(columns = columns?.coerceIn(MIN_COLUMNS, MAX_COLUMNS))
+    fun cleaned(): DrawerLook = copy(
+        columns = columns?.coerceIn(MIN_COLUMNS, MAX_COLUMNS),
+        suggestions = suggestions.coerceIn(MIN_SUGGESTIONS, MAX_SUGGESTIONS),
+        opacity = opacity?.coerceIn(MIN_OPACITY, 100),
+    )
+
+    /** The suggested apps to show, kept in range. */
+    val suggestionCount: Int get() = suggestions.coerceIn(MIN_SUGGESTIONS, MAX_SUGGESTIONS)
 
     /**
      * Whether this look agrees with the older grid-or-list [layout] and four-or-five [columns]. When an
@@ -67,6 +98,13 @@ data class DrawerLook(
     companion object {
         const val MIN_COLUMNS = 3
         const val MAX_COLUMNS = 6
+        const val DEFAULT_SUGGESTIONS = 5
+        const val MIN_SUGGESTIONS = 3
+        const val MAX_SUGGESTIONS = 6
+
+        /** Below this the names stop being readable over a busy home screen. */
+        const val MIN_OPACITY = 55
+        val OPACITY_CHOICES = listOf(100, 85, 70, MIN_OPACITY)
 
         /** The look of a drawer set up before 1.19: grid or list, four or five columns. */
         fun legacy(layout: DrawerLayout, columns: Int): DrawerLook = when (layout) {

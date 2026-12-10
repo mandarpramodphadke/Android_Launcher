@@ -14,8 +14,10 @@ import com.ailauncher.domain.model.ClockFont
 import com.ailauncher.domain.model.CornerStyle
 import com.ailauncher.domain.model.Density
 import com.ailauncher.domain.model.DockStyle
+import com.ailauncher.domain.model.DrawerLabelWeight
 import com.ailauncher.domain.model.DrawerLayout
 import com.ailauncher.domain.model.DrawerLook
+import com.ailauncher.domain.model.DrawerOpening
 import com.ailauncher.domain.model.DrawerSort
 import com.ailauncher.domain.model.DrawerStyle
 import com.ailauncher.domain.model.GestureAction
@@ -125,6 +127,28 @@ class SettingsPreferencesTest {
         prefs.writeLauncherSettings(settings.withDrawerLook(DrawerLook(DrawerStyle.CLASSIC_GRID, columns = 5)))
         assertThat(prefs.asMap().keys.map { it.name }).doesNotContain("drawer_look")
         assertThat(prefs.toLauncherSettings().drawerLook).isEqualTo(DrawerLook(DrawerStyle.CLASSIC_GRID, columns = 5))
+    }
+
+    @Test
+    fun roundTripsTheDrawerOptionsOf122() {
+        val look = DrawerLook(
+            DrawerStyle.LIST,
+            suggestions = 4,
+            labelWeight = DrawerLabelWeight.BOLD,
+            opacity = 70,
+            opening = DrawerOpening.FADE,
+        )
+        val settings = LauncherSettings().withDrawerLook(look)
+        val prefs = mutablePreferencesOf().apply { writeLauncherSettings(settings) }
+        assertThat(prefs.toLauncherSettings().drawerLook).isEqualTo(look)
+
+        // A look saved by 1.19 to 1.21 reads with the defaults; values out of range are pulled in.
+        assertThat(decodeDrawerLook("""{"style":"SMART","columns":6}""")).isEqualTo(DrawerLook(DrawerStyle.SMART, columns = 6))
+        val wild = decodeDrawerLook("""{"style":"SMART","suggestions":40,"opacity":5,"opening":"SPIN","labelWeight":"HEAVY"}""")
+        assertThat(wild?.suggestions).isEqualTo(DrawerLook.MAX_SUGGESTIONS)
+        assertThat(wild?.opacity).isEqualTo(DrawerLook.MIN_OPACITY)
+        assertThat(wild?.opening).isEqualTo(DrawerOpening.SLIDE)
+        assertThat(wild?.labelWeight).isEqualTo(DrawerLabelWeight.THEME)
     }
 
     @Test

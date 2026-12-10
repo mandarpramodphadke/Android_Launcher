@@ -85,7 +85,8 @@ README.md describes the app; docs/PLAY_RELEASE.md describes the Play version and
   `CUSTOM_GESTURES` and `DOCK_AND_GRID` (1.8), `NOTIFICATION_CONTROLS` (1.9), `SYSTEM_DASHBOARD`
   (1.10), `DEVELOPER_MODE` (1.11), `AI_CORE` (1.12), `SMART_ROUTINES` and `UNIVERSAL_SEARCH`
   (1.13), `USER_PROFILE` (1.14), `TECH_UI` (1.15), `DAILY_ROUTINE` (1.16), `WIDGET_STYLES` (1.17),
-  `THEME_STUDIO` (1.18), `DRAWER_STYLES` (1.19), `WIDGET_KIT` (1.20), `DAILY_ASSISTANT` (1.21);
+  `THEME_STUDIO` (1.18), `DRAWER_STYLES` (1.19), `WIDGET_KIT` (1.20), `DAILY_ASSISTANT` (1.21),
+  `SETTINGS_SECTIONS`, `MOTION_SYSTEM` and `DASHBOARD_INSIGHTS` (1.22);
   table in docs/PLAY_RELEASE.md. Their policy check passed: no new permission, no device
   identifiers. The only new network use is downloading a calendar from a link the user added
   (described in the privacy policy).

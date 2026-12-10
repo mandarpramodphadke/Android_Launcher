@@ -290,6 +290,16 @@ android {
     }
 }
 
+// Phase 7 (1.22): `-PcomposeReports=true` writes the Compose compiler's stability and skippability
+// reports to build/compose-reports and build/compose-metrics. Off by default; see
+// docs/OVERHAUL_PROGRESS.md for the last summary.
+if (providers.gradleProperty("composeReports").orNull == "true") {
+    composeCompiler {
+        reportsDestination.set(layout.buildDirectory.dir("compose-reports"))
+        metricsDestination.set(layout.buildDirectory.dir("compose-metrics"))
+    }
+}
+
 kotlin {
     compilerOptions {
         jvmTarget.set(JvmTarget.JVM_17)
