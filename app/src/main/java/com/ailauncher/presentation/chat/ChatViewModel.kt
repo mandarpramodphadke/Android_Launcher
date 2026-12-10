@@ -82,6 +82,8 @@ data class ChatUiState(
     val backgroundFile: File? = null,
     val backgroundVersion: Long? = null,
     val thinkByDefault: Boolean = false,
+    /** DAILY_ASSISTANT: the last reply, when it can be written again. */
+    val regenerableId: Long? = null,
 )
 
 @HiltViewModel
@@ -177,6 +179,9 @@ class ChatViewModel @Inject constructor(
             backgroundFile = backgroundStore.file.takeIf { looks.photoVersion != null },
             backgroundVersion = looks.photoVersion,
             thinkByDefault = looks.thinkByDefault,
+            regenerableId = list.lastOrNull()?.message?.id?.takeIf {
+                BuildConfig.DAILY_ASSISTANT && !busy && engine != EngineState.NoModel && agent.canRegenerate(list.map { ui -> ui.message })
+            },
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), ChatUiState())
 
@@ -211,6 +216,11 @@ class ChatViewModel @Inject constructor(
         if (text.isEmpty()) return
         input.clearText()
         send(text)
+    }
+
+    /** DAILY_ASSISTANT: asks the model again for the last request (its answer is replaced). */
+    fun regenerate() {
+        agent.regenerate(mode.value)
     }
 
     /** Re-sends the last thing the user asked (after granting a permission a tool needed). */

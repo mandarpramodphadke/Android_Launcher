@@ -1,6 +1,8 @@
 package com.ailauncher.presentation.chat
 
 import android.Manifest
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
@@ -57,6 +59,7 @@ import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Checklist
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.CloudDownload
+import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.DeleteSweep
 import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.material.icons.rounded.ExpandLess
@@ -72,13 +75,16 @@ import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.OutlinedFlag
 import androidx.compose.material.icons.rounded.PictureAsPdf
 import androidx.compose.material.icons.rounded.Psychology
+import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Speed
 import androidx.compose.material.icons.rounded.Stop
 import androidx.compose.material.icons.rounded.Storage
 import androidx.compose.material.icons.rounded.Timer
+import androidx.compose.material.icons.rounded.TipsAndUpdates
 import androidx.compose.material.icons.rounded.ToggleOn
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.ViewTimeline
+import androidx.compose.material.icons.rounded.Work
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
@@ -136,6 +142,7 @@ import com.ailauncher.domain.ai.SystemPrompts
 import com.ailauncher.domain.ai.ToolNames
 import com.ailauncher.domain.clipboard.ClipAction
 import com.ailauncher.domain.model.ChatBackground
+import com.ailauncher.domain.model.ChatMessage
 import com.ailauncher.domain.model.ChatRole
 import com.ailauncher.domain.model.EngineState
 import com.ailauncher.domain.model.InferenceMode
@@ -160,6 +167,16 @@ import com.ailauncher.presentation.theme.LauncherTheme
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonPrimitive
 import java.io.File
+
+/** DAILY_ASSISTANT: the day-to-day requests first. */
+private val DAILY_ACTIONS = listOf(
+    "What should I do next?",
+    "Prepare work mode",
+    "Why is my phone slow?",
+    "Summarize my day",
+    "What did I miss?",
+    "Timer 10 min",
+)
 
 private val QUICK_ACTIONS = listOf(
     "Summarize my day",
@@ -283,6 +300,18 @@ fun AiChatScreen(
             "notification_access" -> showDigestDisclosure = true
         }
     }
+    fun needsCalendar(text: String) = text.contains("my day", ignoreCase = true) || text.contains("schedule", ignoreCase = true) ||
+        text.contains("agenda", ignoreCase = true) || text.contains("free", ignoreCase = true) ||
+        // DAILY_ASSISTANT: "what should I do next?" and work mode read today's calendar too.
+        (BuildConfig.DAILY_ASSISTANT && (text.contains(" next", ignoreCase = true) || text.contains("work mode", ignoreCase = true)))
+
+    fun send(text: String) {
+        val trimmed = text.trim()
+        if (trimmed.isEmpty()) return
+        val action = { viewModel.send(trimmed) }
+        if (needsCalendar(trimmed)) withPermissions(listOf(Manifest.permission.READ_CALENDAR), action) else action()
+    }
+
     val cardCallbacks = ToolCardCallbacks(
         onOpenApp = viewModel::openApp,
         onHideApp = viewModel::hideApp,
@@ -300,17 +329,8 @@ fun AiChatScreen(
         },
         onOpenPlanner = onOpenPlanner,
         onGrant = grant,
+        onSend = ::send,
     )
-
-    fun needsCalendar(text: String) = text.contains("my day", ignoreCase = true) || text.contains("schedule", ignoreCase = true) ||
-        text.contains("agenda", ignoreCase = true) || text.contains("free", ignoreCase = true)
-
-    fun send(text: String) {
-        val trimmed = text.trim()
-        if (trimmed.isEmpty()) return
-        val action = { viewModel.send(trimmed) }
-        if (needsCalendar(trimmed)) withPermissions(listOf(Manifest.permission.READ_CALENDAR), action) else action()
-    }
 
     fun sendInput() {
         val text = viewModel.input.text.toString()
@@ -399,6 +419,12 @@ fun AiChatScreen(
             onSharedAction = viewModel::useShared,
             onSharedDismiss = viewModel::dismissShared,
             onOpenModelSetup = onOpenModelSetup,
+            onCopy = { message ->
+                context.getSystemService(ClipboardManager::class.java)?.setPrimaryClip(ClipData.newPlainText(assistantName, message.content))
+                // Android 13 and later show their own "Copied" confirmation.
+                if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) viewModel.showMessage("Copied")
+            },
+            onRegenerate = viewModel::regenerate,
         )
     }
     }
@@ -479,6 +505,9 @@ internal fun ChatMessageList(
     onSharedAction: (ClipAction) -> Unit,
     onSharedDismiss: () -> Unit,
     onOpenModelSetup: () -> Unit,
+    /** DAILY_ASSISTANT: copy a reply; write the last one again. */
+    onCopy: (ChatMessage) -> Unit = {},
+    onRegenerate: () -> Unit = {},
 ) {
     LazyColumn(
         state = listState,
@@ -500,6 +529,8 @@ internal fun ChatMessageList(
                 cardCallbacks = cardCallbacks,
                 onConfirm = { invocation -> onConfirm(item, invocation) },
                 onCancel = { invocation -> onCancel(item, invocation) },
+                onCopy = { onCopy(item.message) },
+                onRegenerate = if (item.message.id == state.regenerableId && !state.busy) onRegenerate else null,
             )
         }
         if (state.messages.isEmpty()) {
@@ -536,7 +567,9 @@ internal fun ChatInput(
         Column(Modifier.navigationBarsPadding().imePadding().padding(horizontal = 12.dp, vertical = 8.dp)) {
             AnimatedVisibility(visible = !busy && state.text.isEmpty()) {
                 Row(Modifier.horizontalScroll(rememberScrollState()).padding(bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    QUICK_ACTIONS.forEach { action -> SuggestionChip(onClick = { onQuickAction(action) }, label = { Text(action) }) }
+                    (if (BuildConfig.DAILY_ASSISTANT) DAILY_ACTIONS else QUICK_ACTIONS).forEach { action ->
+                        SuggestionChip(onClick = { onQuickAction(action) }, label = { Text(action) })
+                    }
                 }
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -660,6 +693,9 @@ private fun MessageItem(
     cardCallbacks: ToolCardCallbacks,
     onConfirm: (ToolInvocation) -> Unit,
     onCancel: (ToolInvocation) -> Unit,
+    onCopy: () -> Unit = {},
+    /** Set on the last reply when it can be written again. */
+    onRegenerate: (() -> Unit)? = null,
 ) {
     val message = item.message
     if (message.role == ChatRole.USER) {
@@ -736,6 +772,17 @@ private fun MessageItem(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(start = 6.dp).weight(1f),
                 )
+                // DAILY_ASSISTANT: copy the reply; write the last one again.
+                if (BuildConfig.DAILY_ASSISTANT && reportable) {
+                    IconButton(onClick = onCopy, modifier = Modifier.size(40.dp)) {
+                        Icon(Icons.Rounded.ContentCopy, "Copy reply", Modifier.size(18.dp))
+                    }
+                    if (onRegenerate != null) {
+                        IconButton(onClick = onRegenerate, modifier = Modifier.size(40.dp)) {
+                            Icon(Icons.Rounded.Refresh, "Write this answer again", Modifier.size(18.dp))
+                        }
+                    }
+                }
                 // Google Play: AI replies can be reported from inside the app.
                 if (reportable) {
                     TextButton(onClick = onReport, contentPadding = PaddingValues(horizontal = 8.dp)) {
@@ -925,6 +972,8 @@ private fun toolPresentation(name: String): Pair<ImageVector, String> = when (na
     ToolNames.GET_SYSTEM_HEALTH -> Icons.Rounded.MonitorHeart to "Phone health"
     ToolNames.GET_APP_DETAILS -> Icons.Rounded.Info to "App details"
     ToolNames.GET_MODEL_PERFORMANCE -> Icons.Rounded.Speed to "AI performance"
+    ToolNames.PLAN_NEXT_STEP -> Icons.Rounded.TipsAndUpdates to "What's next"
+    ToolNames.PREPARE_WORK_MODE -> Icons.Rounded.Work to "Work mode"
     else -> Icons.Rounded.AutoAwesome to name
 }
 
@@ -938,6 +987,7 @@ private fun EmptyChat(name: String) {
         Text(
             "I run entirely on your phone. Ask me anything, or tell me to set alarms, reminders and timers, open apps and folders, " +
                 "manage your to-dos and day plan, find big or old files, spot unused apps, or call and message contacts.\n\n" +
+                (if (BuildConfig.DAILY_ASSISTANT) "Ask \"What should I do next?\" for a plan from your routine, calendar and to-dos.\n\n" else "") +
                 "My answers are generated by AI on this phone and can be wrong. Use Report under a reply to flag anything inappropriate.",
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,

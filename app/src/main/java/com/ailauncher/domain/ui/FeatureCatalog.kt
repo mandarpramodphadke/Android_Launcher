@@ -54,6 +54,7 @@ object FeatureCatalog {
         Feature("media", FeatureArea.HOME, "Music controls", "What's playing, with play, pause and skip, on the home screen.", "MEDIA_CONTROLS", FeatureDestination.SETTINGS, needs = "Notification access"),
         // Assistant
         Feature("assistant", FeatureArea.ASSISTANT, "On-device assistant", "Qwen3 runs on this phone: alarms, reminders, apps, questions. Nothing you type leaves the phone.", null, FeatureDestination.CHAT),
+        Feature("daily_assistant", FeatureArea.ASSISTANT, "Daily assistant", "Ask \"What should I do next?\" or \"Prepare work mode\": answers from your routine, calendar, planner and to-dos, worked out on the phone, with timeline, work-mode and phone health cards; copy or regenerate a reply.", "DAILY_ASSISTANT", FeatureDestination.CHAT, needs = "Calendar (optional)"),
         Feature("memory", FeatureArea.ASSISTANT, "Memory", "The assistant remembers what you ask it to, with categories, importance and expiry.", "ASSISTANT_MEMORY", FeatureDestination.SETTINGS),
         Feature("spoken", FeatureArea.ASSISTANT, "Spoken replies", "Replies read aloud, and a microphone in the chat.", "SPOKEN_REPLIES", FeatureDestination.SETTINGS),
         Feature("chat_look", FeatureArea.ASSISTANT, "Chat panels and backgrounds", "The chat and System info slide in with your finger; your own chat background.", "CHAT_CUSTOMIZATION", FeatureDestination.SETTINGS),

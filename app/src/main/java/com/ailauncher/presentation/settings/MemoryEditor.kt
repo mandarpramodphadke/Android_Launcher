@@ -55,13 +55,27 @@ internal enum class MemoryExpiry(val label: String) {
 }
 
 /** "Work · Always · until Tue 24 Nov": what the Saved memories list shows under each memory. */
-internal fun memoryDetails(memory: Memory, now: Long = System.currentTimeMillis()): String = buildList {
+internal fun memoryDetails(memory: Memory, now: Long = System.currentTimeMillis(), withImportance: Boolean = true): String = buildList {
     add(memory.category.label)
-    if (memory.importance != MemoryImportance.NORMAL) add(memory.importance.label)
+    if (withImportance && memory.importance != MemoryImportance.NORMAL) add(memory.importance.label)
     memory.expiresAt?.let { at ->
         add(if (at <= now) "expired" else "until " + DateTimeFormatter.ofPattern("EEE d MMM", Locale.getDefault()).format(Instant.ofEpochMilli(at).atZone(ZoneId.systemDefault())))
     }
 }.joinToString(" · ")
+
+/**
+ * DAILY_ASSISTANT: why the memory is there and what it does — "Saved Tue 1 Dec · edited Wed 2 Dec
+ * · Used when it's relevant".
+ */
+internal fun memoryProvenance(memory: Memory): String = buildList {
+    fun day(millis: Long) = DateTimeFormatter.ofPattern("EEE d MMM", Locale.getDefault()).format(Instant.ofEpochMilli(millis).atZone(ZoneId.systemDefault()))
+    add("Saved " + day(memory.createdAt))
+    if (memory.updatedAt - memory.createdAt > EDITED_AFTER_MILLIS) add("edited " + day(memory.updatedAt))
+    add(memory.importance.description)
+}.joinToString(" · ")
+
+/** A memory changed later than this after it was saved counts as edited. */
+private const val EDITED_AFTER_MILLIS = 60_000L
 
 /** Edits one memory: its words, what it is about, how often the assistant gets it, and when it expires. */
 @OptIn(ExperimentalLayoutApi::class)

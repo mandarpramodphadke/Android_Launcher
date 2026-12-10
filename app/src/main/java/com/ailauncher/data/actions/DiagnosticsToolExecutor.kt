@@ -1,5 +1,6 @@
 package com.ailauncher.data.actions
 
+import com.ailauncher.BuildConfig
 import com.ailauncher.domain.action.ActionResult
 import com.ailauncher.domain.action.ToolError
 import com.ailauncher.domain.ai.BenchmarkRepository
@@ -8,6 +9,7 @@ import com.ailauncher.domain.ai.LlmEngine
 import com.ailauncher.domain.ai.ModelPerformanceInputs
 import com.ailauncher.domain.ai.ModelPerformanceReport
 import com.ailauncher.domain.ai.ToolCommand
+import com.ailauncher.domain.assistant.AssistantCards
 import com.ailauncher.domain.lab.AppInspectorRepository
 import com.ailauncher.domain.lab.AppToolReport
 import com.ailauncher.domain.model.EngineState
@@ -64,7 +66,9 @@ class DiagnosticsToolExecutor @Inject constructor(
             aiModelBytes = (engine.state.value as? EngineState.Ready)?.info?.sizeBytes,
         )
         val reading = HealthReport.build(c.topic, input)
-        return ActionResult.ok(reading.message, reading.data)
+        // DAILY_ASSISTANT: the readings as a card too, so the answer can be checked at a glance.
+        val card = if (BuildConfig.DAILY_ASSISTANT) AssistantCards.deviceDisplay(c.topic.label, reading.data) else null
+        return ActionResult.ok(reading.message, reading.data, card)
     }
 
     suspend fun appDetails(c: ToolCommand.GetAppDetails): ActionResult {

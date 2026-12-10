@@ -74,6 +74,7 @@ class AndroidActionExecutor @Inject constructor(
     private val memories: MemoryRepository,
     private val appLog: AppLog,
     private val diagnostics: DiagnosticsToolExecutor,
+    private val daily: DailyAssistantToolExecutor,
 ) : ActionExecutor {
 
     /** Runs a tool. The Log Center gets its name, outcome and time, never its arguments. */
@@ -156,6 +157,8 @@ class AndroidActionExecutor @Inject constructor(
         is ToolCommand.GetSystemHealth -> diagnostics.systemHealth(command)
         is ToolCommand.GetAppDetails -> diagnostics.appDetails(command)
         ToolCommand.GetModelPerformance -> diagnostics.modelPerformance()
+        ToolCommand.PlanNextStep -> daily.nextStep()
+        ToolCommand.PrepareWorkMode -> daily.workMode()
     }
 
     private suspend fun setAlarm(c: ToolCommand.SetAlarm): ActionResult {

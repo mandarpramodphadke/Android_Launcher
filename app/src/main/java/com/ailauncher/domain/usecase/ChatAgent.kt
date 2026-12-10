@@ -4,6 +4,7 @@ import com.ailauncher.di.ApplicationScope
 import com.ailauncher.domain.action.ActionExecutor
 import com.ailauncher.domain.action.ActionResult
 import com.ailauncher.domain.action.ToolChecks
+import com.ailauncher.domain.ai.DeviceSetting
 import com.ailauncher.domain.ai.LlmEngine
 import com.ailauncher.domain.ai.MemoryAction
 import com.ailauncher.domain.ai.ModelOutputParser
@@ -16,6 +17,7 @@ import com.ailauncher.domain.ai.QuickCommandParser
 import com.ailauncher.domain.ai.Qwen3PromptBuilder
 import com.ailauncher.domain.ai.RawToolCall
 import com.ailauncher.domain.ai.SystemPrompts
+import com.ailauncher.domain.ai.ToggleState
 import com.ailauncher.domain.ai.ToolCommand
 import com.ailauncher.domain.ai.ToolDefinitions
 import com.ailauncher.domain.ai.ToolNames
@@ -64,7 +66,9 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.put
 import java.time.Instant
 import java.time.ZoneId
@@ -105,7 +109,12 @@ class ChatAgent @Inject constructor(
     data class StreamingReply(val messageId: Long, val output: ParsedOutput)
 
     private val toolRouter = ToolRouter()
-    private val quickCommands = QuickCommandParser(betterAnswers = features.betterAnswers, memory = features.memory, troubleshooting = features.aiCore)
+    private val quickCommands = QuickCommandParser(
+        betterAnswers = features.betterAnswers,
+        memory = features.memory,
+        troubleshooting = features.aiCore,
+        dailyAssistant = features.dailyAssistant,
+    )
 
     /** Memory switched on in this build and in Settings; then [memories] is what the model sees. */
     @Volatile
@@ -265,9 +274,68 @@ class ChatAgent @Inject constructor(
         )
         if (invocation.status != ToolStatus.RUNNING) return
         val done = runInvocation(id, invocation)
-        if (command.isReadOnly && done.status == ToolStatus.SUCCEEDED && modelUsable()) {
+        if (command == ToolCommand.PrepareWorkMode && done.status == ToolStatus.SUCCEEDED) offerDoNotDisturb(id, done, settings)
+        if (command.isReadOnly && !command.answersItself && done.status == ToolStatus.SUCCEEDED && modelUsable()) {
             runAgentLoop(conversationId, mode)
         }
+    }
+
+    /**
+     * DAILY_ASSISTANT: work mode offers Do Not Disturb as a card of its own under the plan, which
+     * asks before anything changes (only when Android says it is off).
+     */
+    private suspend fun offerDoNotDisturb(messageId: Long, done: ToolInvocation, settings: LauncherSettings) {
+        if ((done.displayData?.get("dnd") as? JsonPrimitive)?.contentOrNull != "off") return
+        val dnd = ToolCommand.ToggleSetting(DeviceSetting.DND, ToggleState.ON)
+        val offer = invocationFor(dnd, toolRouter.canonicalArguments(dnd), toolRouter.summarize(dnd), settings)
+        if (offer.status != ToolStatus.AWAITING_CONFIRMATION) return
+        val message = chatRepository.message(messageId) ?: return
+        chatRepository.update(message.copy(toolCalls = message.toolCalls + offer))
+    }
+
+    /**
+     * DAILY_ASSISTANT: whether the model's last answer can be written again — the conversation
+     * ends with its reply, and nothing in that reply changed the phone (a regenerated answer
+     * could otherwise repeat an action).
+     */
+    fun canRegenerate(history: List<ChatMessage>): Boolean {
+        if (!features.dailyAssistant) return false
+        val lastUser = history.indexOfLast { it.role == ChatRole.USER }
+        if (lastUser < 0) return false
+        val replies = history.drop(lastUser + 1).filter { it.role == ChatRole.ASSISTANT }
+        if (replies.isEmpty() || replies.last().content.isBlank()) return false
+        if (replies.any { it.status == MessageStatus.STREAMING }) return false
+        // Quick commands are answered on the phone, not by the model: nothing to write again.
+        if (quickCommands.parse(history[lastUser].content) != null) return false
+        return replies.flatMap { it.toolCalls }.none { call ->
+            val command = (toolRouter.route(RawToolCall(call.name, call.resolved ?: call.arguments)) as? ToolRouting.Valid)?.command
+            call.status == ToolStatus.SUCCEEDED && command?.isReadOnly != true
+        }
+    }
+
+    /**
+     * DAILY_ASSISTANT: asks the model again for the last request. Its previous answer (and the
+     * read-only tool results in it) is removed first, so the model starts from the same history.
+     */
+    fun regenerate(mode: InferenceMode, conversationId: String = ChatRepository.DEFAULT_CONVERSATION): Job {
+        speech?.stop()
+        val job = scope.launch {
+            mutex.withLock {
+                val history = chatRepository.messages(conversationId, HISTORY_LIMIT)
+                if (!canRegenerate(history) || !modelUsable()) return@withLock
+                val lastUser = history.last { it.role == ChatRole.USER }
+                _busy.value = true
+                try {
+                    chatRepository.deleteAfter(conversationId, lastUser.id)
+                    runAgentLoop(conversationId, mode)
+                } finally {
+                    _streaming.value = null
+                    _busy.value = false
+                }
+            }
+        }
+        activeJob = job
+        return job
     }
 
     private suspend fun runAgentLoop(conversationId: String, mode: InferenceMode) {

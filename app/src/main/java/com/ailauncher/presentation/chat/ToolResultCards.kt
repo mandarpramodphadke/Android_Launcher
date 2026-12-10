@@ -42,6 +42,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import com.ailauncher.data.packages.AppIconData
+import com.ailauncher.domain.assistant.AssistantCards
 import com.ailauncher.presentation.components.formatBytes
 import com.ailauncher.presentation.planner.PlannerTab
 import kotlinx.serialization.json.JsonArray
@@ -82,6 +83,8 @@ class ToolCardCallbacks(
     val onOpenPlanner: (PlannerTab) -> Unit = {},
     /** A permission or special access the tool reported missing ("usage_access", "media", …). */
     val onGrant: (String) -> Unit = {},
+    /** DAILY_ASSISTANT: sends a request as if typed ("Set a timer for 25 minutes"); actions still ask first. */
+    val onSend: (String) -> Unit = {},
 )
 
 /** Interactive extras under a tool card, driven by the executor's `display` payload. */
@@ -95,6 +98,9 @@ fun ToolResultExtras(display: JsonObject?, callbacks: ToolCardCallbacks) {
             "largest_files", "file_query" -> Files(display.array("files").mapNotNull(::fileEntry), callbacks)
             "todo", "todo_list" -> LinkButton(Icons.Rounded.Checklist, "Open to-dos") { callbacks.onOpenPlanner(PlannerTab.TODOS) }
             "planner" -> LinkButton(Icons.Rounded.ViewTimeline, "Open planner") { callbacks.onOpenPlanner(PlannerTab.PLAN) }
+            AssistantCards.TIMELINE -> TimelineCard(display, callbacks)
+            AssistantCards.WORK_MODE -> WorkModeCard(display, callbacks)
+            AssistantCards.DEVICE -> DeviceCard(display)
         }
         display.string("needs")?.let { need -> GrantRow(need, onGrant = { callbacks.onGrant(need) }) }
     }

@@ -133,7 +133,15 @@ internal fun MemoriesSheet(
                             Column(Modifier.weight(1f)) {
                                 Text(memory.text, style = MaterialTheme.typography.bodyLarge)
                                 if (onEdit != null) {
-                                    Text(memoryDetails(memory), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    Text(
+                                        memoryDetails(memory, withImportance = !BuildConfig.DAILY_ASSISTANT),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                    // DAILY_ASSISTANT: when it was saved and what it does to answers.
+                                    if (BuildConfig.DAILY_ASSISTANT) {
+                                        Text(memoryProvenance(memory), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    }
                                 }
                             }
                             IconButton(onClick = { onDelete(memory) }) { Icon(Icons.Rounded.Close, "Forget \"${memory.text}\"") }

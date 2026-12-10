@@ -69,6 +69,9 @@ class ToolRouter(private val now: () -> ZonedDateTime = { ZonedDateTime.now() })
             ToolNames.GET_APP_DETAILS, "app_details", "get_app_info", "app_info" -> valid(appDetails(call.arguments, AppAspect.fromWire(call.arguments.firstString("aspect"))))
             "get_app_permissions", "app_permissions" -> valid(appDetails(call.arguments, AppAspect.PERMISSIONS))
             ToolNames.GET_MODEL_PERFORMANCE, "model_performance", "get_ai_performance", "inference_stats" -> valid(ToolCommand.GetModelPerformance)
+            // DAILY_ASSISTANT: quick commands; routed so a confirmed or replayed call runs the same way.
+            ToolNames.PLAN_NEXT_STEP, "next_step", "what_next" -> valid(ToolCommand.PlanNextStep)
+            ToolNames.PREPARE_WORK_MODE, "work_mode", "start_work_mode" -> valid(ToolCommand.PrepareWorkMode)
             ToolNames.MANAGE_MEMORY, "memory", "remember", "save_memory", "add_memory", "list_memories", "recall", "forget", "forget_memory", "delete_memory" ->
                 memory(call.arguments, call.name)
             ToolNames.LIST_UNUSED_APPS, "unused_apps", "list_inactive_apps", "find_unused_apps", "get_unused_apps" ->
@@ -487,6 +490,8 @@ class ToolRouter(private val now: () -> ZonedDateTime = { ZonedDateTime.now() })
         is ToolCommand.GetSystemHealth -> "Check this phone's ${command.topic.label}"
         is ToolCommand.GetAppDetails -> if (command.aspect == AppAspect.PERMISSIONS) "Check ${command.appName}'s permissions" else "Look up ${command.appName}"
         ToolCommand.GetModelPerformance -> "Check the AI model's performance"
+        ToolCommand.PlanNextStep -> "Work out what to do next"
+        ToolCommand.PrepareWorkMode -> "Prepare work mode"
         is ToolCommand.ManageMemory -> when (command.action) {
             MemoryAction.SAVE -> "Remember: ${command.text.orEmpty()}"
             MemoryAction.LIST -> "What I remember"
@@ -526,7 +531,9 @@ class ToolRouter(private val now: () -> ZonedDateTime = { ZonedDateTime.now() })
                 put("setting", command.setting.wireName)
                 put("state", command.state.name.lowercase(Locale.ROOT))
             }
-            ToolCommand.SortApps, ToolCommand.GetTodayAgenda, ToolCommand.GetDeviceInfo, ToolCommand.GetModelPerformance -> Unit
+            ToolCommand.SortApps, ToolCommand.GetTodayAgenda, ToolCommand.GetDeviceInfo, ToolCommand.GetModelPerformance,
+            ToolCommand.PlanNextStep, ToolCommand.PrepareWorkMode,
+            -> Unit
             is ToolCommand.GetSystemHealth -> put("topic", command.topic.wireName)
             is ToolCommand.GetAppDetails -> {
                 put("appName", command.appName)

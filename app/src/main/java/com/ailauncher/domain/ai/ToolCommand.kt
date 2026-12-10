@@ -20,6 +20,12 @@ sealed interface ToolCommand {
     /** AI_CORE's troubleshooting tools (get_system_health, get_app_details, get_model_performance). */
     val isTroubleshooting: Boolean get() = this is GetSystemHealth || this is GetAppDetails || this == GetModelPerformance
 
+    /**
+     * DAILY_ASSISTANT: the card already answers ("what should I do next?", "prepare work mode"),
+     * worked out on the phone, so the model isn't woken to explain it.
+     */
+    val answersItself: Boolean get() = this == PlanNextStep || this == PrepareWorkMode
+
     data class SetAlarm(
         val hour: Int,
         val minute: Int,
@@ -139,6 +145,24 @@ sealed interface ToolCommand {
         override val isReadOnly get() = action == PlannerAction.GET_DAY_PLAN
     }
 
+    /**
+     * DAILY_ASSISTANT: what to do next, from today's routine, calendar, planner, reminders and
+     * to-dos. A quick command only: not declared to the model, so its prompt is unchanged.
+     */
+    data object PlanNextStep : ToolCommand {
+        override val toolName get() = ToolNames.PLAN_NEXT_STEP
+        override val isReadOnly get() = true
+    }
+
+    /**
+     * DAILY_ASSISTANT: the work apps, work to-dos and next meeting or planner block. Reading only;
+     * Do Not Disturb is offered as a separate card that asks first. A quick command only.
+     */
+    data object PrepareWorkMode : ToolCommand {
+        override val toolName get() = ToolNames.PREPARE_WORK_MODE
+        override val isReadOnly get() = true
+    }
+
     /** Reads the opt-in notification digest (last 24 h); [appName] narrows it to one app. */
     data class SummarizeNotifications(val appName: String? = null) : ToolCommand {
         override val toolName get() = ToolNames.SUMMARIZE_NOTIFICATIONS
@@ -244,6 +268,8 @@ object ToolNames {
     const val GET_SYSTEM_HEALTH = "get_system_health"
     const val GET_APP_DETAILS = "get_app_details"
     const val GET_MODEL_PERFORMANCE = "get_model_performance"
+    const val PLAN_NEXT_STEP = "plan_next_step"
+    const val PREPARE_WORK_MODE = "prepare_work_mode"
 }
 
 /** AI_CORE: what get_system_health reads. */

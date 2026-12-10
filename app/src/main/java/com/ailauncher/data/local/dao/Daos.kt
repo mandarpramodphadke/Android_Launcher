@@ -134,6 +134,9 @@ interface ChatDao {
     @Query("DELETE FROM chat_messages WHERE conversationId = :conversationId")
     suspend fun clear(conversationId: String)
 
+    @Query("DELETE FROM chat_messages WHERE conversationId = :conversationId AND id > :messageId")
+    suspend fun deleteAfter(conversationId: String, messageId: Long)
+
     @Query("UPDATE chat_messages SET status = 'CANCELLED' WHERE status = 'STREAMING'")
     suspend fun markStreamingAsCancelled()
 

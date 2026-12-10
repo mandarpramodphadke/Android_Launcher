@@ -217,6 +217,7 @@ object AppModule {
         memory = BuildConfig.ASSISTANT_MEMORY,
         spokenReplies = BuildConfig.SPOKEN_REPLIES,
         aiCore = BuildConfig.AI_CORE,
+        dailyAssistant = BuildConfig.DAILY_ASSISTANT,
     )
 }
 

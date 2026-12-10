@@ -73,6 +73,9 @@ interface ChatRepository {
     suspend fun message(id: Long): ChatMessage?
     suspend fun clear(conversationId: String)
 
+    /** DAILY_ASSISTANT: removes the messages after [messageId] (to write an answer again). */
+    suspend fun deleteAfter(conversationId: String, messageId: Long)
+
     /** Messages left STREAMING by a process death are marked as interrupted on start-up. */
     suspend fun recoverInterruptedMessages()
 

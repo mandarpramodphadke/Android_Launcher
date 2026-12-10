@@ -76,6 +76,9 @@ internal class InMemoryChat : ChatRepository {
     }
     override suspend fun message(id: Long): ChatMessage? = messages.firstOrNull { it.id == id }
     override suspend fun clear(conversationId: String) = messages.clear()
+    override suspend fun deleteAfter(conversationId: String, messageId: Long) {
+        messages.removeAll { it.id > messageId }
+    }
     override suspend fun recoverInterruptedMessages() = Unit
 }
 

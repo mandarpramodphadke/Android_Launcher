@@ -62,8 +62,8 @@ android {
         applicationId = "com.ailauncher"
         minSdk = libs.versions.minSdk.get().toInt()
         targetSdk = libs.versions.targetSdk.get().toInt()
-        versionCode = 23
-        versionName = "1.20.0"
+        versionCode = 24
+        versionName = "1.21.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables.useSupportLibrary = true
@@ -142,6 +142,8 @@ android {
     // 1.19: DRAWER_STYLES (app drawer styles: list, grid, categories, compact; home layouts).
     // 1.20: WIDGET_KIT (Clock, Battery, Ask AI and Up next widgets; Minimal to Expanded densities
     // that adapt to the widget's size; the full widget editor with previews at several sizes).
+    // 1.21: DAILY_ASSISTANT ("what should I do next?" and "prepare work mode" from the user's own
+    // day; timeline, work-mode and device cards in the chat; copy, regenerate and suggestions).
     flavorDimensions += "distribution"
     productFlavors {
         create("full") {
@@ -178,6 +180,7 @@ android {
             buildConfigField("boolean", "THEME_STUDIO", "true")
             buildConfigField("boolean", "DRAWER_STYLES", "true")
             buildConfigField("boolean", "WIDGET_KIT", "true")
+            buildConfigField("boolean", "DAILY_ASSISTANT", "true")
         }
         create("play") {
             dimension = "distribution"
@@ -215,6 +218,7 @@ android {
             buildConfigField("boolean", "THEME_STUDIO", "false")
             buildConfigField("boolean", "DRAWER_STYLES", "false")
             buildConfigField("boolean", "WIDGET_KIT", "false")
+            buildConfigField("boolean", "DAILY_ASSISTANT", "false")
         }
     }
 

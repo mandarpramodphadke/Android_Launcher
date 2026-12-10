@@ -49,6 +49,8 @@ class ChatRepositoryImpl @Inject constructor(
 
     override suspend fun clear(conversationId: String) = dao.clear(conversationId)
 
+    override suspend fun deleteAfter(conversationId: String, messageId: Long) = dao.deleteAfter(conversationId, messageId)
+
     override suspend fun recoverInterruptedMessages() = dao.markStreamingAsCancelled()
 
     override suspend fun search(query: String, limit: Int): List<ChatMessage> {

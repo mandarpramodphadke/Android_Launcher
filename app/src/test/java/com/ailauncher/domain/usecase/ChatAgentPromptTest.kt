@@ -249,6 +249,7 @@ class ChatAgentPromptTest {
         override suspend fun updateToolInvocation(messageId: Long, invocation: ToolInvocation) = Unit
         override suspend fun message(id: Long): ChatMessage? = null
         override suspend fun clear(conversationId: String) = Unit
+        override suspend fun deleteAfter(conversationId: String, messageId: Long) = Unit
         override suspend fun recoverInterruptedMessages() = Unit
     }
 

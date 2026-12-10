@@ -160,6 +160,11 @@ data class AssistantFeatures(
      * timeouts, structured errors and verified results for tools.
      */
     val aiCore: Boolean = false,
+    /**
+     * DAILY_ASSISTANT: "what should I do next?" and "prepare work mode" from the user's own day,
+     * timeline, work-mode and device cards, and regenerating the last answer.
+     */
+    val dailyAssistant: Boolean = false,
 )
 
 /** When the assistant reads its replies aloud (SPOKEN_REPLIES). */

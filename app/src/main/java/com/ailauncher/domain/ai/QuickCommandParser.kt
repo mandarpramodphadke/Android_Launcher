@@ -26,6 +26,11 @@ class QuickCommandParser(
      * troubleshooting tools, whose readings the model then explains.
      */
     private val troubleshooting: Boolean = false,
+    /**
+     * DAILY_ASSISTANT: "what should I do next?" → plan_next_step, "prepare work mode" →
+     * prepare_work_mode, and more ways of saying the phone is slow for the health check.
+     */
+    private val dailyAssistant: Boolean = false,
     private val now: () -> ZonedDateTime = { ZonedDateTime.now() },
 ) {
 
@@ -40,6 +45,11 @@ class QuickCommandParser(
 
         ORGANIZE.matchEntire(text)?.let { return ToolCommand.SortApps }
         AGENDA.matchEntire(text)?.let { return ToolCommand.GetTodayAgenda }
+        if (dailyAssistant) {
+            // Before OPEN, which would take "start work mode" for an app called "work mode".
+            if (NEXT_STEP.matches(text)) return ToolCommand.PlanNextStep
+            if (WORK_MODE.matches(text)) return ToolCommand.PrepareWorkMode
+        }
         troubleshootQuestion(text)?.let { return it }
         if (betterAnswers) DEVICE_INFO.matchEntire(text)?.let { return ToolCommand.GetDeviceInfo }
 
@@ -216,6 +226,7 @@ class QuickCommandParser(
             CPU_TROUBLE.containsMatchIn(text) -> ToolCommand.GetSystemHealth(HealthTopic.CPU)
             phone && CAPABILITY.containsMatchIn(text) -> ToolCommand.GetSystemHealth(HealthTopic.CAPABILITIES)
             OVERVIEW.containsMatchIn(text) -> ToolCommand.GetSystemHealth(HealthTopic.OVERVIEW)
+            dailyAssistant && SLOW_PHONE.containsMatchIn(text) -> ToolCommand.GetSystemHealth(HealthTopic.OVERVIEW)
             else -> null
         }
     }
@@ -296,6 +307,28 @@ class QuickCommandParser(
     private companion object {
         val ORGANIZE = Regex("""^(organi[sz]e|sort|categori[sz]e|tidy( up)?|clean up)\s+(all\s+)?(my\s+)?(apps|app drawer|home screen)$""")
         val AGENDA = Regex("""^(summari[sz]e my day|what'?s (on )?my (day|schedule|agenda)( today)?|my (day|schedule|agenda)( today)?|what do i have today)\??$""")
+        /**
+         * DAILY_ASSISTANT. Only explicit forms: a bare "what now?" or "what should I do?" usually
+         * follows the conversation (a recipe, a problem), so those stay with the model.
+         */
+        val NEXT_STEP = Regex(
+            """^(?:so\s+|ok(?:ay)?\s+|and\s+)?(?:""" +
+                """what\s+(?:should|shall|can|do)\s+i\s+do\s+(?:next|first(?:\s+today)?|today)""" +
+                """|what\s+(?:should|shall)\s+i\s+(?:work\s+on|focus\s+on|start\s+with)(?:\s+(?:next|now|today|first))?""" +
+                """|what(?:'s|\s+is)\s+next\s+(?:for\s+me|today|on\s+my\s+(?:list|day|schedule))""" +
+                """|what(?:'s|\s+is)\s+my\s+next\s+(?:task|step|thing|move)""" +
+                """|(?:plan|suggest|pick)\s+my\s+next\s+(?:step|task|move)""" +
+                """|what\s+to\s+do\s+next""" +
+                """)\??$""",
+        )
+        val WORK_MODE = Regex(
+            """^(?:""" +
+                """(?:prepare|prep|start|enter|begin|turn\s+on|switch\s+(?:on|to)|enable|activate|set\s+up|go\s+into|put\s+me\s+in(?:to)?)\s+(?:the\s+|my\s+)?work\s*mode(?:\s+(?:on|now))?""" +
+                """|work\s*mode(?:\s+(?:on|please|now))?""" +
+                """|(?:get|getting)\s+(?:me\s+)?ready\s+for\s+work|prepare\s+(?:me\s+)?for\s+work""" +
+                """|start\s+(?:my\s+)?work\s*day|i'?m\s+starting\s+(?:work|my\s+work\s*day)|(?:time\s+to|let'?s)\s+(?:start\s+)?work(?:ing)?""" +
+                """)$""",
+        )
         val DEVICE_INFO = Regex(
             """^(?:(?:what are|show|tell me)\s+)?(?:my\s+|this\s+)?(?:phone|device|system|mobile)\s+(?:specs|specifications|info|information|details)\??$""" +
                 """|^(?:what(?:'s| is)\s+my\s+)?battery(?:\s+(?:level|status|percentage|health))?\??$""" +
@@ -422,6 +455,12 @@ class QuickCommandParser(
             Regex("""^when\s+(?:was|did)\s+$APP\s+(?:last\s+)?(?:updated|update|installed)\??$"""),
         )
         private val NOT_AN_APP = setOf("it", "this", "that", "my", "the", "i", "we", "you", "storage", "space", "android", "ram", "memory", "ai", "assistant")
+        /** DAILY_ASSISTANT: "my phone is so slow", "why does my phone lag?". */
+        val SLOW_PHONE = Regex(
+            """\b(?:my|this|the)\s+$PHONE\s+(?:is|feels|seems|has\s+been|keeps|is\s+getting)\s+(?:so\s+|really\s+|very\s+|too\s+|kind\s+of\s+|a\s+bit\s+|super\s+)?(?:slow|laggy|lagging|sluggish|hanging|freezing|stuttering)\b""" +
+                """|\bwhy\s+(?:does|is|do)\s+(?:my|this|the)\s+$PHONE\s+(?:keep\s+)?(?:lag|lagging|hang|hanging|freeze|freezing|stutter|stuttering|slow\s+down|slowing\s+down)\b""" +
+                """|\b(?:speed\s+up|make\s+faster)\s+(?:my|this|the)\s+$PHONE\b|\bmake\s+(?:my|this|the)\s+$PHONE\s+faster\b""",
+        )
         val CPU_TROUBLE = Regex("""\b(?:cpu|processor)\s+(?:usage|load|use|speed)\b|\bhow\s+busy\s+is\s+(?:the\s+|my\s+)?(?:cpu|processor)\b""")
         val CAPABILITY = Regex(
             """\b(?:gam(?:e|es|ing)|gamer|pubg|genshin|fortnite|free\s+fire|call\s+of\s+duty|capabilit\w*|vulkan|hdr|refresh\s+rate)\b""",
