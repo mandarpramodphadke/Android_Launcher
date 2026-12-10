@@ -189,7 +189,6 @@ internal val WIDGET_SWATCHES = listOf(
 @Composable
 internal fun WidgetStyleDialog(initial: WidgetStyle, tint: WallpaperTint, onApply: (WidgetStyle, Boolean) -> Unit, onDismiss: () -> Unit) {
     var style by remember(initial) { mutableStateOf(initial) }
-    var hex by remember(initial) { mutableStateOf("%06X".format(java.util.Locale.ROOT, initial.color)) }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text("Widget style") },
@@ -201,49 +200,7 @@ internal fun WidgetStyleDialog(initial: WidgetStyle, tint: WallpaperTint, onAppl
                 Text("Background", style = MaterialTheme.typography.labelLarge)
                 CardSegments(WidgetBackground.entries.map { it to it.label }, style.background, { style = style.copy(background = it) }, checkMark = false)
                 if (style.background == WidgetBackground.COLOR) {
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        WIDGET_SWATCHES.forEach { rgb ->
-                            val selected = style.color == rgb
-                            val color = Color(0xFF000000 or rgb.toLong())
-                            Box(
-                                Modifier
-                                    .size(30.dp)
-                                    .background(color, CircleShape)
-                                    .border(if (selected) 3.dp else 1.dp, if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant, CircleShape)
-                                    .semantics {
-                                        role = Role.RadioButton
-                                        this.selected = selected
-                                        contentDescription = "Colour #%06X".format(java.util.Locale.ROOT, rgb)
-                                    }
-                                    .clickable {
-                                        style = style.copy(color = rgb)
-                                        hex = "%06X".format(java.util.Locale.ROOT, rgb)
-                                    },
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                if (selected) Icon(Icons.Rounded.Check, null, Modifier.size(16.dp), tint = if (color.luminance() > 0.5f) Color.Black else Color.White)
-                            }
-                        }
-                    }
-                    androidx.compose.material3.OutlinedTextField(
-                        value = hex,
-                        onValueChange = { text ->
-                            hex = text.uppercase().filter { it in "0123456789ABCDEF" }.take(6)
-                            hex.takeIf { it.length == 6 }?.toIntOrNull(16)?.let { style = style.copy(color = it) }
-                        },
-                        label = { Text("Any colour (hex, e.g. 1F2933)") },
-                        prefix = { Text("#") },
-                        singleLine = true,
-                    )
-                    Text("Opacity ${style.opacity}%", style = MaterialTheme.typography.labelLarge)
-                    val slider = remember { SliderState(initial.opacity.toFloat(), 8, WidgetStyle.MIN_OPACITY.toFloat()..100f) }
-                    Slider(
-                        state = slider,
-                        onValueChange = {
-                            slider.value = it
-                            style = style.copy(opacity = it.roundToInt())
-                        },
-                    )
+                    WidgetColourOptions(style, initial.opacity) { style = it }
                 }
             }
         },
@@ -272,5 +229,57 @@ private fun WidgetStylePreview(style: WidgetStyle, tint: WallpaperTint) {
                 }
             }
         }
+    }
+}
+
+/** WIDGET_STYLES: swatches, any hex colour and the opacity, for a Colour background. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+internal fun WidgetColourOptions(style: WidgetStyle, startOpacity: Int, onChange: (WidgetStyle) -> Unit) {
+    var hex by remember { mutableStateOf("%06X".format(java.util.Locale.ROOT, style.color)) }
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            WIDGET_SWATCHES.forEach { rgb ->
+                val selected = style.color == rgb
+                val color = Color(0xFF000000 or rgb.toLong())
+                Box(
+                    Modifier
+                        .size(30.dp)
+                        .background(color, CircleShape)
+                        .border(if (selected) 3.dp else 1.dp, if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant, CircleShape)
+                        .semantics {
+                            role = Role.RadioButton
+                            this.selected = selected
+                            contentDescription = "Colour #%06X".format(java.util.Locale.ROOT, rgb)
+                        }
+                        .clickable {
+                            onChange(style.copy(color = rgb))
+                            hex = "%06X".format(java.util.Locale.ROOT, rgb)
+                        },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    if (selected) Icon(Icons.Rounded.Check, null, Modifier.size(16.dp), tint = if (color.luminance() > 0.5f) Color.Black else Color.White)
+                }
+            }
+        }
+        androidx.compose.material3.OutlinedTextField(
+            value = hex,
+            onValueChange = { text ->
+                hex = text.uppercase().filter { it in "0123456789ABCDEF" }.take(6)
+                hex.takeIf { it.length == 6 }?.toIntOrNull(16)?.let { onChange(style.copy(color = it)) }
+            },
+            label = { Text("Any colour (hex, e.g. 1F2933)") },
+            prefix = { Text("#") },
+            singleLine = true,
+        )
+        Text("Opacity ${style.opacity}%", style = MaterialTheme.typography.labelLarge)
+        val slider = remember { SliderState(startOpacity.toFloat(), 8, WidgetStyle.MIN_OPACITY.toFloat()..100f) }
+        Slider(
+            state = slider,
+            onValueChange = {
+                slider.value = it
+                onChange(style.copy(opacity = it.roundToInt()))
+            },
+        )
     }
 }

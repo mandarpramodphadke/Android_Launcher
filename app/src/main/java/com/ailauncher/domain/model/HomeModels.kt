@@ -36,26 +36,83 @@ enum class LauncherWidgetKind(
     val defaultSpanY: Int,
     val minSpanX: Int,
     val minSpanY: Int,
+    /** WIDGET_KIT (1.20): the group a widget belongs to (pickers and "apply to the group"). */
+    val group: WidgetGroup = WidgetGroup.PRODUCTIVITY,
+    /** WIDGET_KIT: a widget that came with the 1.20 widget kit. */
+    val kit: Boolean = false,
 ) {
     TODO_LIST("todo_list", "To-do list", "Your open to-dos. Tick them off or add new ones.", 4, 2, 2, 2),
     TODAY("today", "Today", "What's on your plan now and next, and what's due today.", 4, 2, 2, 1),
     QUICK_ADD("todo_add", "Add a to-do", "A bar that adds a to-do with one tap.", 4, 1, 2, 1),
 
     // TECH_UI (1.15): dashboard widgets, live while the home screen is on screen.
-    SYSTEM_STATUS("system_status", "System status", "CPU, memory, battery and storage, live.", 4, 2, 4, 1),
-    AI_STATUS("ai_status", "AI status", "Whether the model is loaded, which one, and how fast its last reply was.", 4, 1, 3, 1),
-    DEVICE_HEALTH("device_health", "Device health", "Temperature, storage, memory and battery, with what to look at.", 4, 2, 3, 2),
+    SYSTEM_STATUS("system_status", "System status", "CPU, memory, battery and storage, live.", 4, 2, 4, 1, WidgetGroup.SYSTEM),
+    AI_STATUS("ai_status", "AI status", "Whether the model is loaded, which one, and how fast its last reply was.", 4, 1, 3, 1, WidgetGroup.AI),
+    DEVICE_HEALTH("device_health", "Device health", "Temperature, storage, memory and battery, with what to look at.", 4, 2, 3, 2, WidgetGroup.SYSTEM),
 
     // DAILY_ROUTINE (1.16)
     DAY_ROUTINE("day_routine", "Daily routine", "Today's steps: what's now and next, ticked off right here.", 4, 2, 2, 1),
+
+    // WIDGET_KIT (1.20)
+    CLOCK("clock", "Clock", "The time and date, with your next alarm or reminder.", 4, 1, 2, 1, WidgetGroup.DAILY, kit = true),
+    BATTERY("battery", "Battery", "Charge, charging, temperature and battery health, live.", 2, 1, 2, 1, WidgetGroup.SYSTEM, kit = true),
+    ASK_AI("ask_ai", "Ask AI", "Ask the assistant something, or tap a suggested question.", 4, 1, 3, 1, WidgetGroup.AI, kit = true),
+    UP_NEXT("up_next", "Up next", "Your routine's step, the next plan block, alarm and to-dos in one list.", 4, 2, 2, 1, kit = true),
     ;
 
     /** TECH_UI: a dashboard widget (reads the phone's live state). */
     val dashboard: Boolean get() = this == SYSTEM_STATUS || this == AI_STATUS || this == DEVICE_HEALTH
 
+    /** Widgets that need the live system readings (taken only while one shows). */
+    val readsSystem: Boolean get() = this == SYSTEM_STATUS || this == DEVICE_HEALTH || this == BATTERY
+
     companion object {
         fun fromKey(key: String?): LauncherWidgetKind? = entries.firstOrNull { it.key == key }
     }
+}
+
+/** WIDGET_KIT (1.20): the groups of launcher widgets. */
+enum class WidgetGroup(val label: String) {
+    PRODUCTIVITY("Productivity"),
+    AI("AI"),
+    SYSTEM("System"),
+    DAILY("Daily"),
+}
+
+/**
+ * WIDGET_KIT (1.20): how much a widget shows. [AUTO] follows the space it has; the others are a
+ * choice, which still steps down when the widget is too small for it ([rank] orders them).
+ */
+enum class WidgetDensity(val label: String, val description: String) {
+    AUTO("Auto", "Follows the widget's size"),
+    MINIMAL("Minimal", "One line: the one thing that matters"),
+    COMPACT("Compact", "The essentials, no title"),
+    STANDARD("Standard", "Title and the usual details"),
+    EXPANDED("Expanded", "Everything there is room for"),
+    ;
+
+    val rank: Int get() = ordinal
+}
+
+/** WIDGET_KIT: a line around the widget. */
+enum class WidgetBorder(val label: String) {
+    NONE("None"),
+    HAIRLINE("Hairline"),
+    ACCENT("Accent"),
+}
+
+/** WIDGET_KIT: room around and inside the widget. [outerDp] is the gap to the cell's edge, [innerDp] extra space inside. */
+enum class WidgetPadding(val label: String, val outerDp: Int, val innerDp: Int) {
+    TIGHT("Tight", 0, 0),
+    NORMAL("Normal", 4, 0),
+    ROOMY("Roomy", 4, 8),
+}
+
+/** WIDGET_KIT: the size of the widget's text. */
+enum class WidgetTextSize(val label: String, val scale: Float) {
+    SMALL("Small", 0.9f),
+    NORMAL("Normal", 1f),
+    LARGE("Large", 1.15f),
 }
 
 /** WIDGET_STYLES (1.17): the corners of a launcher widget. */
@@ -77,16 +134,28 @@ enum class WidgetBackground(val label: String) {
     TRANSPARENT("None"),
 }
 
-/** WIDGET_STYLES: one widget's look. [color] is RGB (0xRRGGBB); [opacity] is 10..100 (COLOR only). */
+/**
+ * WIDGET_STYLES: one widget's look. [color] is RGB (0xRRGGBB); [opacity] is 10..100 (COLOR only).
+ * WIDGET_KIT (1.20) adds the density, border, padding, text size, an accent (RGB, null = the
+ * theme's) and what to show.
+ */
 data class WidgetStyle(
     val shape: WidgetShape = WidgetShape.ROUNDED,
     val background: WidgetBackground = WidgetBackground.THEME,
     val color: Int = DEFAULT_COLOR,
     val opacity: Int = 90,
+    val density: WidgetDensity = WidgetDensity.AUTO,
+    val border: WidgetBorder = WidgetBorder.NONE,
+    val padding: WidgetPadding = WidgetPadding.NORMAL,
+    val textSize: WidgetTextSize = WidgetTextSize.NORMAL,
+    val accent: Int? = null,
+    val showTitle: Boolean = true,
+    val showIcons: Boolean = true,
+    val showGraphs: Boolean = true,
 ) {
     val isDefault: Boolean get() = this == WidgetStyle()
 
-    /** "s=SQUARE,b=COLOR,c=1F2933,o=80" (only what differs from the default). */
+    /** "s=SQUARE,b=COLOR,c=1F2933,o=80,d=COMPACT,h=0" (only what differs from the default). */
     fun encode(): String = buildList {
         if (shape != WidgetShape.ROUNDED) add("s=${shape.name}")
         if (background != WidgetBackground.THEME) add("b=${background.name}")
@@ -94,6 +163,14 @@ data class WidgetStyle(
             add("c=%06X".format(java.util.Locale.ROOT, color and 0xFFFFFF))
             add("o=${opacity.coerceIn(MIN_OPACITY, 100)}")
         }
+        if (density != WidgetDensity.AUTO) add("d=${density.name}")
+        if (border != WidgetBorder.NONE) add("e=${border.name}")
+        if (padding != WidgetPadding.NORMAL) add("p=${padding.name}")
+        if (textSize != WidgetTextSize.NORMAL) add("t=${textSize.name}")
+        accent?.let { add("a=%06X".format(java.util.Locale.ROOT, it and 0xFFFFFF)) }
+        if (!showTitle) add("h=0")
+        if (!showIcons) add("i=0")
+        if (!showGraphs) add("g=0")
     }.joinToString(",")
 
     companion object {
@@ -111,6 +188,14 @@ data class WidgetStyle(
                     "b" -> WidgetBackground.entries.firstOrNull { it.name == value }?.let { style.copy(background = it) } ?: style
                     "c" -> value.toIntOrNull(16)?.takeIf { it in 0..0xFFFFFF }?.let { style.copy(color = it) } ?: style
                     "o" -> value.toIntOrNull()?.let { style.copy(opacity = it.coerceIn(MIN_OPACITY, 100)) } ?: style
+                    "d" -> WidgetDensity.entries.firstOrNull { it.name == value }?.let { style.copy(density = it) } ?: style
+                    "e" -> WidgetBorder.entries.firstOrNull { it.name == value }?.let { style.copy(border = it) } ?: style
+                    "p" -> WidgetPadding.entries.firstOrNull { it.name == value }?.let { style.copy(padding = it) } ?: style
+                    "t" -> WidgetTextSize.entries.firstOrNull { it.name == value }?.let { style.copy(textSize = it) } ?: style
+                    "a" -> value.toIntOrNull(16)?.takeIf { it in 0..0xFFFFFF }?.let { style.copy(accent = it) } ?: style
+                    "h" -> style.copy(showTitle = value != "0")
+                    "i" -> style.copy(showIcons = value != "0")
+                    "g" -> style.copy(showGraphs = value != "0")
                     else -> style
                 }
             }

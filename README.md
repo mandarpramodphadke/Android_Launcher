@@ -14,6 +14,7 @@ WorkManager, Navigation Compose and Coil. No account, no Google Play services, n
 
 ## Contents
 
+1. [What's new in 1.20: the widget kit and the widget editor](#whats-new-in-120-the-widget-kit-and-the-widget-editor)
 1. [What's new in 1.19: home layouts and app drawer styles](#whats-new-in-119-home-layouts-and-app-drawer-styles)
 1. [What's new in 1.18: design system, signature themes and the theme editor](#whats-new-in-118-design-system-signature-themes-and-the-theme-editor)
 1. [What's new in 1.17: widget styles and the routine timeline](#whats-new-in-117-widget-styles-and-the-routine-timeline)
@@ -43,6 +44,46 @@ WorkManager, Navigation Compose and Coil. No account, no Google Play services, n
 8. [Verification performed](#verification-performed)
 9. [Known limitations](#known-limitations)
 10. [Deliverables map](#deliverables-map)
+
+---
+
+## What's new in 1.20: the widget kit and the widget editor
+
+Full version first (flag `WIDGET_KIT`). Phase 4 of the 2.0 overhaul. Details:
+[docs/DESIGN_SYSTEM.md](docs/DESIGN_SYSTEM.md#widget-kit-and-widget-editor-120).
+
+- **Four new widgets** (long-press the home screen ▸ Widgets ▸ AI Launcher, where the launcher's
+  widgets are now listed under Productivity, AI, System and Daily):
+  - **Clock** (Daily): the time and date. With room, your next alarm or reminder too, beside the
+    time in one row or under it from two rows. Tap it for the clock app.
+  - **Battery** (System): charge with a bar, charging or battery saver. With more room, the
+    temperature, battery health and thermal state. It uses the same readings as the System
+    status widget: taken only while the home screen shows, and only when a widget that needs
+    them is placed. A reading the phone doesn't report is left out, never guessed.
+  - **Ask AI** (AI): a bar that opens the assistant. From two rows up, suggested questions
+    ("Summarize my day", "What did I miss?", "Why is my phone slow?") that you ask with one tap.
+  - **Up next** (Productivity): your routine's step now, the next planner block, the next alarm
+    or reminder and your open to-dos. From three rows, the routine's next step and its progress
+    too. Tap a line to open the routine, the planner, the clock or the to-dos.
+- **Densities for every launcher widget**: Auto, Minimal (one line), Compact, Standard and
+  Expanded. Auto follows the widget's size. A chosen density steps down when the widget is too
+  small for it, so nothing is cut off. (Add a to-do stays a bar.)
+- **Widget editor** (long-press a widget ▸ the palette button): the widget live at its smallest,
+  its usual and a large size, each labelled with what it shows there. Options: layout (density),
+  corners, background (theme, glass, any colour with opacity, none), border (none, hairline,
+  accent), padding, text size, accent colour (the theme's or 12 swatches, made darker or lighter
+  until it's readable), and whether to show the title, icons, and graphs and bars. **Apply** saves
+  it for this widget. **Apply to…** saves it for every widget of its group (for example all
+  System widgets) or for every launcher widget. **Reset** goes back to the default look.
+- Widgets keep their labels for TalkBack. The previews in the editor are read as one line each
+  ("Preview at 4 by 2 cells: Standard"). The editor's options are buttons, switches and radio
+  swatches.
+- A widget's look is stored with it, as in 1.17, and travels with exported profiles. Older looks
+  read as before, and a look from a later version reads what it knows and ignores the rest.
+- Not in 1.20: weather (the phone has no weather source of its own, and an online one would
+  mean sending your location off the phone), music and calendar widgets (music controls and Today are parts of the home
+  screen already), network and inference-speed widgets, and a voice widget. See
+  [docs/OVERHAUL_PROGRESS.md](docs/OVERHAUL_PROGRESS.md).
 
 ---
 
@@ -1150,6 +1191,30 @@ build/host/llm_host_harness --model /path/to/model.gguf app/build/prompt-fixture
 ---
 
 ## Verification performed
+
+1.20.0 (full version: the widget kit and the widget editor):
+
+- `assembleFullRelease` builds a **22.7 MB APK**, version 1.20.0 (23), signed with the same key,
+  16 KB aligned, with **the same permissions as 1.19.0**. Both versions pass `verify…NoTracking`
+  (225 libraries); the Play version passes `verifyPlayReleasePlayPolicy`. **439 JVM unit tests
+  pass on both versions** (1 JNI host test skipped unless configured). Zero Kotlin compiler
+  warnings, and lint has no notices besides `OldTargetApi`.
+- New tests:
+  - Sizing: the most each size can show, Auto expanding only when wide, a chosen density stepping
+    down but never up (checked over a grid of sizes), the editor's preview sizes, and a style
+    going to one widget, its group or every launcher widget, never to apps or Android's widgets
+    (`WidgetSizingTest`).
+  - Stored looks: every new option round-trips, only what differs is written, broken values and
+    keys from a later version fall back or are skipped; the new widgets' groups, sizes and which
+    ones take live readings (`WidgetStyleTest`). "clock" now reads as the Clock widget
+    (`SmartFolderEngineTest`).
+  - Widget kit: the Battery widget's lines and the missing readings it leaves out, the one-line
+    summaries, every accent readable (3:1) on light, dark and mid-tone grounds, text sizes, and
+    titles only from Standard up (`WidgetKitTest`). Expanded Up next adds the routine's next step
+    and progress (`HomePartsTest`).
+  - Seven new screenshots, looked at one by one: they caught a cut-off battery label at 2 × 1, the
+    clock's empty right side in one row, a cut-off details line in System Terminal and empty space
+    in Expanded Up next, all fixed before the release.
 
 1.19.0 (full version: home layouts and app drawer styles):
 

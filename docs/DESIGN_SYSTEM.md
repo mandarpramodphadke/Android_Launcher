@@ -1,4 +1,4 @@
-# Design system (1.15 to 1.19)
+# Design system (1.15 to 1.20)
 
 AI Launcher 1.15 (full version first, flag `TECH_UI`) adds technical themes, home layouts,
 dashboard widgets, quick controls, the Feature Hub and a four-step onboarding, built on a small
@@ -271,3 +271,87 @@ and their parts are not offered, and a profile that names them shows Standard
 `ThemeScreenshotTest` adds 13 for 1.19: each drawer style in a different theme, the Drawer style
 page dark and light, Productivity on dark and light wallpapers, Technical in Cyber Minimal and
 System Terminal, and the layout sketches.
+
+## Widget kit and widget editor (1.20)
+
+Full version first, flag `WIDGET_KIT`. Without it, launcher widgets look and behave as in 1.19
+(and with `WIDGET_STYLES` alone, only corners and background apply), and a Clock, Battery, Ask AI
+or Up next widget from a profile shows "… isn't in this version" instead of failing.
+
+### Widgets and groups
+
+`LauncherWidgetKind` has a `group` (Productivity, AI, System, Daily) for the widget picker's
+headings and "apply to the group", and `kit` marks the four widgets that came with 1.20.
+
+| Widget | Group | Default / smallest | What it shows | Data |
+|---|---|---|---|---|
+| To-do list, Today, Add a to-do, Daily routine | Productivity | as before | as before | as before |
+| Up next | Productivity | 4 × 2 / 2 × 1 | routine step now, next plan block, alarm or reminder, open to-dos; Expanded adds the routine's next step and progress | `agendaItems` (the Today part's list) |
+| AI status, Ask AI | AI | 4 × 1 / 3 × 1 | Ask AI: a bar to the assistant; Standard 2 and Expanded 3 suggested questions | the assistant's name only |
+| System status, Device health, Battery | System | Battery 2 × 1 / 2 × 1 | charge, charging, saver; Standard adds temperature and health; Expanded the thermal state | `SystemGlance` (one shared reading) |
+| Clock | Daily | 4 × 1 / 2 × 1 | time, date; the next alarm or reminder where there's room | the home screen's minute clock and `UpcomingEvent` |
+
+Nothing polls on its own. The Battery widget joins `readsSystem`, so the readings run only while
+the home screen shows and one of System status, Device health or Battery is placed (the same
+5-second readings as 1.15). The clock uses the home screen's minute tick. Missing readings are
+left out ("Temperature not reported"), never estimated.
+
+### Densities
+
+`domain/home/WidgetSizing.kt` (pure, `WidgetSizingTest`). Each widget measures the space inside
+its frame and resolves its density:
+
+| Space inside the widget | Most it can show |
+|---|---|
+| under 56 dp high or 110 dp wide | Minimal: one line with an icon |
+| under 140 dp high (one home row) | Compact: the essentials, no title |
+| under 250 dp high (two rows) | Standard: title and the usual details |
+| 250 dp high or more | Expanded: everything there is room for |
+
+- **Auto** takes that, but Expanded only when the widget is also 260 dp wide (a tall 2 × 3 stays
+  Standard).
+- A **chosen** density steps down to what fits, never up: Expanded in one row draws as Compact,
+  Minimal stays Minimal at any size.
+- The resolved density reaches the widget's content through `LocalWidgetSpec`, together with
+  "show title", "show icons" and "show graphs". Titles show only from Standard up.
+
+### Look
+
+`WidgetStyle` adds to 1.17's corners, background, colour and opacity:
+
+| Option | Values | Stored as |
+|---|---|---|
+| Density | Auto, Minimal, Compact, Standard, Expanded | `d=` |
+| Border | None, Hairline (the content's text colour at 25–35 %), Accent (1.5 dp) | `e=` |
+| Padding | Tight (0 / 0 dp), Normal (4 / 0), Roomy (4 / 8): gap to the cell, then inside | `p=` |
+| Text size | Small 0.9×, Normal, Large 1.15× (every text style) | `t=` |
+| Accent | the theme's, or any RGB | `a=RRGGBB` |
+| Show | title, icons, graphs and bars | `h=0`, `i=0`, `g=0` |
+
+Only values that differ from the default are written, so a widget left alone keeps the 1.17
+form, and unknown keys are skipped. The accent becomes the widget's `primary` after
+`StudioColors.readable(…, 3.0)` against whatever is behind the text (the colour, the glass's
+wallpaper ink, or the theme's surface); `WidgetKitTest` checks every swatch on light, dark and
+mid-tone grounds.
+
+### Editor
+
+`presentation/home/WidgetEditor.kt`: a full-screen dialog (long-press ▸ the palette button, now
+read "Edit widget").
+
+- **Previews**: the widget at its smallest, usual and a large size (`WidgetSizing.previewSpans`),
+  laid out at the home grid's real cell size and scaled down to fit, so each resolves the density
+  it really would. The caption under each says which ("4 × 2 · Standard"). Previews are drawn
+  over a wallpaper-like gradient so glass and none read correctly, ignore touches, and are one
+  TalkBack line each.
+- **Options**, in order: Layout, Corners, Background (with swatches, any hex colour and opacity
+  for Colour), Border, Padding, Text size, Accent, Show.
+- **Apply** (this widget), **Apply to…** (all widgets of its group, or all launcher widgets;
+  `WidgetStyling.targets`, apps and Android widgets are never touched) and **Reset**.
+
+### Screenshots
+
+`ThemeScreenshotTest` adds 7 for 1.20: Ask AI and Up next (Material You), a full page with Clock,
+Battery, Today, an accented System status and Device health (Classic light), Up next and System
+status at Minimal, Compact and Expanded (Cyber Minimal, System Terminal), glass with accent
+borders and large text (Liquid Glass), and the editor dark and light (with the colour options).

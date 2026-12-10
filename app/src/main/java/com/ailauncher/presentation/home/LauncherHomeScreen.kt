@@ -635,7 +635,7 @@ fun LauncherHomeScreen(
         onDropItem = viewModel::drop,
         onAddPage = viewModel::addPage,
         onConfigureWidget = { item -> widgetListTarget = item },
-        onStyleWidget = if (BuildConfig.WIDGET_STYLES) ({ item -> widgetStyleTarget = item }) else null,
+        onStyleWidget = if (BuildConfig.WIDGET_STYLES || BuildConfig.WIDGET_KIT) ({ item -> widgetStyleTarget = item }) else null,
         widgets = LauncherWidgetCallbacks(
             onToggleTodo = viewModel::toggleTodo,
             onAddTodo = { list -> todoEdit = TodoEdit(null, list) },
@@ -646,6 +646,8 @@ fun LauncherHomeScreen(
             onOpenAi = onOpenModelLab ?: onOpenModelSetup,
             onOpenRoutine = { onOpenDayRoutine?.invoke() },
             onToggleRoutineStep = viewModel::toggleRoutineStep,
+            onOpenClock = viewModel::openClockApp,
+            onAsk = openChat,
         ),
     )
 
@@ -1016,15 +1018,30 @@ fun LauncherHomeScreen(
         if (config == null) {
             widgetStyleTarget = null
         } else {
-            WidgetStyleDialog(
-                initial = config.style,
-                tint = tint,
-                onApply = { style, all ->
-                    viewModel.setWidgetStyle(item, style, all)
-                    widgetStyleTarget = null
-                },
-                onDismiss = { widgetStyleTarget = null },
-            )
+            if (BuildConfig.WIDGET_KIT) {
+                WidgetEditorDialog(
+                    config = config,
+                    data = state.widgetData.copy(system = dashboard?.system, ai = dashboard?.ai, routine = dayRoutine),
+                    now = state.now,
+                    use24Hour = state.use24Hour,
+                    tint = tint,
+                    onApply = { style, scope ->
+                        viewModel.setWidgetStyle(item, style, scope)
+                        widgetStyleTarget = null
+                    },
+                    onDismiss = { widgetStyleTarget = null },
+                )
+            } else {
+                WidgetStyleDialog(
+                    initial = config.style,
+                    tint = tint,
+                    onApply = { style, all ->
+                        viewModel.setWidgetStyle(item, style, all)
+                        widgetStyleTarget = null
+                    },
+                    onDismiss = { widgetStyleTarget = null },
+                )
+            }
         }
     }
 
@@ -1082,6 +1099,7 @@ fun LauncherHomeScreen(
             onDismiss = { showWidgetPicker = false },
             launcherWidgets = LauncherWidgetKind.entries.filter {
                 when {
+                    it.kit -> BuildConfig.WIDGET_KIT && (it != LauncherWidgetKind.BATTERY || BuildConfig.TECH_UI)
                     it == LauncherWidgetKind.DAY_ROUTINE -> BuildConfig.DAILY_ROUTINE
                     it.dashboard -> BuildConfig.TECH_UI
                     else -> BuildConfig.TODO_WIDGETS

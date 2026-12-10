@@ -81,6 +81,7 @@ internal fun flagOn(flag: String): Boolean? = when (flag) {
     "DAILY_ROUTINE" -> BuildConfig.DAILY_ROUTINE
     "THEME_STUDIO" -> BuildConfig.THEME_STUDIO
     "DRAWER_STYLES" -> BuildConfig.DRAWER_STYLES
+    "WIDGET_KIT" -> BuildConfig.WIDGET_KIT
     else -> null
 }
 

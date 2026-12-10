@@ -283,7 +283,7 @@ private fun WidgetEditOverlay(
                 FilledTonalIconButton(onClick = onSettings, modifier = Modifier.size(32.dp)) { Icon(Icons.Rounded.Tune, "Choose a list", Modifier.size(18.dp)) }
             }
             if (onStyle != null) {
-                FilledTonalIconButton(onClick = onStyle, modifier = Modifier.size(32.dp)) { Icon(Icons.Rounded.Palette, "Widget style", Modifier.size(18.dp)) }
+                FilledTonalIconButton(onClick = onStyle, modifier = Modifier.size(32.dp)) { Icon(Icons.Rounded.Palette, if (com.ailauncher.BuildConfig.WIDGET_KIT) "Edit widget" else "Widget style", Modifier.size(18.dp)) }
             }
             FilledTonalIconButton(onClick = onDone, modifier = Modifier.size(32.dp)) { Icon(Icons.Rounded.Check, "Done", Modifier.size(18.dp)) }
             if (item.position.page < pageCount - 1) {

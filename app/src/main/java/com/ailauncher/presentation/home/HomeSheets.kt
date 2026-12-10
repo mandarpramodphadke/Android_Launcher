@@ -53,14 +53,18 @@ import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
+import com.ailauncher.BuildConfig
 import com.ailauncher.data.widgets.WidgetProviderEntry
 import com.ailauncher.domain.model.CustomFolder
 import com.ailauncher.domain.model.HomeItem
 import com.ailauncher.domain.model.LauncherWidgetKind
+import com.ailauncher.domain.model.WidgetGroup
 import com.ailauncher.domain.search.FuzzyMatcher
 import com.ailauncher.presentation.components.AppListItem
 import com.ailauncher.presentation.components.FolderIcon
@@ -158,7 +162,26 @@ fun WidgetPickerSheet(
                             modifier = Modifier.padding(top = 12.dp, bottom = 4.dp, start = 4.dp),
                         )
                     }
-                    items(ownWidgets, key = { "launcher-${it.key}" }) { kind ->
+                    // WIDGET_KIT: under their group (Productivity, AI, System, Daily), except in search results.
+                    val rows = if (BuildConfig.WIDGET_KIT && search.text.isBlank()) {
+                        ownWidgets.groupBy { it.group }.entries.sortedBy { it.key.ordinal }
+                            .flatMap { (group, kinds) -> listOf(PickerRow.Group(group)) + kinds.map { PickerRow.Kind(it) } }
+                    } else {
+                        ownWidgets.map { PickerRow.Kind(it) }
+                    }
+                    items(rows, key = { row -> row.key }) { row ->
+                        val kind = when (row) {
+                            is PickerRow.Group -> {
+                                Text(
+                                    row.group.label,
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.padding(top = 8.dp, bottom = 2.dp, start = 8.dp).semantics { heading() },
+                                )
+                                return@items
+                            }
+                            is PickerRow.Kind -> row.kind
+                        }
                         Surface(
                             onClick = {
                                 onPickLauncherWidget(kind)
@@ -297,5 +320,18 @@ fun FolderActionsSheet(
             if (onRemoveFromHome != null) MenuRow(Icons.Rounded.RemoveCircleOutline, "Remove from home screen") { onDismiss(); onRemoveFromHome() }
             MenuRow(Icons.Rounded.Delete, "Delete folder") { onDismiss(); onDelete() }
         }
+    }
+}
+
+/** WIDGET_KIT: a row of the widget picker's own list: a group heading or a widget. */
+private sealed interface PickerRow {
+    val key: String
+
+    data class Group(val group: WidgetGroup) : PickerRow {
+        override val key: String get() = "group-${group.name}"
+    }
+
+    data class Kind(val kind: LauncherWidgetKind) : PickerRow {
+        override val key: String get() = "launcher-${kind.key}"
     }
 }

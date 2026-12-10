@@ -53,8 +53,10 @@ data class AiGlance(
 
 @Composable
 internal fun SystemStatusWidget(glance: SystemGlance?) {
+    val spec = LocalWidgetSpec.current
     BoxWithConstraints(Modifier.fillMaxSize().padding(horizontal = 14.dp, vertical = 8.dp)) {
-        val compact = maxHeight < 96.dp
+        // WIDGET_KIT: Compact chosen (or Auto in one row) shows the numbers in a row.
+        val compact = spec.compact || maxHeight < 96.dp
         if (glance == null) {
             WaitingLine("Reading the phone…")
             return@BoxWithConstraints
@@ -76,9 +78,12 @@ internal fun SystemStatusWidget(glance: SystemGlance?) {
             }
         } else {
             Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.SpaceEvenly) {
-                WidgetTitle(Icons.Rounded.Speed, "System", null)
+                if (spec.header) WidgetTitle(Icons.Rounded.Speed, "System", null)
                 meters.chunked(2).forEach { pair ->
-                    Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) { pair.forEach { MeterView(it, Modifier.weight(1f)) } }
+                    Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) { pair.forEach { MeterView(it, Modifier.weight(1f), bar = spec.showGraphs) } }
+                }
+                if (spec.expanded) {
+                    Text(systemDetails(glance), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 }
             }
         }
@@ -87,28 +92,34 @@ internal fun SystemStatusWidget(glance: SystemGlance?) {
 
 @Composable
 internal fun AiStatusWidget(ai: AiGlance?) {
+    val spec = LocalWidgetSpec.current
     Column(Modifier.fillMaxSize().padding(horizontal = 14.dp, vertical = 8.dp), verticalArrangement = Arrangement.Center) {
         if (ai == null) {
             WaitingLine("No model yet")
             return@Column
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Icon(Icons.Rounded.Memory, null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.primary)
-            Spacer(Modifier.width(8.dp))
+            if (spec.showIcons) {
+                Icon(Icons.Rounded.Memory, null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.primary)
+                Spacer(Modifier.width(8.dp))
+            }
             Text(ai.modelName ?: "AI model", style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
             Dot(ai.level)
             Spacer(Modifier.width(6.dp))
             Text(ai.status, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
         }
-        val details = listOfNotNull(ai.tokensPerSecond?.let { "last reply ${(it * 10).roundToInt() / 10f} tokens/s" }, ai.accelerator).joinToString(" · ")
-        if (details.isNotEmpty()) {
-            Text(details, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 2.dp))
+        val parts = listOfNotNull(ai.tokensPerSecond?.let { "last reply ${(it * 10).roundToInt() / 10f} tokens/s" }, ai.accelerator?.let { if (spec.expanded) "Runs on $it" else it })
+        // WIDGET_KIT Expanded: one detail per line.
+        val details = if (spec.expanded) parts else listOf(parts.joinToString(" · ")).filter { it.isNotEmpty() }
+        details.forEach { line ->
+            Text(line, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 2.dp))
         }
     }
 }
 
 @Composable
 internal fun DeviceHealthWidget(glance: SystemGlance?) {
+    val spec = LocalWidgetSpec.current
     BoxWithConstraints(Modifier.fillMaxSize().padding(horizontal = 14.dp, vertical = 8.dp)) {
         if (glance == null) {
             WaitingLine("Reading the phone…")
@@ -116,9 +127,11 @@ internal fun DeviceHealthWidget(glance: SystemGlance?) {
         }
         val findings = SystemGlanceRules.findings(glance)
         val overall = SystemGlanceRules.overall(glance)
-        val lines = ((maxHeight - 28.dp) / 22.dp).toInt().coerceIn(1, findings.size)
+        val fit = ((maxHeight - if (spec.header) 28.dp else 0.dp) / 22.dp).toInt().coerceIn(1, findings.size)
+        // WIDGET_KIT Compact: the headline and the worst finding.
+        val lines = if (spec.compact) 1 else fit
         Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.Center) {
-            WidgetTitle(
+            if (spec.header) WidgetTitle(
                 Icons.Rounded.MonitorHeart,
                 "Device health",
                 when (overall) {
@@ -142,13 +155,13 @@ internal fun DeviceHealthWidget(glance: SystemGlance?) {
 private data class Meter(val label: String, val value: String, val fraction: Float?, val level: StatusLevel)
 
 @Composable
-private fun MeterView(m: Meter, modifier: Modifier) {
+private fun MeterView(m: Meter, modifier: Modifier, bar: Boolean = true) {
     Column(modifier) {
         Row(verticalAlignment = Alignment.Bottom) {
             Text(m.label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
             Text(m.value, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold, maxLines = 1)
         }
-        LinearProgressIndicator(
+        if (bar) LinearProgressIndicator(
             progress = { (m.fraction ?: 0f).coerceIn(0f, 1f) },
             color = StatusColors.of(m.level),
             trackColor = MaterialTheme.colorScheme.surfaceContainerHighest,
@@ -169,8 +182,10 @@ private fun CompactMeter(m: Meter) {
 @Composable
 private fun WidgetTitle(icon: ImageVector, title: String, trailing: String?, level: StatusLevel? = null) {
     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().height(24.dp)) {
-        Icon(icon, null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.primary)
-        Spacer(Modifier.width(8.dp))
+        if (LocalWidgetSpec.current.showIcons) {
+            Icon(icon, null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.primary)
+            Spacer(Modifier.width(8.dp))
+        }
         Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
         level?.let {
             Dot(it)

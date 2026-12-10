@@ -38,6 +38,8 @@ import com.ailauncher.domain.home.DropAction
 import com.ailauncher.domain.home.FolderNaming
 import com.ailauncher.domain.home.GridSpec
 import com.ailauncher.domain.home.HomeGridPlanner
+import com.ailauncher.domain.home.WidgetApplyScope
+import com.ailauncher.domain.home.WidgetStyling
 import com.ailauncher.domain.model.AppInfo
 import com.ailauncher.domain.model.AssistantProfile
 import com.ailauncher.domain.model.BatteryGlance
@@ -295,7 +297,11 @@ class HomeViewModel @Inject constructor(
             badges = if (settings.notificationDigestEnabled && settings.notificationBadges) ctx.badges else emptyMap(),
             glance = ctx.glance,
             settings = settings,
-            widgetData = ctx.widgetData,
+            widgetData = if (BuildConfig.WIDGET_KIT) {
+                ctx.widgetData.copy(upcoming = ctx.upcoming, glance = ctx.glance, assistantName = settings.assistant.name.ifBlank { "AI" })
+            } else {
+                ctx.widgetData
+            },
             battery = ctx.battery,
             contextApps = routine?.takeIf { BuildConfig.SMART_ROUTINES && it.untilMillis > now.toInstant().toEpochMilli() }?.let { r ->
                 visible.filter { it.category == r.category }.distinctBy { it.packageName }
@@ -320,7 +326,7 @@ class HomeViewModel @Inject constructor(
             val parts = if (settings.minimalMode) emptySet() else settings.visibleHomeParts(BuildConfig.DRAWER_STYLES)
             val line = HomePart.STATUS_LINE in parts
             DashboardNeeds(
-                system = line || HomePart.SYSTEM_READOUT in parts || LauncherWidgetKind.SYSTEM_STATUS in kinds || LauncherWidgetKind.DEVICE_HEALTH in kinds,
+                system = line || HomePart.SYSTEM_READOUT in parts || kinds.any { it.readsSystem && (!it.kit || BuildConfig.WIDGET_KIT) },
                 ai = line || LauncherWidgetKind.AI_STATUS in kinds,
             )
         }
@@ -343,7 +349,11 @@ class HomeViewModel @Inject constructor(
      * only while one is shown (and the home screen is visible); moves with the minute clock.
      */
     val dayRoutine: StateFlow<DayView?> = combine(homeLayout.items, settingsRepository.launcherSettings) { items, settings ->
-        val widget = items.any { (it.content as? HomeItemContent.LauncherWidget)?.config?.kind == LauncherWidgetKind.DAY_ROUTINE }
+        val widget = items.any {
+            val kind = (it.content as? HomeItemContent.LauncherWidget)?.config?.kind
+            // WIDGET_KIT: Up next shows the routine's step too.
+            kind == LauncherWidgetKind.DAY_ROUTINE || (BuildConfig.WIDGET_KIT && kind == LauncherWidgetKind.UP_NEXT)
+        }
         // DRAWER_STYLES: the Today part under the clock shows the routine's step too.
         val agenda = BuildConfig.TECH_UI && !settings.minimalMode && HomePart.AGENDA in settings.visibleHomeParts(BuildConfig.DRAWER_STYLES)
         BuildConfig.DAILY_ROUTINE && (widget || agenda)
@@ -669,10 +679,13 @@ class HomeViewModel @Inject constructor(
     }
 
     /** WIDGET_STYLES: [style] for this launcher widget, or for every launcher widget with [all]. */
-    fun setWidgetStyle(item: HomeItem, style: WidgetStyle, all: Boolean) {
+    fun setWidgetStyle(item: HomeItem, style: WidgetStyle, all: Boolean) =
+        setWidgetStyle(item, style, if (all) WidgetApplyScope.ALL else WidgetApplyScope.THIS)
+
+    /** WIDGET_KIT: [style] for this launcher widget, the widgets of its group, or all of them. */
+    fun setWidgetStyle(item: HomeItem, style: WidgetStyle, scope: WidgetApplyScope) {
         viewModelScope.launch {
-            val targets = if (all) uiState.value.homeItems else listOf(item)
-            targets.forEach { target ->
+            WidgetStyling.targets(uiState.value.homeItems, item, scope).forEach { target ->
                 val config = (target.content as? HomeItemContent.LauncherWidget)?.config ?: return@forEach
                 homeLayout.setLauncherWidgetConfig(target.id, config.copy(style = style))
             }

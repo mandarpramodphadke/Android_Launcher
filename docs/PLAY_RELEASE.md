@@ -52,9 +52,16 @@ Google Play doesn't allow, such as all-files access, stay in the full version.
 | 1.17 | Widget styles (corners; theme, glass, colour or no background) and the routine widget as a timeline | `WIDGET_STYLES` | Full only: waiting for a phone test |
 | 1.18 | Design tokens; Liquid Glass and Studio themes, light versions of Cyber Minimal and System Terminal; theme editor with presets and live preview | `THEME_STUDIO` | Full only: waiting for a phone test (the Cyber Minimal and System Terminal looks need `TECH_UI` too) |
 | 1.19 | Productivity and Technical home layouts (Today, System readout), layout sketches; six app drawer styles, Drawer style page with live preview, drawer order | `DRAWER_STYLES` | Full only: waiting for a phone test (the layouts need `TECH_UI`, Today's routine needs `DAILY_ROUTINE`) |
+| 1.20 | Clock, Battery, Ask AI and Up next widgets; Minimal to Expanded densities that follow the widget's size; widget editor with previews, border, padding, text size, accent, show title/icons/graphs, apply to the group or all | `WIDGET_KIT` | Full only: waiting for a phone test (Battery also needs `TECH_UI`) |
 
 Policy check for 1.17: no new permission and no new data. Widget styles are stored with each
 widget on the phone (and in exported profiles, as part of the home screen).
+
+Policy check for 1.20: no new permission, no network use and no new data. The Battery widget
+uses the readings the System status widget already takes (battery level, charging, temperature,
+health, thermal state, battery saver), only while the home screen shows. Up next and Clock use the
+routine, planner, to-dos and next alarm the home screen already shows. Ask AI opens the on-device
+assistant. Widget looks are stored with each widget on the phone and in exported profiles.
 
 Policy check for 1.19: no new permission, no network use and no new data. Most used, recently
 used and new apps come from the launch counts and install dates the launcher already keeps on the

@@ -99,6 +99,13 @@ passwords or keys, and whether onboarding was done.
 `app` is the activity (`package/activity`). A folder item refers to a folder by name. `apps` lists
 only apps with a change (renamed, hidden or in the dock).
 
+`widget` is the launcher widget as the home screen stores it: its kind, then its look after `~`
+(1.17 and 1.20), then its to-do list after `:`, for example
+`up_next~b=GLASS,d=EXPANDED,e=ACCENT,a=14B8A6`. Only options that differ from the default are
+written, and a version that doesn't know an option skips it. A version before 1.20 leaves out
+the widgets it doesn't know (Clock, Battery, Ask AI, Up next); from 1.20, a version without the
+widget kit (the Play version for now) keeps them and shows "… isn't in this version".
+
 ### `ai_memories`
 
 ```json

@@ -58,6 +58,8 @@ internal fun agendaItems(
     now: ZonedDateTime,
     use24Hour: Boolean,
     locale: Locale = Locale.getDefault(),
+    /** WIDGET_KIT: also the routine step after the current one, and the routine's progress (Expanded Up next). */
+    detailed: Boolean = false,
 ): List<AgendaItem> {
     val format = DateTimeFormatter.ofPattern(if (use24Hour) "HH:mm" else "h:mm a", locale)
     // A step that ends at midnight ends at minute 1440: shown as 00:00, not 23:00.
@@ -71,8 +73,10 @@ internal fun agendaItems(
                     AgendaItem("Now", if (current.step.durationMinutes > 0) "${current.step.title} · until ${time(current.step.endMinutes)}" else current.step.title, AgendaTarget.ROUTINE),
                 )
                 next != null -> add(AgendaItem("Next", "${next.step.title} · ${time(next.step.startMinutes)}", AgendaTarget.ROUTINE))
-                day.total > 0 && day.done == day.total -> add(AgendaItem("Routine", "All ${day.total} steps done", AgendaTarget.ROUTINE))
+                day.total > 0 && day.done == day.total -> add(AgendaItem("Routine", if (day.total == 1) "1 step done" else "All ${day.total} steps done", AgendaTarget.ROUTINE))
             }
+            if (detailed && current != null && next != null) add(AgendaItem("Next", "${next.step.title} · ${time(next.step.startMinutes)}", AgendaTarget.ROUTINE))
+            if (detailed && day.total > 0 && day.done < day.total) add(AgendaItem("Routine", "${day.done} of ${day.total} steps done", AgendaTarget.ROUTINE))
         }
         nextBlock?.let { add(AgendaItem("Plan", "${it.title} · ${time(it.startMinutes)}", AgendaTarget.PLANNER)) }
         upcoming?.takeIf { it.triggerAtMillis >= now.toInstant().toEpochMilli() }?.let { event ->

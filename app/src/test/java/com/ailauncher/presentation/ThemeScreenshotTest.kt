@@ -121,8 +121,12 @@ import com.ailauncher.domain.model.ToolStatus
 import com.ailauncher.domain.model.TypeStyle
 import com.ailauncher.domain.model.UpcomingEvent
 import com.ailauncher.domain.model.WidgetBackground
+import com.ailauncher.domain.model.WidgetBorder
+import com.ailauncher.domain.model.WidgetDensity
+import com.ailauncher.domain.model.WidgetPadding
 import com.ailauncher.domain.model.WidgetShape
 import com.ailauncher.domain.model.WidgetStyle
+import com.ailauncher.domain.model.WidgetTextSize
 import com.ailauncher.domain.search.QuickAnswers
 import com.ailauncher.domain.search.SettingsShortcuts
 import com.ailauncher.domain.system.ModelAdvice
@@ -155,6 +159,7 @@ import com.ailauncher.presentation.home.HomeContent
 import com.ailauncher.presentation.home.HomeUiState
 import com.ailauncher.presentation.home.InstantResults
 import com.ailauncher.presentation.home.LauncherWidgetData
+import com.ailauncher.presentation.home.WidgetEditor
 import com.ailauncher.presentation.hub.FeatureHubContent
 import com.ailauncher.presentation.lab.AndroidLabContent
 import com.ailauncher.presentation.lab.AppInspectorActions
@@ -545,6 +550,44 @@ class ThemeScreenshotTest {
                 })
                 add(Shot("settings-home-layouts-graphite") { LayoutPreviews(settings(AppTheme.GRAPHITE)) })
             }
+            // 1.20 (full version): the widget kit, densities and the widget editor.
+            if (BuildConfig.WIDGET_KIT) {
+                add(Shot("home-widget-kit-material-you") {
+                    Home(settings(AppTheme.MATERIAL_YOU, ThemeMode.DARK), DarkWallpaper, WallpaperTint.Light, items = KitPageOne, data = KitData)
+                })
+                add(Shot("home-widget-kit-page-two-classic-light") {
+                    Home(settings(AppTheme.CLASSIC, ThemeMode.LIGHT), LightWallpaper, WallpaperTint.Dark, page = 1, items = KitPageTwo, data = KitData)
+                })
+                add(Shot("home-widget-densities-up-next-cyber-tech") {
+                    Home(settings(AppTheme.CYBER_TECH), DarkWallpaper, WallpaperTint.Light, page = 1, items = densities(LauncherWidgetKind.UP_NEXT), data = KitData)
+                })
+                add(Shot("home-widget-densities-system-terminal") {
+                    Home(settings(AppTheme.TERMINAL), DarkWallpaper, WallpaperTint.Light, page = 1, items = densities(LauncherWidgetKind.SYSTEM_STATUS), data = KitData)
+                })
+                add(Shot("home-widget-kit-styled-liquid-glass") {
+                    Home(settings(AppTheme.LIQUID_GLASS, ThemeMode.DARK), DarkWallpaper, WallpaperTint.Light, items = KitStyled, data = KitData)
+                })
+                add(Shot("widget-editor-up-next-material-you-dark") {
+                    WidgetEditorPage(settings(AppTheme.MATERIAL_YOU, ThemeMode.DARK), LauncherWidgetConfig(LauncherWidgetKind.UP_NEXT, style = WidgetStyle(background = WidgetBackground.GLASS)))
+                })
+                add(Shot("widget-editor-battery-colour-classic-light") {
+                    WidgetEditorPage(
+                        settings(AppTheme.CLASSIC, ThemeMode.LIGHT),
+                        LauncherWidgetConfig(
+                            LauncherWidgetKind.BATTERY,
+                            style = WidgetStyle(
+                                WidgetShape.SOFT,
+                                WidgetBackground.COLOR,
+                                0x1E3A5F,
+                                95,
+                                border = WidgetBorder.ACCENT,
+                                textSize = WidgetTextSize.LARGE,
+                                accent = 0xF59E0B,
+                            ),
+                        ),
+                    )
+                })
+            }
             add(Shot("settings-theme-picker-light") { Picker(settings(AppTheme.COLORFUL, ThemeMode.LIGHT)) })
             add(Shot("settings-theme-picker-dark") { Picker(settings(AppTheme.NEON, ThemeMode.DARK)) })
         }
@@ -651,6 +694,14 @@ class ThemeScreenshotTest {
                     callbacks = DrawerCallbacks(),
                 )
             }
+        }
+    }
+
+    /** WIDGET_KIT (1.20): the widget editor, as its full-screen dialog shows it. */
+    @Composable
+    private fun WidgetEditorPage(settings: LauncherSettings, config: LauncherWidgetConfig) {
+        AiLauncherTheme(settings) {
+            WidgetEditor(config, KitData, Now, use24Hour = false, tint = WallpaperTint.Light, onApply = { _, _ -> }, onDismiss = {})
         }
     }
 
@@ -1118,6 +1169,56 @@ class ThemeScreenshotTest {
                 createdAt = id,
                 completedAt = if (done) Now.minusMinutes(2).toInstant().toEpochMilli() else null,
             )
+
+        /** WIDGET_KIT (1.20): a launcher widget of [kind] at [x], [y] on [page]. */
+        fun kitWidget(id: Long, kind: LauncherWidgetKind, page: Int, x: Int, y: Int, w: Int, h: Int, style: WidgetStyle = WidgetStyle()) =
+            HomeItem(id, GridPosition(page, x, y, w, h), HomeItemContent.LauncherWidget(LauncherWidgetConfig(kind, style = style)))
+
+        /** Ask AI and Up next under the clock. */
+        val KitPageOne by lazy {
+            listOf(
+                kitWidget(1, LauncherWidgetKind.ASK_AI, 0, 0, 2, 4, 1),
+                kitWidget(2, LauncherWidgetKind.UP_NEXT, 0, 0, 3, 4, 2),
+            )
+        }
+
+        /** A full page: Clock, Battery beside Today, System status with an accent, device health. */
+        val KitPageTwo by lazy {
+            listOf(
+                kitWidget(1, LauncherWidgetKind.CLOCK, 1, 0, 0, 4, 1),
+                kitWidget(2, LauncherWidgetKind.BATTERY, 1, 0, 1, 2, 1),
+                kitWidget(3, LauncherWidgetKind.TODAY, 1, 2, 1, 2, 1),
+                kitWidget(4, LauncherWidgetKind.SYSTEM_STATUS, 1, 0, 2, 4, 2, WidgetStyle(border = WidgetBorder.HAIRLINE, accent = 0x14B8A6)),
+                kitWidget(5, LauncherWidgetKind.DEVICE_HEALTH, 1, 0, 4, 4, 1),
+            )
+        }
+
+        /** Ask AI and Up next in glass, with an accent border, large text and roomy padding. */
+        val KitStyled by lazy {
+            val glass = WidgetStyle(WidgetShape.SOFT, WidgetBackground.GLASS, border = WidgetBorder.ACCENT, accent = 0xA855F7)
+            listOf(
+                kitWidget(1, LauncherWidgetKind.ASK_AI, 0, 0, 2, 4, 1, glass.copy(textSize = WidgetTextSize.LARGE)),
+                kitWidget(2, LauncherWidgetKind.UP_NEXT, 0, 0, 3, 4, 2, glass.copy(padding = WidgetPadding.ROOMY, showIcons = false)),
+            )
+        }
+
+        /** [kind] as Minimal and Compact in one row each, and Expanded in three rows. */
+        fun densities(kind: LauncherWidgetKind) = listOf(
+            kitWidget(1, kind, 1, 0, 0, 4, 1, WidgetStyle(density = WidgetDensity.MINIMAL)),
+            kitWidget(2, kind, 1, 0, 1, 4, 1, WidgetStyle(density = WidgetDensity.COMPACT)),
+            kitWidget(3, kind, 1, 0, 2, 4, 3, WidgetStyle(density = WidgetDensity.EXPANDED)),
+        )
+
+        val KitData by lazy {
+            WidgetData.copy(
+                system = TechFixture.glance,
+                ai = TechFixture.ai,
+                routine = DayRoutineFixture.todayView,
+                upcoming = UpcomingEvent(UpcomingEvent.Kind.ALARM, "Gym", Now.plusHours(21).toInstant().toEpochMilli()),
+                glance = Glance(openTodos = 3, urgentTodos = 1, nextBlock = PlannerBlock(1, Now.toLocalDate(), 10 * 60, 90, "Deep work", null, false)),
+                assistantName = "Aura",
+            )
+        }
 
         val WidgetData = LauncherWidgetData(
             todos = listOf(

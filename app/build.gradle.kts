@@ -62,8 +62,8 @@ android {
         applicationId = "com.ailauncher"
         minSdk = libs.versions.minSdk.get().toInt()
         targetSdk = libs.versions.targetSdk.get().toInt()
-        versionCode = 22
-        versionName = "1.19.0"
+        versionCode = 23
+        versionName = "1.20.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables.useSupportLibrary = true
@@ -138,6 +138,10 @@ android {
     // off each day, with a contribution grid, streaks, a home widget and optional step reminders).
     // 1.17: WIDGET_STYLES (launcher widgets: rounded, slightly rounded or square; theme, glass,
     // any colour or no background) and the daily routine widget drawn as a timeline.
+    // 1.18: THEME_STUDIO (design tokens, signature themes, live theme editor).
+    // 1.19: DRAWER_STYLES (app drawer styles: list, grid, categories, compact; home layouts).
+    // 1.20: WIDGET_KIT (Clock, Battery, Ask AI and Up next widgets; Minimal to Expanded densities
+    // that adapt to the widget's size; the full widget editor with previews at several sizes).
     flavorDimensions += "distribution"
     productFlavors {
         create("full") {
@@ -171,8 +175,9 @@ android {
             buildConfigField("boolean", "TECH_UI", "true")
             buildConfigField("boolean", "DAILY_ROUTINE", "true")
             buildConfigField("boolean", "WIDGET_STYLES", "true")
-        buildConfigField("boolean", "THEME_STUDIO", "true")
-        buildConfigField("boolean", "DRAWER_STYLES", "true")
+            buildConfigField("boolean", "THEME_STUDIO", "true")
+            buildConfigField("boolean", "DRAWER_STYLES", "true")
+            buildConfigField("boolean", "WIDGET_KIT", "true")
         }
         create("play") {
             dimension = "distribution"
@@ -207,8 +212,9 @@ android {
             buildConfigField("boolean", "TECH_UI", "false")
             buildConfigField("boolean", "DAILY_ROUTINE", "false")
             buildConfigField("boolean", "WIDGET_STYLES", "false")
-        buildConfigField("boolean", "THEME_STUDIO", "false")
-        buildConfigField("boolean", "DRAWER_STYLES", "false")
+            buildConfigField("boolean", "THEME_STUDIO", "false")
+            buildConfigField("boolean", "DRAWER_STYLES", "false")
+            buildConfigField("boolean", "WIDGET_KIT", "false")
         }
     }
 

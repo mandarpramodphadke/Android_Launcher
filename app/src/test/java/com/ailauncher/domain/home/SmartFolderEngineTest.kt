@@ -142,7 +142,9 @@ class SmartFolderEngineTest {
         assertThat(LauncherWidgetConfig.decode(plain.encode())).isEqualTo(plain)
         assertThat(LauncherWidgetConfig.decode(withList.encode())).isEqualTo(withList)
         assertThat(LauncherWidgetConfig.decode("todo_list:")).isEqualTo(LauncherWidgetConfig(LauncherWidgetKind.TODO_LIST))
-        assertThat(LauncherWidgetConfig.decode("clock")).isNull()
+        // An unknown kind (from a later version) is skipped; "clock" became a widget in 1.20.
+        assertThat(LauncherWidgetConfig.decode("no_such_widget")).isNull()
+        assertThat(LauncherWidgetConfig.decode("clock")).isEqualTo(LauncherWidgetConfig(LauncherWidgetKind.CLOCK))
         assertThat(LauncherWidgetConfig.decode(null)).isNull()
     }
 }

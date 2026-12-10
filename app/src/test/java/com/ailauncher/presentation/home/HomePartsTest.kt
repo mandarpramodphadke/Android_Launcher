@@ -77,6 +77,23 @@ class HomePartsTest {
     }
 
     @Test
+    fun theExpandedUpNextAlsoShowsTheNextStepAndTheRoutinesProgress() {
+        val routine = day(
+            RoutineStep(title = "Wake up", startMinutes = 7 * 60) to StepState.DONE,
+            RoutineStep(title = "Gym", startMinutes = 8 * 60 + 30, durationMinutes = 60) to StepState.NOW,
+            RoutineStep(title = "Work", startMinutes = 10 * 60) to StepState.NEXT,
+        )
+        val detailed = agendaItems(routine, null, null, 2, 0, now, true, Locale.US, detailed = true)
+        assertThat(detailed.map { it.label }).containsExactly("Now", "Next", "Routine", "To-dos").inOrder()
+        assertThat(detailed[1].text).isEqualTo("Work · 10:00")
+        assertThat(detailed[2].text).isEqualTo("1 of 3 steps done")
+        // Not detailed: as before. A finished day doesn't repeat its count.
+        assertThat(agenda(routine, open = 2).map { it.label }).containsExactly("Now", "To-dos").inOrder()
+        val done = day(RoutineStep(title = "Wake up", startMinutes = 7 * 60) to StepState.DONE)
+        assertThat(agendaItems(done, null, null, 0, 0, now, true, Locale.US, detailed = true).single().text).isEqualTo("1 step done")
+    }
+
+    @Test
     fun laterRemindersSayTheDayAndPastOnesAreLeftOut() {
         val tomorrow = UpcomingEvent(UpcomingEvent.Kind.REMINDER, "Dentist", now.plusDays(1).withHour(8).toInstant().toEpochMilli())
         assertThat(agenda(upcoming = tomorrow).single()).isEqualTo(AgendaItem("Reminder", "Dentist · tomorrow 08:00", AgendaTarget.CLOCK))
