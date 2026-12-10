@@ -105,11 +105,36 @@ import kotlin.math.roundToInt
  * THEME_STUDIO (1.18): the theme editor. A live preview of the home screen and of an app screen
  * sits above the controls; nothing changes until Apply.
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ThemeStudioScreen(onBack: () -> Unit, viewModel: ThemeStudioViewModel = hiltViewModel()) {
     val loaded by viewModel.state.collectAsStateWithLifecycle()
     val ui = loaded ?: return
+    ThemeStudioContent(
+        ui,
+        ThemeStudioActions(
+            edit = viewModel::edit,
+            usePreset = viewModel::usePreset,
+            reset = viewModel::resetLook,
+            discard = viewModel::discard,
+            apply = viewModel::apply,
+            back = onBack,
+        ),
+    )
+}
+
+/** What the editor can do; the defaults do nothing (previews and screenshots). */
+data class ThemeStudioActions(
+    val edit: ((ThemeDraft) -> ThemeDraft) -> Unit = {},
+    val usePreset: (ThemePreset) -> Unit = {},
+    val reset: () -> Unit = {},
+    val discard: () -> Unit = {},
+    val apply: () -> Unit = {},
+    val back: () -> Unit = {},
+)
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun ThemeStudioContent(ui: ThemeStudioUiState, actions: ThemeStudioActions) {
     var confirmLeave by remember { mutableStateOf(false) }
     BackHandler(enabled = ui.changed) { confirmLeave = true }
     Scaffold(
@@ -117,20 +142,20 @@ fun ThemeStudioScreen(onBack: () -> Unit, viewModel: ThemeStudioViewModel = hilt
             TopAppBar(
                 title = { Text("Theme editor") },
                 navigationIcon = {
-                    IconButton(onClick = { if (ui.changed) confirmLeave = true else onBack() }) {
+                    IconButton(onClick = { if (ui.changed) confirmLeave = true else actions.back() }) {
                         Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back")
                     }
                 },
-                actions = { TextButton(onClick = viewModel::resetLook) { Text("Reset look") } },
+                actions = { TextButton(onClick = actions.reset) { Text("Reset look") } },
             )
         },
-        bottomBar = { ApplyBar(ui.changed, onDiscard = viewModel::discard, onApply = viewModel::apply) },
+        bottomBar = { ApplyBar(ui.changed, onDiscard = actions.discard, onApply = actions.apply) },
     ) { padding ->
         BoxWithConstraints(Modifier.fillMaxSize().padding(padding)) {
             val previewHeight = (maxHeight * 0.36f).coerceIn(190.dp, 290.dp)
             Column(Modifier.fillMaxSize()) {
                 ThemeLivePreview(ui.preview, Modifier.height(previewHeight).padding(horizontal = 16.dp, vertical = 8.dp))
-                ThemeControls(ui.draft, viewModel, Modifier.weight(1f))
+                ThemeControls(ui.draft, actions, Modifier.weight(1f))
             }
         }
     }
@@ -142,15 +167,15 @@ fun ThemeStudioScreen(onBack: () -> Unit, viewModel: ThemeStudioViewModel = hilt
             confirmButton = {
                 TextButton(onClick = {
                     confirmLeave = false
-                    viewModel.apply()
-                    onBack()
+                    actions.apply()
+                    actions.back()
                 }) { Text("Apply") }
             },
             dismissButton = {
                 TextButton(onClick = {
                     confirmLeave = false
-                    viewModel.discard()
-                    onBack()
+                    actions.discard()
+                    actions.back()
                 }) { Text("Discard") }
             },
         )
@@ -276,13 +301,13 @@ private fun iconShapeFor(shape: IconShape): Shape = when (shape) {
 // ------------------------------------------------------------------------------ controls //
 
 @Composable
-private fun ThemeControls(draft: ThemeDraft, viewModel: ThemeStudioViewModel, modifier: Modifier) {
-    val edit = viewModel::edit
+private fun ThemeControls(draft: ThemeDraft, actions: ThemeStudioActions, modifier: Modifier) {
+    val edit = actions.edit
     val studio = draft.studio
     val own = draft.theme.look
     fun setStudio(change: (ThemeStudio) -> ThemeStudio) = edit { it.copy(studio = change(it.studio)) }
     LazyColumn(modifier.fillMaxWidth(), contentPadding = PaddingValues(bottom = 24.dp)) {
-        item(key = "presets") { PresetRow(draft, viewModel::usePreset) }
+        item(key = "presets") { PresetRow(draft, actions.usePreset) }
         item(key = "theme") { ThemePicker(selected = draft.theme, mode = draft.mode) { theme -> edit { it.copy(theme = theme) } } }
         item(key = "mode") {
             ChoiceRow(
@@ -411,7 +436,7 @@ private fun PresetCard(preset: ThemePreset, chosen: Boolean, mode: ThemeMode, on
         Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             listOf(primary, base.secondary, base.tertiary).forEach { Box(Modifier.size(14.dp).background(it, CircleShape)) }
         }
-        Text(preset.name, style = MaterialTheme.typography.labelLarge, color = base.onSurface, maxLines = 1)
+        Text(preset.name, style = MaterialTheme.typography.labelLarge, color = base.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
         Text(preset.description, style = MaterialTheme.typography.labelSmall, color = base.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
     }
 }

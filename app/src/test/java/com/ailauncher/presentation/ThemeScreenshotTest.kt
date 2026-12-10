@@ -56,8 +56,10 @@ import com.ailauncher.domain.model.AppInfo
 import com.ailauncher.domain.model.AppTheme
 import com.ailauncher.domain.model.AssistantProfile
 import com.ailauncher.domain.model.AssistantTone
+import com.ailauncher.domain.model.BackgroundStyle
 import com.ailauncher.domain.model.BatteryGlance
 import com.ailauncher.domain.model.CalendarFeed
+import com.ailauncher.domain.model.CardStyle
 import com.ailauncher.domain.model.CategorizationProgress
 import com.ailauncher.domain.model.CategorySource
 import com.ailauncher.domain.model.ChatBackground
@@ -66,6 +68,7 @@ import com.ailauncher.domain.model.ChatRole
 import com.ailauncher.domain.model.ClockFace
 import com.ailauncher.domain.model.ClockFont
 import com.ailauncher.domain.model.ContactMatch
+import com.ailauncher.domain.model.CornerStyle
 import com.ailauncher.domain.model.CustomFolder
 import com.ailauncher.domain.model.DeviceCalendar
 import com.ailauncher.domain.model.DockEntry
@@ -101,11 +104,15 @@ import com.ailauncher.domain.model.SmartPill
 import com.ailauncher.domain.model.StorageBreakdown
 import com.ailauncher.domain.model.StorageCategory
 import com.ailauncher.domain.model.StorageCategoryUsage
+import com.ailauncher.domain.model.ThemeDraft
 import com.ailauncher.domain.model.ThemeMode
+import com.ailauncher.domain.model.ThemePreset
+import com.ailauncher.domain.model.ThemeStudio
 import com.ailauncher.domain.model.TodoItem
 import com.ailauncher.domain.model.TodoPriority
 import com.ailauncher.domain.model.ToolInvocation
 import com.ailauncher.domain.model.ToolStatus
+import com.ailauncher.domain.model.TypeStyle
 import com.ailauncher.domain.model.UpcomingEvent
 import com.ailauncher.domain.model.WidgetBackground
 import com.ailauncher.domain.model.WidgetShape
@@ -166,6 +173,9 @@ import com.ailauncher.presentation.settings.ActionSetting
 import com.ailauncher.presentation.settings.SectionTitle
 import com.ailauncher.presentation.settings.SwitchSetting
 import com.ailauncher.presentation.settings.ThemePicker
+import com.ailauncher.presentation.settings.ThemeStudioActions
+import com.ailauncher.presentation.settings.ThemeStudioContent
+import com.ailauncher.presentation.settings.ThemeStudioUiState
 import com.ailauncher.presentation.settings.digestOnSubtitle
 import com.ailauncher.presentation.settings.notificationControlSettings
 import com.ailauncher.presentation.system.DashboardActions
@@ -477,6 +487,27 @@ class ThemeScreenshotTest {
                 add(Shot("settings-notifications-paused-classic-light") {
                     NotificationControls(settings(AppTheme.CLASSIC, ThemeMode.LIGHT).copy(digestRetentionHours = 6, digestPaused = true))
                 })
+            }
+            // 1.18 (full version): the four signature looks and the theme editor.
+            if (BuildConfig.THEME_STUDIO) {
+                listOf(AppTheme.CYBER_TECH, AppTheme.LIQUID_GLASS, AppTheme.STUDIO, AppTheme.TERMINAL).forEach { theme ->
+                    listOf(ThemeMode.DARK, ThemeMode.LIGHT).forEach { mode ->
+                        val name = "studio-${theme.slug}-${mode.name.lowercase()}"
+                        add(Shot("$name-dashboard") { OnWallpaper(if (mode == ThemeMode.DARK) DarkWallpaper else LightWallpaper) { DashboardList(settings(theme, mode), 0) } })
+                        add(Shot("$name-routine") { OnWallpaper(if (mode == ThemeMode.DARK) DarkWallpaper else LightWallpaper) { Routine(settings(theme, mode)) } })
+                    }
+                }
+                add(Shot("studio-custom-accent-deep-sharp") {
+                    DashboardList(
+                        settings(AppTheme.GRAPHITE, ThemeMode.DARK).copy(
+                            studio = ThemeStudio(accent = 0xF97316, background = BackgroundStyle.DEEP, corners = CornerStyle.SHARP, cards = CardStyle.OUTLINED, type = TypeStyle.TECHNICAL),
+                        ),
+                        0,
+                    )
+                })
+                add(Shot("theme-editor-studio-light") { Editor(settings(AppTheme.STUDIO, ThemeMode.LIGHT), ThemePreset.byId("liquid_glass")) })
+                add(Shot("theme-editor-cyber-dark") { Editor(settings(AppTheme.CYBER_TECH, ThemeMode.DARK), null) })
+                add(Shot("home-liquid-glass-light-wallpaper") { Home(settings(AppTheme.LIQUID_GLASS, ThemeMode.LIGHT), LightWallpaper, WallpaperTint.Dark) })
             }
             add(Shot("settings-theme-picker-light") { Picker(settings(AppTheme.COLORFUL, ThemeMode.LIGHT)) })
             add(Shot("settings-theme-picker-dark") { Picker(settings(AppTheme.NEON, ThemeMode.DARK)) })
@@ -834,6 +865,26 @@ class ThemeScreenshotTest {
                     item { ActionSetting("Clear digest now", null) {} }
                 }
             }
+        }
+    }
+
+    /** A wallpaper behind a screen, so Liquid Glass has something to show through. */
+    @Composable
+    private fun OnWallpaper(wallpaper: Brush, content: @Composable () -> Unit) {
+        Box(Modifier.fillMaxSize().background(wallpaper)) { content() }
+    }
+
+    @Composable
+    private fun Routine(settings: LauncherSettings) {
+        Lab(settings) { DayRoutineContent(DayRoutineFixture.ui, DayRoutineTab.HISTORY, it, DayRoutineActions()) }
+    }
+
+    /** The theme editor with [draftPreset] tried on top of [settings] (null: nothing changed yet). */
+    @Composable
+    private fun Editor(settings: LauncherSettings, draftPreset: ThemePreset?) {
+        val draft = ThemeDraft.from(settings).let { if (draftPreset != null) it.with(draftPreset) else it }
+        AiLauncherTheme(settings) {
+            ThemeStudioContent(ThemeStudioUiState(settings, draft), ThemeStudioActions())
         }
     }
 
