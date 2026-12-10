@@ -1,4 +1,4 @@
-# Design system (1.15 to 1.18)
+# Design system (1.15 to 1.19)
 
 AI Launcher 1.15 (full version first, flag `TECH_UI`) adds technical themes, home layouts,
 dashboard widgets, quick controls, the Feature Hub and a four-step onboarding, built on a small
@@ -67,10 +67,12 @@ Settings ▸ Home screen & gestures ▸ Home layout:
 | --- | --- |
 | Standard | Reminders and suggestions; page dots; swipe-up hint (as before) |
 | Dashboard | Adds a live status line: battery, memory, free space and the AI model |
-| Focus | A larger clock and nothing else above the apps |
+| Minimal (was Focus) | A larger clock and nothing else above the apps |
+| Productivity (1.19) | Today: the routine's step now or next, the next plan block, alarm or reminder, open to-dos |
+| Technical (1.19) | System readout: processor, memory, battery and storage as small monospace bars |
 
-Each part (reminders and suggestions, status line, page dots, swipe-up hint) can then be switched
-on or off; picking a layout again resets them. Stored as `homeLayout` and `homeParts` in
+Each part (reminders and suggestions, status line, page dots, swipe-up hint, and from 1.19 Today
+and System readout) can then be switched on or off; picking a layout again resets them. Stored as `homeLayout` and `homeParts` in
 DataStore, and in the profile's Home screen category.
 
 ## Dashboard widgets
@@ -215,3 +217,57 @@ the Appearance category ([PROFILE_FORMAT.md](PROFILE_FORMAT.md)).
 wallpaper and the routine history; a custom accent with a deep background and sharp corners; the
 editor in Studio (with the Liquid Glass preset picked) and in Cyber Minimal; and the Liquid Glass
 home screen on a light wallpaper.
+
+## Home layouts and drawer styles (1.19)
+
+Full version first (flag `DRAWER_STYLES`). Without the flag the Productivity and Technical layouts
+and their parts are not offered, and a profile that names them shows Standard
+(`LauncherSettings.homeLayoutIn` and `visibleHomeParts(extended)`).
+
+### Home layouts
+
+- The layout choice shows a sketch of the chosen layout (`HomeLayoutPreview`): clock size, the
+  parts under the clock, two rows of icons, page dots, the hint and the dock. With more than three
+  layouts the choice is a row of chips instead of segments; onboarding uses the same control.
+- **Today** (`AgendaStrip`): a row of chips, most immediate first. The routine's step now ("until"
+  its end) or next, or "All N steps done"; the next planner block; the next alarm or reminder
+  ("tomorrow" or the weekday when it isn't today); open and urgent to-dos. With nothing planned it
+  says so and opens the planner. The daily routine is only read when it is on and the part shows.
+- **System readout** (`SystemReadout`): CPU, RAM, BAT (+ while charging) and DISK with 3 dp bars,
+  "—" for what Android doesn't report. One description for TalkBack. It uses the dashboard
+  widgets' readings (every 5 seconds, only while the home screen shows).
+- Productivity and Technical use a 64 sp clock so the parts fit above the first row of icons.
+
+### Drawer styles
+
+| Style | Shows | Columns | Tabs |
+| --- | --- | --- | --- |
+| Classic grid | Icons with names, A to Z with letter headings | 4 (3–6) | yes |
+| Compact grid | 44 dp icons and names | 5 (3–6) | yes |
+| List | One row per app, with its category | — | yes |
+| Category cards | Two columns of cards (Suggested, folders, categories), a 2 × 2 preview and "+N"; the title opens a card to full width | 4 inside an open card | no |
+| Smart | Suggested, Recently used (3 days), New this week, folder chips, then all apps A to Z | 4 (3–6) | no |
+| Minimal text | Names only, large and light, no icons | — | yes |
+
+- `DrawerLook` (domain) holds the style, columns (null follows the style), names under icons, the
+  order (A to Z, most used, recently used, newest), tabs and the letter index (only with A to Z).
+  It is stored as JSON under `drawer_look`. When the look says no more than the older grid-or-list
+  and four-or-five-column settings, nothing extra is stored. Those older settings are kept in step
+  (`withDrawerLook`); when only they change (the Play version's grid/list button, a profile from
+  before 1.19), they win.
+- `DrawerArrangement` (domain, unit-tested) sorts and builds the Smart sections: stable sorts (ties
+  stay A to Z), recently used within 3 days once per app, and newly installed within 7 days,
+  leaving out the phone's own apps. More than 20 "new" apps means a restore, so the section stays
+  hidden.
+- The drawer's top bar has a style button (the style's icon) with the six styles and **More
+  options**, which opens Settings ▸ App drawer ▸ Drawer style. That page shows the user's own drawer
+  in the chosen look, scaled to 72%, as a live preview that can't be touched, above the
+  options.
+- All cards use `LauncherCard` and the theme's tokens, so the styles follow the four signature
+  themes and the theme editor.
+
+### Screenshots
+
+`ThemeScreenshotTest` adds 13 for 1.19: each drawer style in a different theme, the Drawer style
+page dark and light, Productivity on dark and light wallpapers, Technical in Cyber Minimal and
+System Terminal, and the layout sketches.

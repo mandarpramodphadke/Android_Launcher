@@ -1,0 +1,77 @@
+package com.ailauncher.domain.model
+
+import kotlinx.serialization.Serializable
+
+/** DRAWER_STYLES (1.19): how the app drawer presents your apps. */
+@Serializable
+enum class DrawerStyle(val label: String, val description: String, val grid: Boolean, val defaultColumns: Int) {
+    CLASSIC_GRID("Classic grid", "Icons with names, A to Z with letter headings", grid = true, defaultColumns = 4),
+    COMPACT_GRID("Compact grid", "More apps per row, smaller icons and names", grid = true, defaultColumns = 5),
+    LIST("List", "One app per row, with its category", grid = false, defaultColumns = 1),
+    CATEGORY_CARDS("Category cards", "A card for each category and folder, most used apps first", grid = true, defaultColumns = 4),
+    SMART("Smart", "Suggested now, recently used and new apps first, then everything", grid = true, defaultColumns = 4),
+    MINIMAL_TEXT("Minimal text", "Names only, large and calm, no icons", grid = false, defaultColumns = 1),
+    ;
+
+    /** Styles that show the A–Z, AI Smart and Folders tabs (cards and Smart arrange everything themselves). */
+    val hasTabs: Boolean get() = this != CATEGORY_CARDS && this != SMART
+
+    /** Styles with a column count the user can change. */
+    val hasColumns: Boolean get() = this == CLASSIC_GRID || this == COMPACT_GRID || this == SMART
+}
+
+/** DRAWER_STYLES: the order of apps in the A–Z view. */
+@Serializable
+enum class DrawerSort(val label: String) {
+    NAME("A to Z"),
+    MOST_USED("Most used"),
+    RECENTLY_USED("Recently used"),
+    NEWEST("Newest"),
+}
+
+/**
+ * DRAWER_STYLES: the drawer's look. [columns] null follows the style's default; [labels] shows
+ * names under grid icons; [tabs] shows the A–Z, AI Smart and Folders tabs; [letterIndex] shows
+ * the A–Z scroller on the right (only when sorted by name).
+ */
+@Serializable
+data class DrawerLook(
+    val style: DrawerStyle = DrawerStyle.CLASSIC_GRID,
+    val columns: Int? = null,
+    val labels: Boolean = true,
+    val sort: DrawerSort = DrawerSort.NAME,
+    val tabs: Boolean = true,
+    val letterIndex: Boolean = true,
+) {
+    val gridColumns: Int get() = (columns ?: style.defaultColumns).coerceIn(MIN_COLUMNS, MAX_COLUMNS)
+
+    /** Whether the tab row shows: only for styles that have tabs, and only if the user wants them. */
+    val showsTabs: Boolean get() = style.hasTabs && tabs
+
+    /** The A–Z scroller only makes sense for name order. */
+    val showsLetterIndex: Boolean get() = letterIndex && sort == DrawerSort.NAME
+
+    /** The legacy two-way layout this look matches (kept in step for older code paths and profiles). */
+    val layout: DrawerLayout get() = if (style.grid) DrawerLayout.GRID else DrawerLayout.LIST
+
+    fun cleaned(): DrawerLook = copy(columns = columns?.coerceIn(MIN_COLUMNS, MAX_COLUMNS))
+
+    /**
+     * Whether this look agrees with the older grid-or-list [layout] and four-or-five [columns]. When an
+     * older path changed only those (the drawer's grid/list button without DRAWER_STYLES, the columns
+     * setting, a profile from before 1.19), they win and the look follows them.
+     */
+    fun inStepWith(layout: DrawerLayout, columns: Int): Boolean =
+        this.layout == layout && (!style.grid || gridColumns.coerceIn(4, 5) == columns.coerceIn(4, 5))
+
+    companion object {
+        const val MIN_COLUMNS = 3
+        const val MAX_COLUMNS = 6
+
+        /** The look of a drawer set up before 1.19: grid or list, four or five columns. */
+        fun legacy(layout: DrawerLayout, columns: Int): DrawerLook = when (layout) {
+            DrawerLayout.GRID -> DrawerLook(DrawerStyle.CLASSIC_GRID, columns = columns.takeIf { it != DrawerStyle.CLASSIC_GRID.defaultColumns })
+            DrawerLayout.LIST -> DrawerLook(DrawerStyle.LIST)
+        }
+    }
+}

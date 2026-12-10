@@ -8,12 +8,16 @@ import com.ailauncher.BuildConfig
 import com.ailauncher.data.packages.AppLauncher
 import com.ailauncher.data.search.ContextSignalsReader
 import com.ailauncher.data.usage.AudioRouteDetector
+import com.ailauncher.domain.home.DrawerArrangement
 import com.ailauncher.domain.model.AppCategory
 import com.ailauncher.domain.model.AppInfo
 import com.ailauncher.domain.model.CategorizationProgress
 import com.ailauncher.domain.model.CategorySource
 import com.ailauncher.domain.model.CustomFolder
 import com.ailauncher.domain.model.DrawerLayout
+import com.ailauncher.domain.model.DrawerLook
+import com.ailauncher.domain.model.DrawerSort
+import com.ailauncher.domain.model.DrawerStyle
 import com.ailauncher.domain.model.DrawerTab
 import com.ailauncher.domain.model.ModelFileState
 import com.ailauncher.domain.repository.AppRepository
@@ -76,6 +80,16 @@ data class DrawerUiState(
     val suggestionReason: String? = null,
     val hiddenApps: List<AppInfo> = emptyList(),
     val badges: Map<String, Int> = emptyMap(),
+    /** DRAWER_STYLES: the drawer's look (without the flag, the grid or list of [layout] and [columns]). */
+    val look: DrawerLook = DrawerLook(),
+    /** DRAWER_STYLES: every app in the look's order, for orders other than A to Z. */
+    val sorted: List<AppInfo> = emptyList(),
+    /** DRAWER_STYLES (Smart): apps opened in the last few days. */
+    val recent: List<AppInfo> = emptyList(),
+    /** DRAWER_STYLES (Smart): apps installed in the last week. */
+    val newApps: List<AppInfo> = emptyList(),
+    /** DRAWER_STYLES (Smart): every app in name order. */
+    val allByName: List<AppInfo> = emptyList(),
 ) {
     fun appsOf(folder: CustomFolder): List<AppInfo> = folder.packageNames.flatMap { appsByPackage[it].orEmpty() }
 }
@@ -146,12 +160,22 @@ class AppDrawerViewModel @Inject constructor(
         val visible = apps.filter { !it.isHidden }
         val collator = Collator.getInstance(Locale.getDefault()).apply { strength = Collator.PRIMARY }
         val sorted = visible.sortedWith { a, b -> collator.compare(a.label, b.label) }
+        val look = if (BuildConfig.DRAWER_STYLES) settings.drawerLook else DrawerLook.legacy(settings.drawerLayout, settings.gridColumns)
+        val suggested = if (q.isBlank()) extras.suggestions.second else emptyList()
+        val now = System.currentTimeMillis()
+        val smart = look.style == DrawerStyle.SMART
+        val recent = if (smart) DrawerArrangement.recentlyUsed(visible, now, suggested.mapTo(HashSet()) { it.packageName }) else emptyList()
         DrawerUiState(
             loading = false,
             query = q,
             tab = settings.drawerTab,
-            layout = settings.drawerLayout,
-            columns = settings.gridColumns,
+            layout = look.layout,
+            columns = if (BuildConfig.DRAWER_STYLES) look.gridColumns else settings.gridColumns,
+            look = look,
+            sorted = if (look.sort == DrawerSort.NAME || !look.style.hasTabs) emptyList() else DrawerArrangement.sorted(sorted, look.sort),
+            recent = recent,
+            newApps = if (smart) DrawerArrangement.newlyInstalled(visible, now, (suggested + recent).mapTo(HashSet()) { it.packageName }) else emptyList(),
+            allByName = if (smart) sorted else emptyList(),
             alphabetical = sorted.groupBy { sectionKey(it.label) }
                 .map { (key, list) -> AlphaSection(key, list) }
                 .sortedWith { a, b -> if (a.key == "#") 1 else if (b.key == "#") -1 else collator.compare(a.key, b.key) },
@@ -166,7 +190,7 @@ class AppDrawerViewModel @Inject constructor(
             modelReady = extras.modelReady,
             folders = extras.folders,
             appsByPackage = visible.groupBy { it.packageName },
-            suggestions = if (q.isBlank()) extras.suggestions.second else emptyList(),
+            suggestions = suggested,
             suggestionReason = extras.suggestions.first,
             hiddenApps = apps.filter { it.isHidden }.sortedWith { a, b -> collator.compare(a.label, b.label) },
             badges = if (settings.notificationDigestEnabled && settings.notificationBadges) extras.badges else emptyMap(),
@@ -189,6 +213,11 @@ class AppDrawerViewModel @Inject constructor(
                 it.copy(drawerLayout = if (it.drawerLayout == DrawerLayout.GRID) DrawerLayout.LIST else DrawerLayout.GRID)
             }
         }
+    }
+
+    /** DRAWER_STYLES: switches the drawer's style (from its menu), keeping the other options. */
+    fun setStyle(style: DrawerStyle) {
+        viewModelScope.launch { settingsRepository.updateLauncherSettings { it.withDrawerLook(it.drawerLook.copy(style = style)) } }
     }
 
     fun organizeWithAi(force: Boolean = false) {

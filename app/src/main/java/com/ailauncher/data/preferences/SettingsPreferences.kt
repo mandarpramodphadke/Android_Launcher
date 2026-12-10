@@ -11,6 +11,8 @@ import androidx.datastore.preferences.core.stringSetPreferencesKey
 import com.ailauncher.domain.ai.CustomSampling
 import com.ailauncher.domain.model.AppTheme
 import com.ailauncher.domain.model.AssistantProfile
+import com.ailauncher.domain.model.DrawerLayout
+import com.ailauncher.domain.model.DrawerLook
 import com.ailauncher.domain.model.GestureAction
 import com.ailauncher.domain.model.HomePart
 import com.ailauncher.domain.model.LauncherSettings
@@ -96,6 +98,9 @@ internal object SettingsKeys {
     val REDUCE_MOTION = booleanPreferencesKey("reduce_motion")
     /** THEME_STUDIO: the [ThemeStudio] as JSON (one key, so new studio fields need no new keys). */
     val THEME_STUDIO = stringPreferencesKey("theme_studio")
+
+    /** DRAWER_STYLES: the [DrawerLook] as JSON; absent means the look of [DRAWER_LAYOUT] and [GRID_COLUMNS]. */
+    val DRAWER_LOOK = stringPreferencesKey("drawer_look")
 
     val CONTEXT_SIZE = intPreferencesKey("model_context_size")
     val THREADS = intPreferencesKey("model_threads")
@@ -194,6 +199,11 @@ internal fun Preferences.toLauncherSettings(): LauncherSettings {
         homeParts = this[SettingsKeys.HOME_PARTS]?.mapNotNull { name -> HomePart.entries.firstOrNull { it.name == name } }?.toSet(),
         reduceMotion = this[SettingsKeys.REDUCE_MOTION] ?: defaults.reduceMotion,
         studio = decodeStudio(this[SettingsKeys.THEME_STUDIO]),
+        drawerLook = readDrawerLook(
+            this[SettingsKeys.DRAWER_LOOK],
+            enumOrDefault(this[SettingsKeys.DRAWER_LAYOUT], defaults.drawerLayout),
+            (this[SettingsKeys.GRID_COLUMNS] ?: defaults.gridColumns).coerceIn(4, 5),
+        ),
     )
 }
 
@@ -207,6 +217,15 @@ internal fun decodeStudio(text: String?): ThemeStudio =
     text?.let { runCatching { studioJson.decodeFromString(ThemeStudio.serializer(), it) }.getOrNull() }?.cleaned() ?: ThemeStudio()
 
 internal fun encodeStudio(studio: ThemeStudio): String = studioJson.encodeToString(ThemeStudio.serializer(), studio)
+
+internal fun decodeDrawerLook(text: String?): DrawerLook? =
+    text?.let { runCatching { studioJson.decodeFromString(DrawerLook.serializer(), it) }.getOrNull() }?.cleaned()
+
+/** The stored look, unless it is missing, unreadable or out of step with the older [layout] and [columns]. */
+internal fun readDrawerLook(text: String?, layout: DrawerLayout, columns: Int): DrawerLook =
+    decodeDrawerLook(text)?.takeIf { it.inStepWith(layout, columns) } ?: DrawerLook.legacy(layout, columns)
+
+internal fun encodeDrawerLook(look: DrawerLook): String = studioJson.encodeToString(DrawerLook.serializer(), look)
 
 internal fun MutablePreferences.writeLauncherSettings(s: LauncherSettings) {
     this[SettingsKeys.ONBOARDING_COMPLETED] = s.onboardingCompleted
@@ -286,6 +305,13 @@ internal fun MutablePreferences.writeLauncherSettings(s: LauncherSettings) {
     if (parts != null) this[SettingsKeys.HOME_PARTS] = parts.mapTo(HashSet()) { it.name } else remove(SettingsKeys.HOME_PARTS)
     this[SettingsKeys.REDUCE_MOTION] = s.reduceMotion
     if (s.studio.isDefault) remove(SettingsKeys.THEME_STUDIO) else this[SettingsKeys.THEME_STUDIO] = encodeStudio(s.studio.cleaned())
+    val look = s.drawerLook.cleaned()
+    val columns = s.gridColumns.coerceIn(4, 5)
+    if (look == DrawerLook.legacy(s.drawerLayout, columns) || !look.inStepWith(s.drawerLayout, columns)) {
+        remove(SettingsKeys.DRAWER_LOOK)
+    } else {
+        this[SettingsKeys.DRAWER_LOOK] = encodeDrawerLook(look)
+    }
 }
 
 internal fun Preferences.toModelConfig(): ModelConfig {

@@ -68,25 +68,39 @@ enum class AppTheme(val supportsLight: Boolean, val darkByDefault: Boolean = fal
     }
 }
 
-/** TECH_UI: parts of the home screen that can be shown or hidden. */
+/** TECH_UI: parts of the home screen that can be shown or hidden. [extended] parts came with DRAWER_STYLES (1.19). */
 @Serializable
-enum class HomePart(val label: String, val description: String) {
+enum class HomePart(val label: String, val description: String, val extended: Boolean = false) {
     CHIPS("Reminders and suggestions", "Next event, smart pills, music and suggested apps under the clock"),
     STATUS_LINE("Status line", "Battery, memory, free space and the AI model under the clock"),
     PAGE_INDICATOR("Page dots", "Which home page you are on"),
     SWIPE_HINT("Swipe-up hint", "The arrow that opens the app drawer"),
+    AGENDA("Today", "Your routine's step now, the next event or plan and open to-dos under the clock", extended = true),
+    SYSTEM_READOUT("System readout", "Processor, memory, battery and storage as small bars under the clock", extended = true),
 }
 
-/** TECH_UI: how the home screen is arranged; each layout is a set of [HomePart]s. */
+/** TECH_UI: how the home screen is arranged; each layout is a set of [HomePart]s. [extended] layouts came with DRAWER_STYLES (1.19). */
 @Serializable
-enum class HomeLayout(val label: String, val description: String, val parts: Set<HomePart>) {
+enum class HomeLayout(val label: String, val description: String, val parts: Set<HomePart>, val extended: Boolean = false) {
     STANDARD("Standard", "Clock, reminders and suggestions at the top, then your pages.", setOf(HomePart.CHIPS, HomePart.PAGE_INDICATOR, HomePart.SWIPE_HINT)),
     DASHBOARD(
         "Dashboard",
         "Adds a live status line (battery, memory, free space, AI) under the clock. Add dashboard widgets from the home screen's menu.",
         setOf(HomePart.CHIPS, HomePart.STATUS_LINE, HomePart.PAGE_INDICATOR, HomePart.SWIPE_HINT),
     ),
-    FOCUS("Focus", "A larger clock and nothing else above your apps.", emptySet()),
+    FOCUS("Minimal", "A larger clock and nothing else above your apps.", emptySet()),
+    PRODUCTIVITY(
+        "Productivity",
+        "Today under the clock: your routine's step now, the next event or plan and open to-dos.",
+        setOf(HomePart.AGENDA, HomePart.PAGE_INDICATOR, HomePart.SWIPE_HINT),
+        extended = true,
+    ),
+    TECHNICAL(
+        "Technical",
+        "Live bars for processor, memory, battery and storage under the clock (read every few seconds while the home screen shows).",
+        setOf(HomePart.SYSTEM_READOUT, HomePart.PAGE_INDICATOR),
+        extended = true,
+    ),
 }
 
 /** Colour of text drawn directly on the wallpaper (home screen clock, favourites). */
@@ -296,9 +310,24 @@ data class LauncherSettings(
     val reduceMotion: Boolean = false,
     /** THEME_STUDIO: accents, background, panels, cards, corners, type, motion and density. */
     val studio: ThemeStudio = ThemeStudio(),
+    /** DRAWER_STYLES: the app drawer's style and options ([drawerLayout] and [gridColumns] follow it). */
+    val drawerLook: DrawerLook = DrawerLook(),
 ) {
     /** TECH_UI: the home screen parts to show. */
     fun visibleHomeParts(): Set<HomePart> = homeParts ?: homeLayout.parts
+
+    /** The layout to show; without the [extended] (1.19) layouts in this version, Standard stands in for them. */
+    fun homeLayoutIn(extended: Boolean): HomeLayout = homeLayout.takeIf { extended || !it.extended } ?: HomeLayout.STANDARD
+
+    /** The parts to show, leaving out [extended] (1.19) parts when this version doesn't have them. */
+    fun visibleHomeParts(extended: Boolean): Set<HomePart> =
+        (homeParts ?: homeLayoutIn(extended).parts).filterTo(LinkedHashSet()) { extended || !it.extended }
+
+    /** DRAWER_STYLES: [look] as the drawer's look, with the older grid-or-list settings kept in step. */
+    fun withDrawerLook(look: DrawerLook): LauncherSettings {
+        val clean = look.cleaned()
+        return copy(drawerLook = clean, drawerLayout = clean.layout, gridColumns = if (clean.style.grid) clean.gridColumns.coerceIn(4, 5) else gridColumns)
+    }
 
     companion object {
         const val DEFAULT_CHAT_DIM = 0.55f

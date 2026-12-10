@@ -31,10 +31,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
+import com.ailauncher.BuildConfig
 import com.ailauncher.domain.model.AppTheme
 import com.ailauncher.domain.model.HomeLayout
 import com.ailauncher.domain.model.LauncherSettings
 import com.ailauncher.domain.model.ThemeMode
+import com.ailauncher.presentation.settings.HomeLayoutChoice
 import com.ailauncher.presentation.settings.ThemePicker
 import com.ailauncher.presentation.system.CardSegments
 import com.ailauncher.presentation.system.CardSwitch
@@ -105,8 +107,8 @@ private fun LookStep(settings: LauncherSettings, actions: OnboardingActions) {
         }
     }
     DashCard("Home screen") {
-        CardSegments(HomeLayout.entries.map { it to it.label }, settings.homeLayout, actions.onLayout)
-        Text(settings.homeLayout.description, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 6.dp))
+        HomeLayoutChoice(settings.homeLayoutIn(BuildConfig.DRAWER_STYLES), actions.onLayout)
+        Text(settings.homeLayoutIn(BuildConfig.DRAWER_STYLES).description, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 6.dp))
     }
 }
 

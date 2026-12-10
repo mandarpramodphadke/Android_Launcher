@@ -29,7 +29,7 @@ object ProfileSettingsMap {
         ProfileCategory.LAUNCHER to setOf(
             "drawerLayout", "drawerTab", "gridColumns", "homeGridColumns", "iconPackPackage", "iconShape", "iconSizePercent",
             "showHomeLabels", "dockStyle", "commandBarInDock", "homeRows", "labelSize", "labelFont", "showSuggestedApps", "showAiCommandBar",
-            "homeLayout", "homeParts",
+            "homeLayout", "homeParts", "drawerLook",
         ),
         ProfileCategory.APPEARANCE to setOf(
             "themeMode", "appTheme", "minimalMode", "homeTextColor", "homeTextShade", "iconStyle", "use24HourClock", "clockFace", "clockFont",

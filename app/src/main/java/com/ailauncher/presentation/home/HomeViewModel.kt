@@ -317,9 +317,10 @@ class HomeViewModel @Inject constructor(
             DashboardNeeds()
         } else {
             val kinds = items.mapNotNull { (it.content as? HomeItemContent.LauncherWidget)?.config?.kind }.toSet()
-            val line = !settings.minimalMode && HomePart.STATUS_LINE in settings.visibleHomeParts()
+            val parts = if (settings.minimalMode) emptySet() else settings.visibleHomeParts(BuildConfig.DRAWER_STYLES)
+            val line = HomePart.STATUS_LINE in parts
             DashboardNeeds(
-                system = line || LauncherWidgetKind.SYSTEM_STATUS in kinds || LauncherWidgetKind.DEVICE_HEALTH in kinds,
+                system = line || HomePart.SYSTEM_READOUT in parts || LauncherWidgetKind.SYSTEM_STATUS in kinds || LauncherWidgetKind.DEVICE_HEALTH in kinds,
                 ai = line || LauncherWidgetKind.AI_STATUS in kinds,
             )
         }
@@ -338,11 +339,15 @@ class HomeViewModel @Inject constructor(
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     /**
-     * DAILY_ROUTINE: today's routine for the home widget, read only while one is placed (and the
-     * home screen is visible); moves with the minute clock.
+     * DAILY_ROUTINE: today's routine for the home widget (or the Today part under the clock), read
+     * only while one is shown (and the home screen is visible); moves with the minute clock.
      */
-    val dayRoutine: StateFlow<DayView?> = homeLayout.items
-        .map { items -> BuildConfig.DAILY_ROUTINE && items.any { (it.content as? HomeItemContent.LauncherWidget)?.config?.kind == LauncherWidgetKind.DAY_ROUTINE } }
+    val dayRoutine: StateFlow<DayView?> = combine(homeLayout.items, settingsRepository.launcherSettings) { items, settings ->
+        val widget = items.any { (it.content as? HomeItemContent.LauncherWidget)?.config?.kind == LauncherWidgetKind.DAY_ROUTINE }
+        // DRAWER_STYLES: the Today part under the clock shows the routine's step too.
+        val agenda = BuildConfig.TECH_UI && !settings.minimalMode && HomePart.AGENDA in settings.visibleHomeParts(BuildConfig.DRAWER_STYLES)
+        BuildConfig.DAILY_ROUTINE && (widget || agenda)
+    }
         .distinctUntilChanged()
         .flatMapLatest { placed ->
             if (!placed) {

@@ -63,6 +63,7 @@ import com.ailauncher.presentation.profile.PrivacyDataScreen
 import com.ailauncher.presentation.profile.ProfileScreen
 import com.ailauncher.presentation.search.SearchDestination
 import com.ailauncher.presentation.search.SearchScreen
+import com.ailauncher.presentation.settings.DrawerStyleScreen
 import com.ailauncher.presentation.settings.SettingsScreen
 import com.ailauncher.presentation.settings.ThemeStudioScreen
 import com.ailauncher.presentation.system.SystemInfoScreen
@@ -118,6 +119,7 @@ import kotlinx.serialization.Serializable
 /** USER_PROFILE (1.14): what is stored, clearing it, deleting everything. */
 @Serializable data object PrivacyDataRoute
 @Serializable data object ThemeStudioRoute
+@Serializable data object DrawerStyleRoute
 
 @Serializable data class SearchRoute(val query: String? = null)
 
@@ -152,6 +154,12 @@ fun LauncherNavHost(
     // DAILY_ROUTINE: the daily routine (full version until it reaches Google Play).
     val openDayRoutine: (() -> Unit)? = if (BuildConfig.DAILY_ROUTINE) {
         { navController.navigate(DayRoutineRoute()) { launchSingleTop = true } }
+    } else {
+        null
+    }
+    // DRAWER_STYLES: the drawer style page (from Settings and from the drawer's style menu).
+    val openDrawerStyle: (() -> Unit)? = if (BuildConfig.DRAWER_STYLES) {
+        { navController.navigate(DrawerStyleRoute) { launchSingleTop = true } }
     } else {
         null
     }
@@ -275,6 +283,7 @@ fun LauncherNavHost(
                             },
                             onOpenFeatureHub = openFeatureHub,
                             onOpenDayRoutine = openDayRoutine,
+                            onOpenDrawerStyle = openDrawerStyle,
                             onOpenModelLab = if (BuildConfig.AI_CORE) {
                                 { navController.navigate(ModelLabRoute) { launchSingleTop = true } }
                             } else {
@@ -341,7 +350,14 @@ fun LauncherNavHost(
                         } else {
                             null
                         },
+                        onOpenDrawerStyle = openDrawerStyle,
                     )
+                }
+
+                if (BuildConfig.DRAWER_STYLES) {
+                    composable<DrawerStyleRoute>(enterTransition = slideFromEnd, popExitTransition = slideToEnd) {
+                        DrawerStyleScreen(onBack = { navController.popBackStack() })
+                    }
                 }
 
                 if (BuildConfig.THEME_STUDIO) {
@@ -414,6 +430,7 @@ fun LauncherNavHost(
                                         LauncherSettingsIndex.FEATURE_HUB -> FeatureHubRoute.takeIf { BuildConfig.TECH_UI } ?: SettingsRoute
                                         LauncherSettingsIndex.DAY_ROUTINE -> DayRoutineRoute().takeIf { BuildConfig.DAILY_ROUTINE } ?: PlannerRoute()
                                         LauncherSettingsIndex.THEME_STUDIO -> ThemeStudioRoute.takeIf { BuildConfig.THEME_STUDIO } ?: SettingsRoute
+                                        LauncherSettingsIndex.DRAWER_STYLE -> DrawerStyleRoute.takeIf { BuildConfig.DRAWER_STYLES } ?: SettingsRoute
                                         else -> SettingsRoute
                                     }
                                 }
@@ -443,6 +460,7 @@ fun LauncherNavHost(
                                     FeatureDestination.QUICK_CONTROLS -> null
                                     FeatureDestination.DAY_ROUTINE -> DayRoutineRoute().takeIf { BuildConfig.DAILY_ROUTINE }
                                     FeatureDestination.THEME_STUDIO -> ThemeStudioRoute.takeIf { BuildConfig.THEME_STUDIO }
+                                    FeatureDestination.DRAWER_STYLE -> DrawerStyleRoute.takeIf { BuildConfig.DRAWER_STYLES }
                                 }
                                 route?.let { navController.navigate(it) { launchSingleTop = true } }
                             },

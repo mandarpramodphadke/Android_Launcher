@@ -319,7 +319,23 @@ private fun HomePage(
                     // TECH_UI: the layout decides which parts show under the clock.
                     val chips = HomePart.CHIPS in style.homeParts
                     val statusLine = HomePart.STATUS_LINE in style.homeParts
-                    if (chips || statusLine) HeaderChips(state, tint, callbacks, nowPlaying, extras, chips = chips, statusLine = statusLine)
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        if (chips || statusLine) HeaderChips(state, tint, callbacks, nowPlaying, extras, chips = chips, statusLine = statusLine)
+                        // DRAWER_STYLES: the Productivity and Technical layouts' parts.
+                        if (HomePart.AGENDA in style.homeParts) {
+                            val locale = LocalConfiguration.current.locales[0]
+                            val items = agendaItems(state.widgetData.routine, state.glance.nextBlock, state.upcoming, state.glance.openTodos, state.glance.urgentTodos, state.now, state.use24Hour, locale)
+                            AgendaStrip(items, tint) { target ->
+                                when (target) {
+                                    AgendaTarget.ROUTINE -> callbacks.widgets.onOpenRoutine()
+                                    AgendaTarget.PLANNER -> callbacks.onOpenPlanner()
+                                    AgendaTarget.CLOCK -> callbacks.onOpenClock()
+                                    AgendaTarget.TODOS -> callbacks.widgets.onOpenTodos()
+                                }
+                            }
+                        }
+                        if (HomePart.SYSTEM_READOUT in style.homeParts) SystemReadout(state.widgetData.system, tint, callbacks.widgets.onOpenSystemInfo)
+                    }
                 }
             } else if (items.isEmpty()) {
                 EmptyPageHint(tint)
@@ -792,6 +808,8 @@ private fun clockTextStyle(tint: WallpaperTint, style: LauncherStyle): TextStyle
         fontSize = when {
             style.minimal -> 60.sp
             style.homeLayout == HomeLayout.FOCUS -> 92.sp
+            // DRAWER_STYLES: room for Today or the system readout under the clock.
+            style.homeLayout == HomeLayout.PRODUCTIVITY || style.homeLayout == HomeLayout.TECHNICAL -> 64.sp
             else -> 72.sp
         },
         fontWeight = if (style.minimal || style.theme == AppTheme.MONOCHROME) FontWeight.Thin else FontWeight.Light,

@@ -37,8 +37,11 @@ import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ViewList
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Apps
 import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Checklist
+import androidx.compose.material.icons.rounded.Dashboard
 import androidx.compose.material.icons.rounded.DeveloperMode
 import androidx.compose.material.icons.rounded.Folder
 import androidx.compose.material.icons.rounded.GridView
@@ -46,10 +49,15 @@ import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.SortByAlpha
+import androidx.compose.material.icons.rounded.TextFields
+import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -83,9 +91,11 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.ailauncher.BuildConfig
 import com.ailauncher.domain.model.AppInfo
 import com.ailauncher.domain.model.CustomFolder
 import com.ailauncher.domain.model.DrawerLayout
+import com.ailauncher.domain.model.DrawerStyle
 import com.ailauncher.domain.model.DrawerTab
 import com.ailauncher.presentation.components.AppGridTile
 import com.ailauncher.presentation.components.AppListRow
@@ -108,6 +118,10 @@ class DrawerCallbacks(
     val onOpenPlanner: () -> Unit = {},
     /** DEVELOPER_MODE: searching "lab", "developer" or "logs" offers Android Lab. */
     val onOpenAndroidLab: (() -> Unit)? = null,
+    /** DRAWER_STYLES: the style menu in the drawer's top bar. */
+    val onSetStyle: (DrawerStyle) -> Unit = {},
+    /** DRAWER_STYLES: "More options" in the style menu (the drawer style page). */
+    val onCustomizeDrawer: (() -> Unit)? = null,
 )
 
 /** Searching for the launcher's own planner ("todo", "planner", "tasks") offers it first. */
@@ -136,6 +150,11 @@ internal fun DrawerContent(
     // Minimal mode is text-only, which only the list layout can show.
     val layout = if (minimal) DrawerLayout.LIST else state.layout
     val effective = state.copy(layout = layout)
+    // DRAWER_STYLES: the look decides the presentation (minimal mode keeps its own text list).
+    val styled = BuildConfig.DRAWER_STYLES && !minimal
+    val look = state.look
+    val textOnly = minimal || (styled && look.style == DrawerStyle.MINIMAL_TEXT)
+    val tab = if (styled && !look.showsTabs) DrawerTab.ALPHABETICAL else state.tab
     Surface(
         color = MaterialTheme.colorScheme.surface.copy(alpha = LocalLauncherStyle.current.panelAlpha(0.97f)),
         // Explicit: Material can't infer a content colour for a translucent surface (it fell back to black).
@@ -151,14 +170,15 @@ internal fun DrawerContent(
             DrawerTopBar(
                 queryState = queryState,
                 layout = layout,
-                onToggleLayout = callbacks.onToggleLayout.takeUnless { minimal },
+                onToggleLayout = callbacks.onToggleLayout.takeUnless { minimal || BuildConfig.DRAWER_STYLES },
                 onOpenPrivateSpace = callbacks.onOpenPrivateSpace,
                 onOpenSettings = callbacks.onOpenSettings,
                 searchFocus = searchFocus,
+                styleMenu = if (styled) StyleMenu(look.style, callbacks.onSetStyle, callbacks.onCustomizeDrawer) else null,
             )
             val queryText = queryState.text.toString()
             val searching = queryText.isNotBlank()
-            if (!searching) {
+            if (!searching && (!styled || look.showsTabs)) {
                 SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)) {
                     val tabs = listOf(
                         Triple(DrawerTab.ALPHABETICAL, "A–Z", Icons.Rounded.SortByAlpha),
@@ -179,12 +199,14 @@ internal fun DrawerContent(
                 when {
                     state.loading -> Unit
                     // Results trail the field by a frame; don't flash "no match" while they catch up.
-                    searching -> SearchResults(effective, queryText, current = state.query == queryText, minimal, callbacks)
-                    state.tab == DrawerTab.ALPHABETICAL -> AlphabeticalContent(effective, minimal, callbacks)
-                    state.tab == DrawerTab.FOLDERS -> FoldersContent(effective, callbacks)
+                    searching -> SearchResults(effective, queryText, current = state.query == queryText, textOnly, callbacks)
+                    styled && look.style == DrawerStyle.CATEGORY_CARDS -> CategoryCardsContent(effective, callbacks)
+                    styled && look.style == DrawerStyle.SMART -> SmartContent(effective, callbacks)
+                    tab == DrawerTab.ALPHABETICAL -> AlphabeticalContent(effective, textOnly, callbacks, large = styled && look.style == DrawerStyle.MINIMAL_TEXT)
+                    tab == DrawerTab.FOLDERS -> FoldersContent(effective, callbacks)
                     else -> CategoryContent(
                         state = effective,
-                        minimal = minimal,
+                        minimal = textOnly,
                         onLaunch = callbacks.onLaunch,
                         onLongPress = callbacks.onLongPress,
                         onOrganize = callbacks.onOrganize,
@@ -203,6 +225,7 @@ private fun DrawerTopBar(
     onOpenPrivateSpace: () -> Unit,
     onOpenSettings: () -> Unit,
     searchFocus: FocusRequester? = null,
+    styleMenu: StyleMenu? = null,
 ) {
     Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp, top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
         LauncherTextField(
@@ -220,14 +243,63 @@ private fun DrawerTopBar(
                 )
             }
         }
+        styleMenu?.let { DrawerStyleButton(it) }
         IconButton(onClick = onOpenPrivateSpace) { Icon(Icons.Rounded.Lock, "Private Space") }
         IconButton(onClick = onOpenSettings) { Icon(Icons.Rounded.Settings, "Launcher settings") }
     }
 }
 
+/** DRAWER_STYLES: what the top bar's style button needs. */
+internal class StyleMenu(val current: DrawerStyle, val onSet: (DrawerStyle) -> Unit, val onCustomize: (() -> Unit)?)
+
+internal fun drawerStyleIcon(style: DrawerStyle): ImageVector = when (style) {
+    DrawerStyle.CLASSIC_GRID -> Icons.Rounded.GridView
+    DrawerStyle.COMPACT_GRID -> Icons.Rounded.Apps
+    DrawerStyle.LIST -> Icons.AutoMirrored.Rounded.ViewList
+    DrawerStyle.CATEGORY_CARDS -> Icons.Rounded.Dashboard
+    DrawerStyle.SMART -> Icons.Rounded.AutoAwesome
+    DrawerStyle.MINIMAL_TEXT -> Icons.Rounded.TextFields
+}
+
+@Composable
+private fun DrawerStyleButton(menu: StyleMenu) {
+    var open by remember { mutableStateOf(false) }
+    Box {
+        IconButton(onClick = { open = true }) { Icon(drawerStyleIcon(menu.current), "Drawer style: ${menu.current.label}") }
+        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            DrawerStyle.entries.forEach { style ->
+                DropdownMenuItem(
+                    text = { Text(style.label) },
+                    leadingIcon = { Icon(drawerStyleIcon(style), null) },
+                    trailingIcon = if (style == menu.current) {
+                        { Icon(Icons.Rounded.Check, "In use") }
+                    } else {
+                        null
+                    },
+                    onClick = {
+                        open = false
+                        menu.onSet(style)
+                    },
+                )
+            }
+            menu.onCustomize?.let { customize ->
+                HorizontalDivider()
+                DropdownMenuItem(
+                    text = { Text("More options") },
+                    leadingIcon = { Icon(Icons.Rounded.Tune, null) },
+                    onClick = {
+                        open = false
+                        customize()
+                    },
+                )
+            }
+        }
+    }
+}
+
 /** Five predicted apps (usage habits, time of day, connected audio). */
 @Composable
-private fun SuggestedRow(state: DrawerUiState, callbacks: DrawerCallbacks) {
+internal fun SuggestedRow(state: DrawerUiState, callbacks: DrawerCallbacks) {
     if (state.suggestions.isEmpty()) return
     Column(Modifier.padding(horizontal = 4.dp)) {
         Text(
@@ -244,6 +316,8 @@ private fun SuggestedRow(state: DrawerUiState, callbacks: DrawerCallbacks) {
                     onClick = { bounds -> callbacks.onLaunch(app, bounds) },
                     onLongClick = { callbacks.onLongPress(app) },
                     iconSize = 48.dp,
+                    // DRAWER_STYLES: "Names under icons" off hides them here too (list styles keep them).
+                    showLabel = !state.look.style.grid || state.look.labels,
                     badgeCount = state.badges[app.packageName] ?: 0,
                     modifier = Modifier.weight(1f),
                 )
@@ -289,19 +363,17 @@ private fun SearchResults(state: DrawerUiState, query: String, current: Boolean,
         modifier = Modifier.fillMaxSize().navigationBarsPadding(),
     ) {
         items(shortcuts, key = { it.key }, span = { GridItemSpan(maxLineSpan) }) { ShortcutCard(it, Modifier.padding(bottom = 8.dp)) }
-        items(state.searchResults, key = { it.componentKey }) { app ->
-            AppGridTile(
-                app = app,
-                onClick = { bounds -> callbacks.onLaunch(app, bounds) },
-                onLongClick = { callbacks.onLongPress(app) },
-                badgeCount = state.badges[app.packageName] ?: 0,
-            )
-        }
+        items(state.searchResults, key = { it.componentKey }) { app -> DrawerTile(state, app, callbacks) }
     }
 }
 
 @Composable
-private fun AlphabeticalContent(state: DrawerUiState, minimal: Boolean, callbacks: DrawerCallbacks) {
+private fun AlphabeticalContent(state: DrawerUiState, minimal: Boolean, callbacks: DrawerCallbacks, large: Boolean = false) {
+    // DRAWER_STYLES: another order than A to Z shows one flat list, without letters.
+    if (state.sorted.isNotEmpty()) {
+        SortedContent(state, minimal, large, callbacks)
+        return
+    }
     val gridState = rememberLazyGridState()
     val listState = rememberLazyListState()
     val scope = rememberCoroutineScope()
@@ -319,10 +391,10 @@ private fun AlphabeticalContent(state: DrawerUiState, minimal: Boolean, callback
             if (state.layout == DrawerLayout.GRID) {
                 AlphabeticalGrid(state, gridState, callbacks)
             } else {
-                AlphabeticalList(state, minimal, listState, callbacks)
+                AlphabeticalList(state, minimal, listState, callbacks, large)
             }
         }
-        FastScroller(
+        if (state.look.showsLetterIndex) FastScroller(
             letters = state.alphabetical.map { it.key },
             onLetter = { letter ->
                 val index = headerIndex[letter] ?: return@FastScroller
@@ -346,12 +418,53 @@ private fun AlphabeticalGrid(state: DrawerUiState, gridState: LazyGridState, cal
         item(key = "suggested", span = { GridItemSpan(maxLineSpan) }) { SuggestedRow(state, callbacks) }
         state.alphabetical.forEach { section ->
             item(key = "header-${section.key}", span = { GridItemSpan(maxLineSpan) }) { SectionHeader(section.key) }
-            items(section.apps, key = { it.componentKey }) { app ->
-                AppGridTile(
+            items(section.apps, key = { it.componentKey }) { app -> DrawerTile(state, app, callbacks) }
+        }
+    }
+}
+
+/** A grid tile in the drawer's look: smaller in the compact grid, names on or off. */
+@Composable
+internal fun DrawerTile(state: DrawerUiState, app: AppInfo, callbacks: DrawerCallbacks, modifier: Modifier = Modifier) {
+    AppGridTile(
+        app = app,
+        onClick = { bounds -> callbacks.onLaunch(app, bounds) },
+        onLongClick = { callbacks.onLongPress(app) },
+        iconSize = if (state.look.style == DrawerStyle.COMPACT_GRID) COMPACT_ICON else 52.dp,
+        showLabel = state.look.labels,
+        badgeCount = state.badges[app.packageName] ?: 0,
+        modifier = modifier,
+    )
+}
+
+private val COMPACT_ICON = 44.dp
+
+/** DRAWER_STYLES: every app in the chosen order (most used, recently used or newest), no letters. */
+@Composable
+private fun SortedContent(state: DrawerUiState, minimal: Boolean, large: Boolean, callbacks: DrawerCallbacks) {
+    if (state.layout == DrawerLayout.GRID) {
+        LazyVerticalGrid(
+            columns = GridCells.Fixed(state.columns),
+            contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 4.dp, bottom = 96.dp),
+            modifier = Modifier.fillMaxSize(),
+        ) {
+            item(key = "suggested", span = { GridItemSpan(maxLineSpan) }) { SuggestedRow(state, callbacks) }
+            item(key = "order", span = { GridItemSpan(maxLineSpan) }) { SectionHeader(state.look.sort.label) }
+            items(state.sorted, key = { it.componentKey }) { app -> DrawerTile(state, app, callbacks) }
+        }
+    } else {
+        LazyColumn(contentPadding = PaddingValues(start = 8.dp, end = 8.dp, top = 4.dp, bottom = 96.dp), modifier = Modifier.fillMaxSize()) {
+            item(key = "suggested") { if (!minimal) SuggestedRow(state, callbacks) }
+            item(key = "order") { SectionHeader(state.look.sort.label) }
+            items(state.sorted, key = { it.componentKey }) { app ->
+                AppListRow(
                     app = app,
                     onClick = { bounds -> callbacks.onLaunch(app, bounds) },
                     onLongClick = { callbacks.onLongPress(app) },
+                    supportingText = app.category?.displayName.takeUnless { minimal },
+                    showIcon = !minimal,
                     badgeCount = state.badges[app.packageName] ?: 0,
+                    large = large,
                 )
             }
         }
@@ -359,7 +472,7 @@ private fun AlphabeticalGrid(state: DrawerUiState, gridState: LazyGridState, cal
 }
 
 @Composable
-private fun AlphabeticalList(state: DrawerUiState, minimal: Boolean, listState: LazyListState, callbacks: DrawerCallbacks) {
+private fun AlphabeticalList(state: DrawerUiState, minimal: Boolean, listState: LazyListState, callbacks: DrawerCallbacks, large: Boolean = false) {
     LazyColumn(
         state = listState,
         contentPadding = PaddingValues(start = 8.dp, end = 4.dp, top = 4.dp, bottom = 96.dp),
@@ -376,6 +489,7 @@ private fun AlphabeticalList(state: DrawerUiState, minimal: Boolean, listState: 
                     supportingText = app.category?.displayName.takeUnless { minimal },
                     showIcon = !minimal,
                     badgeCount = state.badges[app.packageName] ?: 0,
+                    large = large,
                 )
             }
         }
@@ -435,7 +549,7 @@ private fun FoldersContent(state: DrawerUiState, callbacks: DrawerCallbacks) {
 }
 
 @Composable
-private fun SectionHeader(text: String) {
+internal fun SectionHeader(text: String) {
     Text(
         text,
         style = MaterialTheme.typography.titleSmall,
@@ -592,7 +706,7 @@ private fun CategoryHeader(title: String, count: Int, accent: Color?, modifier: 
 }
 
 @Composable
-private fun CategorizationBanner(state: DrawerUiState, onOrganize: () -> Unit) {
+internal fun CategorizationBanner(state: DrawerUiState, onOrganize: () -> Unit) {
     val progress = state.progress
     when {
         progress.running -> Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)) {

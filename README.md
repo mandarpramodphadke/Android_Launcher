@@ -14,6 +14,7 @@ WorkManager, Navigation Compose and Coil. No account, no Google Play services, n
 
 ## Contents
 
+1. [What's new in 1.19: home layouts and app drawer styles](#whats-new-in-119-home-layouts-and-app-drawer-styles)
 1. [What's new in 1.18: design system, signature themes and the theme editor](#whats-new-in-118-design-system-signature-themes-and-the-theme-editor)
 1. [What's new in 1.17: widget styles and the routine timeline](#whats-new-in-117-widget-styles-and-the-routine-timeline)
 1. [What's new in 1.16: daily routine](#whats-new-in-116-daily-routine)
@@ -42,6 +43,42 @@ WorkManager, Navigation Compose and Coil. No account, no Google Play services, n
 8. [Verification performed](#verification-performed)
 9. [Known limitations](#known-limitations)
 10. [Deliverables map](#deliverables-map)
+
+---
+
+## What's new in 1.19: home layouts and app drawer styles
+
+Full version first (flag `DRAWER_STYLES`). Phase 3 of the 2.0 overhaul. Details:
+[docs/DESIGN_SYSTEM.md](docs/DESIGN_SYSTEM.md#home-layouts-and-drawer-styles-119).
+
+- **Two new home layouts** (Settings ▸ Home screen & gestures ▸ Home layout), with a sketch of
+  the chosen layout above the choice:
+  - **Productivity**: *Today* under the clock: your daily routine's step now (or the next one,
+    or "all done"), the next planner block, the next alarm or reminder and your open to-dos. Tap
+    an item to open the routine, the planner, the clock or the to-do list.
+  - **Technical**: a monospace readout with bars for processor, memory, battery and storage. Like
+    the status line, it reads every 5 seconds and only while the home screen shows. Tap it for
+    System info.
+  - Focus is now called **Minimal**; Standard and Dashboard are unchanged. Today and System
+    readout can also be switched on in any layout.
+- **Six drawer styles**: pick one from the style button at the top of the drawer, or in
+  Settings ▸ App drawer ▸ Drawer style.
+  - **Classic grid**: icons with names, A to Z with letter headings (as before).
+  - **Compact grid**: five columns, smaller icons and names.
+  - **List**: one app per row, with its category.
+  - **Category cards**: a card for each folder and category, with a 2 × 2 preview and "+N". Tap
+    a card's title to open it to full width.
+  - **Smart**: Suggested, then Recently used (last 3 days), New this week, your folders, and all
+    apps A to Z.
+  - **Minimal text**: names only, large, no icons.
+- **Drawer style page**: a live preview of your own drawer, then columns (3 to 6), names under
+  icons, order (A to Z, most used, recently used, newest), tabs, the letter index and suggested
+  apps. **Reset** goes back to the classic grid.
+- Most used, Recently used and New this week come from what AI Launcher already keeps on the
+  phone (launch counts and install dates). There's no new permission, and nothing leaves the
+  phone. After a phone restore (more than 20 new apps in a week), New this week stays hidden.
+- Updating keeps your drawer as it was: a grid stays a Classic grid with your 4 or 5 columns, and
+  a list stays a List. The look is saved with exported profiles (Home screen and drawer).
 
 ---
 

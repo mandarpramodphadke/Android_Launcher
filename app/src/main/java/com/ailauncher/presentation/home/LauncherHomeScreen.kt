@@ -189,6 +189,8 @@ fun LauncherHomeScreen(
     onOpenModelLab: (() -> Unit)? = null,
     /** DAILY_ROUTINE: the daily routine (null when this build doesn't have it). */
     onOpenDayRoutine: (() -> Unit)? = null,
+    /** DRAWER_STYLES: the drawer style page ("More options" in the drawer's style menu). */
+    onOpenDrawerStyle: (() -> Unit)? = null,
     viewModel: HomeViewModel = hiltViewModel(),
     drawerViewModel: AppDrawerViewModel = hiltViewModel(),
     foldersViewModel: FoldersViewModel = hiltViewModel(),
@@ -685,6 +687,8 @@ fun LauncherHomeScreen(
         onOpenPlanner = onOpenPlanner,
         onOpenPrivateSpace = ::openPrivateSpace,
         onOpenAndroidLab = onOpenAndroidLab,
+        onSetStyle = drawerViewModel::setStyle,
+        onCustomizeDrawer = onOpenDrawerStyle,
     )
 
     Box(

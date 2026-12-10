@@ -359,7 +359,7 @@ private fun <T> themeOwn(label: String): List<Pair<T?, String>> = listOf(null to
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun <T> ChoiceRow(
+internal fun <T> ChoiceRow(
     title: String,
     subtitle: String?,
     options: List<Pair<T, String>>,

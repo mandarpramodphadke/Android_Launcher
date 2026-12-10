@@ -187,6 +187,7 @@ object LauncherSettingsIndex {
     const val FEATURE_HUB = "feature_hub"
     const val DAY_ROUTINE = "day_routine"
     const val THEME_STUDIO = "theme_studio"
+    const val DRAWER_STYLE = "drawer_style"
 
     val entries = listOf(
         LauncherSettingEntry("Theme and colours", listOf("theme", "dark mode", "light mode", "colours", "colors", "amoled", "material you", "appearance"), SETTINGS),
@@ -207,9 +208,13 @@ object LauncherSettingsIndex {
             "Theme editor", listOf("theme editor", "accent", "accent colour", "accent color", "corners", "rounded", "font", "typography", "glass", "liquid glass", "studio", "cyber", "terminal", "density", "animations", "transparency", "cards"),
             THEME_STUDIO,
         ),
+        LauncherSettingEntry(
+            "Drawer style", listOf("drawer", "app drawer", "app list", "grid", "compact", "list", "category cards", "smart drawer", "columns", "sort apps", "most used", "newest", "letter index", "tabs"),
+            DRAWER_STYLE,
+        ),
         LauncherSettingEntry("Daily routine", listOf("routine", "daily routine", "habits", "streak", "wake up", "gym", "schedule", "weekdays", "weekends"), DAY_ROUTINE),
         LauncherSettingEntry("Feature Hub", listOf("features", "all features", "what can it do", "help", "quick controls", "dashboard widgets"), FEATURE_HUB),
-        LauncherSettingEntry("Home layout", listOf("layout", "dashboard", "focus", "status line", "reduce motion", "animations"), SETTINGS),
+        LauncherSettingEntry("Home layout", listOf("layout", "dashboard", "focus", "minimal", "productivity", "technical", "agenda", "status line", "reduce motion", "animations"), SETTINGS),
         LauncherSettingEntry("Smart Routines", listOf("routine", "routines", "automation", "trigger", "bedtime"), ROUTINES),
         LauncherSettingEntry("AI model", listOf("model", "qwen", "download", "gpu", "cpu", "context"), MODEL),
         LauncherSettingEntry("Model Lab", listOf("benchmark", "profile", "temperature", "top-p", "model lab", "speed"), MODEL_LAB),

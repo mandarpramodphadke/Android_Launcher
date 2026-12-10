@@ -6,7 +6,9 @@ import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.Typeface
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -51,6 +53,7 @@ import com.ailauncher.data.download.ModelCatalog
 import com.ailauncher.data.media.NowPlaying
 import com.ailauncher.data.packages.AppIconData
 import com.ailauncher.domain.ai.ToolNames
+import com.ailauncher.domain.home.DrawerArrangement
 import com.ailauncher.domain.model.AppCategory
 import com.ailauncher.domain.model.AppInfo
 import com.ailauncher.domain.model.AppTheme
@@ -74,6 +77,9 @@ import com.ailauncher.domain.model.DeviceCalendar
 import com.ailauncher.domain.model.DockEntry
 import com.ailauncher.domain.model.DockStyle
 import com.ailauncher.domain.model.DrawerLayout
+import com.ailauncher.domain.model.DrawerLook
+import com.ailauncher.domain.model.DrawerSort
+import com.ailauncher.domain.model.DrawerStyle
 import com.ailauncher.domain.model.DrawerTab
 import com.ailauncher.domain.model.DuplicateGroup
 import com.ailauncher.domain.model.DuplicateScan
@@ -170,6 +176,10 @@ import com.ailauncher.presentation.quick.QuickControlsContent
 import com.ailauncher.presentation.search.SearchActions
 import com.ailauncher.presentation.search.SearchContent
 import com.ailauncher.presentation.settings.ActionSetting
+import com.ailauncher.presentation.settings.DrawerStyleActions
+import com.ailauncher.presentation.settings.DrawerStyleContent
+import com.ailauncher.presentation.settings.HomeLayoutChoice
+import com.ailauncher.presentation.settings.HomeLayoutPreview
 import com.ailauncher.presentation.settings.SectionTitle
 import com.ailauncher.presentation.settings.SwitchSetting
 import com.ailauncher.presentation.settings.ThemePicker
@@ -509,6 +519,32 @@ class ThemeScreenshotTest {
                 add(Shot("theme-editor-cyber-dark") { Editor(settings(AppTheme.CYBER_TECH, ThemeMode.DARK), null) })
                 add(Shot("home-liquid-glass-light-wallpaper") { Home(settings(AppTheme.LIQUID_GLASS, ThemeMode.LIGHT), LightWallpaper, WallpaperTint.Dark) })
             }
+            // 1.19 (full version): the six drawer styles, the Drawer style page and the new home layouts.
+            if (BuildConfig.DRAWER_STYLES) {
+                add(Shot("drawer-style-classic-grid-material-you") { StyledDrawer(settings(AppTheme.MATERIAL_YOU, ThemeMode.DARK), DrawerLook(DrawerStyle.CLASSIC_GRID)) })
+                add(Shot("drawer-style-compact-grid-cyber-tech") { StyledDrawer(settings(AppTheme.CYBER_TECH), DrawerLook(DrawerStyle.COMPACT_GRID, labels = false)) })
+                add(Shot("drawer-style-list-most-used-classic-light") {
+                    StyledDrawer(settings(AppTheme.CLASSIC, ThemeMode.LIGHT), DrawerLook(DrawerStyle.LIST, sort = DrawerSort.MOST_USED))
+                })
+                add(Shot("drawer-style-category-cards-liquid-glass") { StyledDrawer(settings(AppTheme.LIQUID_GLASS, ThemeMode.DARK), DrawerLook(DrawerStyle.CATEGORY_CARDS)) })
+                add(Shot("drawer-style-smart-studio-light") { StyledDrawer(settings(AppTheme.STUDIO, ThemeMode.LIGHT), DrawerLook(DrawerStyle.SMART)) })
+                add(Shot("drawer-style-minimal-text-terminal") { StyledDrawer(settings(AppTheme.TERMINAL), DrawerLook(DrawerStyle.MINIMAL_TEXT, tabs = false)) })
+                add(Shot("settings-drawer-style-material-you-dark") { DrawerStylePage(settings(AppTheme.MATERIAL_YOU, ThemeMode.DARK), DrawerLook(DrawerStyle.SMART)) })
+                add(Shot("settings-drawer-style-classic-light") { DrawerStylePage(settings(AppTheme.CLASSIC, ThemeMode.LIGHT), DrawerLook(DrawerStyle.CLASSIC_GRID, columns = 5)) })
+                add(Shot("home-productivity-material-you") {
+                    Home(settings(AppTheme.MATERIAL_YOU).copy(homeLayout = HomeLayout.PRODUCTIVITY), DarkWallpaper, WallpaperTint.Light, data = DayRoutineFixture.widgetData)
+                })
+                add(Shot("home-productivity-studio-light-wallpaper") {
+                    Home(settings(AppTheme.STUDIO, ThemeMode.LIGHT).copy(homeLayout = HomeLayout.PRODUCTIVITY), LightWallpaper, WallpaperTint.Dark, data = DayRoutineFixture.widgetData)
+                })
+                add(Shot("home-technical-cyber-tech") {
+                    Home(settings(AppTheme.CYBER_TECH).copy(homeLayout = HomeLayout.TECHNICAL), DarkWallpaper, WallpaperTint.Light, data = TechFixture.widgetData)
+                })
+                add(Shot("home-technical-terminal") {
+                    Home(settings(AppTheme.TERMINAL).copy(homeLayout = HomeLayout.TECHNICAL), DarkWallpaper, WallpaperTint.Light, data = TechFixture.widgetData)
+                })
+                add(Shot("settings-home-layouts-graphite") { LayoutPreviews(settings(AppTheme.GRAPHITE)) })
+            }
             add(Shot("settings-theme-picker-light") { Picker(settings(AppTheme.COLORFUL, ThemeMode.LIGHT)) })
             add(Shot("settings-theme-picker-dark") { Picker(settings(AppTheme.NEON, ThemeMode.DARK)) })
         }
@@ -609,24 +645,7 @@ class ThemeScreenshotTest {
         AiLauncherTheme(settings) {
             Box(Modifier.fillMaxSize().background(DarkWallpaper)) {
                 DrawerContent(
-                    state = DrawerUiState(
-                        loading = false,
-                        tab = tab,
-                        layout = if (settings.minimalMode) DrawerLayout.LIST else layout,
-                        columns = 4,
-                        alphabetical = Apps.sortedBy { it.label }.groupBy { it.label.first().uppercase() }
-                            .map { (letter, apps) -> AlphaSection(letter, apps) },
-                        categories = Apps.groupBy { it.category }.toSortedMap(compareBy<AppCategory?> { it?.ordinal ?: Int.MAX_VALUE })
-                            .map { (category, apps) -> CategorySection(category, apps.sortedBy { it.label }) },
-                        totalApps = Apps.size,
-                        notSortedByAi = 0,
-                        progress = CategorizationProgress(running = false, categorized = 0, total = 0),
-                        modelReady = true,
-                        folders = folders,
-                        appsByPackage = Apps.groupBy { it.packageName },
-                        suggestions = Apps.take(5),
-                        badges = mapOf(Apps[1].packageName to 2),
-                    ),
+                    state = drawerState(tab, if (settings.minimalMode) DrawerLayout.LIST else layout, folders),
                     queryState = rememberTextFieldState(),
                     minimal = settings.minimalMode,
                     callbacks = DrawerCallbacks(),
@@ -634,6 +653,79 @@ class ThemeScreenshotTest {
             }
         }
     }
+
+    /** DRAWER_STYLES (1.19): the drawer in [look], as the view model fills it for that style. */
+    @Composable
+    private fun StyledDrawer(settings: LauncherSettings, look: DrawerLook) {
+        AiLauncherTheme(settings) {
+            Box(Modifier.fillMaxSize().background(DarkWallpaper)) {
+                DrawerContent(
+                    state = styledDrawerState(look),
+                    queryState = rememberTextFieldState(),
+                    minimal = false,
+                    callbacks = DrawerCallbacks(onCustomizeDrawer = {}),
+                )
+            }
+        }
+    }
+
+    /** DRAWER_STYLES (1.19): the Drawer style page with its live preview. */
+    @Composable
+    private fun DrawerStylePage(settings: LauncherSettings, look: DrawerLook) {
+        AiLauncherTheme(settings) {
+            DrawerStyleContent(settings.withDrawerLook(look), styledDrawerState(look), DrawerStyleActions())
+        }
+    }
+
+    /** DRAWER_STYLES (1.19): the layout choice and the four layouts' sketches. */
+    @Composable
+    private fun LayoutPreviews(settings: LauncherSettings) {
+        AiLauncherTheme(settings) {
+            Surface(color = MaterialTheme.colorScheme.background, modifier = Modifier.fillMaxSize()) {
+                Column(Modifier.statusBarsPadding().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    HomeLayoutChoice(HomeLayout.TECHNICAL) {}
+                    listOf(HomeLayout.PRODUCTIVITY to HomeLayout.TECHNICAL, HomeLayout.FOCUS to HomeLayout.DASHBOARD).forEach { (left, right) ->
+                        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            HomeLayoutPreview(left, left.parts, Modifier.weight(1f))
+                            HomeLayoutPreview(right, right.parts, Modifier.weight(1f))
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private fun styledDrawerState(look: DrawerLook): DrawerUiState {
+        val byName = Apps.sortedBy { it.label }
+        val used = byName.mapIndexed { i, app -> app.copy(launchCount = (i * 7919) % 23, lastLaunchedAt = ((i * 31) % 11).toLong()) }
+        return drawerState(DrawerTab.ALPHABETICAL, look.layout, listOf(WorkFolder, TravelFolder)).copy(
+            columns = look.gridColumns,
+            look = look,
+            sorted = if (look.sort == DrawerSort.NAME || !look.style.hasTabs) emptyList() else DrawerArrangement.sorted(used, look.sort),
+            recent = if (look.style == DrawerStyle.SMART) byName.drop(5).take(4) else emptyList(),
+            newApps = if (look.style == DrawerStyle.SMART) byName.takeLast(2) else emptyList(),
+            allByName = if (look.style == DrawerStyle.SMART) byName else emptyList(),
+        )
+    }
+
+    private fun drawerState(tab: DrawerTab, layout: DrawerLayout, folders: List<CustomFolder>) = DrawerUiState(
+        loading = false,
+        tab = tab,
+        layout = layout,
+        columns = 4,
+        alphabetical = Apps.sortedBy { it.label }.groupBy { it.label.first().uppercase() }
+            .map { (letter, apps) -> AlphaSection(letter, apps) },
+        categories = Apps.groupBy { it.category }.toSortedMap(compareBy<AppCategory?> { it?.ordinal ?: Int.MAX_VALUE })
+            .map { (category, apps) -> CategorySection(category, apps.sortedBy { it.label }) },
+        totalApps = Apps.size,
+        notSortedByAi = 0,
+        progress = CategorizationProgress(running = false, categorized = 0, total = 0),
+        modelReady = true,
+        folders = folders,
+        appsByPackage = Apps.groupBy { it.packageName },
+        suggestions = Apps.take(5),
+        badges = mapOf(Apps[1].packageName to 2),
+    )
 
     /** The assistant screen as the app draws it (top bar, conversation, input with quick actions). */
     @Composable

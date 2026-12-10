@@ -59,7 +59,7 @@ is deliberately left out (`ProfileSettingsMap`, checked by a test).
 
 | Key | Label in the app | Holds | Default |
 | --- | --- | --- | --- |
-| `launcher` | Home screen and drawer | settings; `pages`; `home_items`; `folders`; `apps` | on |
+| `launcher` | Home screen and drawer | settings (from 1.19 the drawer's look as `drawerLook`); `pages`; `home_items`; `folders`; `apps` | on |
 | `appearance` | Appearance | settings (theme, clock, fonts, blur, minimal mode, text colour; from 1.18 the theme editor's look as `studio`) | on |
 | `gestures` | Gestures | settings (swipe down, double tap, two-finger swipe) | on |
 | `ai_configuration` | AI settings | `settings` (assistant name, style, instructions, spoken replies) and `model` (context, threads, GPU, reply profile, model id) | on |

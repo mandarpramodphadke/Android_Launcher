@@ -183,6 +183,8 @@ fun AppListRow(
     supportingText: String? = null,
     showIcon: Boolean = true,
     badgeCount: Int = 0,
+    /** DRAWER_STYLES "Minimal text": a larger, lighter name with more room around it. */
+    large: Boolean = false,
 ) {
     val haptics = LocalHapticFeedback.current
     val bounds = remember { IconBounds() }
@@ -198,7 +200,7 @@ fun AppListRow(
                     onLongClick()
                 },
             )
-            .padding(horizontal = if (showIcon) 12.dp else 16.dp, vertical = if (showIcon) 8.dp else 11.dp),
+            .padding(horizontal = if (showIcon) 12.dp else 16.dp, vertical = if (showIcon) 8.dp else if (large) 13.dp else 11.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.Start,
     ) {
@@ -209,7 +211,11 @@ fun AppListRow(
         Column(Modifier.weight(1f)) {
             Text(
                 app.label,
-                style = if (showIcon) MaterialTheme.typography.bodyLarge else MaterialTheme.typography.titleMedium,
+                style = when {
+                    showIcon -> MaterialTheme.typography.bodyLarge
+                    large -> MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Light)
+                    else -> MaterialTheme.typography.titleMedium
+                },
                 color = MaterialTheme.colorScheme.onSurface,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,

@@ -117,6 +117,8 @@ fun SettingsScreen(
     onOpenFeatureHub: (() -> Unit)? = null,
     /** THEME_STUDIO: the theme editor (null when this build doesn't have it). */
     onOpenThemeStudio: (() -> Unit)? = null,
+    /** DRAWER_STYLES: the drawer style page. */
+    onOpenDrawerStyle: (() -> Unit)? = null,
     viewModel: SettingsViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -299,7 +301,7 @@ fun SettingsScreen(
                         onSelect = { columns -> viewModel.updateSettings { it.copy(homeGridColumns = columns) } },
                     )
                 }
-                item {
+                if (!BuildConfig.DRAWER_STYLES) item {
                     SegmentedSetting(
                         title = "App drawer columns",
                         options = (4..5).map { it to it.toString() },
@@ -382,7 +384,12 @@ fun SettingsScreen(
 
             // ---------------------------------------------------------------- Drawer
             item { SectionTitle("App drawer") }
-            item {
+            onOpenDrawerStyle?.let { open ->
+                item(key = "drawer-style") {
+                    ActionSetting("Drawer style", "${state.settings.drawerLook.style.label}: grid, compact grid, list, category cards, Smart or minimal text; columns, names, order and tabs", open)
+                }
+            }
+            if (!BuildConfig.DRAWER_STYLES || state.settings.drawerLook.showsTabs) item {
                 SegmentedSetting(
                     title = "Open on",
                     options = listOf(DrawerTab.ALPHABETICAL to "A–Z", DrawerTab.CATEGORIES to "Smart", DrawerTab.FOLDERS to "Folders"),

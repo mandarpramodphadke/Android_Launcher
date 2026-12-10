@@ -204,8 +204,8 @@ fun LauncherStyle.withLooks(settings: LauncherSettings): LauncherStyle {
         homeRows = if (dock) settings.homeRows else LauncherSettings.AUTO_ROWS,
         labelScale = if (dock) settings.labelSize.scale else 1f,
         labelFont = if (dock) settings.labelFont else ClockFont.DEFAULT,
-        homeLayout = if (BuildConfig.TECH_UI) settings.homeLayout else HomeLayout.STANDARD,
-        homeParts = if (BuildConfig.TECH_UI) settings.visibleHomeParts() else HomeLayout.STANDARD.parts,
+        homeLayout = if (BuildConfig.TECH_UI) settings.homeLayoutIn(BuildConfig.DRAWER_STYLES) else HomeLayout.STANDARD,
+        homeParts = if (BuildConfig.TECH_UI) settings.visibleHomeParts(BuildConfig.DRAWER_STYLES) else HomeLayout.STANDARD.parts,
         reduceMotion = BuildConfig.TECH_UI && settings.reduceMotion,
     )
 }

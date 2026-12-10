@@ -1,10 +1,15 @@
 package com.ailauncher.presentation.settings
 
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.ailauncher.BuildConfig
@@ -19,18 +24,21 @@ import com.ailauncher.presentation.system.CardSegments
  * each part can then be switched on or off on its own (choosing a layout again resets them).
  */
 internal fun LazyListScope.homeLayoutSettings(settings: LauncherSettings, onUpdate: ((LauncherSettings) -> LauncherSettings) -> Unit, onOpenQuickControls: (() -> Unit)?) {
+    val layout = settings.homeLayoutIn(BuildConfig.DRAWER_STYLES)
+    val parts = settings.visibleHomeParts(BuildConfig.DRAWER_STYLES)
     item(key = "home-layout") {
         Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
             Text("Home layout", style = MaterialTheme.typography.bodyLarge)
-            CardSegments(HomeLayout.entries.map { it to it.label }, settings.homeLayout, { layout -> onUpdate { it.copy(homeLayout = layout, homeParts = null) } })
-            Text(settings.homeLayout.description, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 6.dp))
+            // DRAWER_STYLES: a live sketch of the home screen with the chosen layout and parts.
+            if (BuildConfig.DRAWER_STYLES) HomeLayoutPreview(layout, parts, Modifier.padding(vertical = 8.dp))
+            HomeLayoutChoice(layout) { chosen -> onUpdate { it.copy(homeLayout = chosen, homeParts = null) } }
+            Text(layout.description, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 6.dp))
         }
     }
-    val parts = settings.visibleHomeParts()
-    HomePart.entries.forEach { part ->
+    availableHomeParts().forEach { part ->
         item(key = "home-part-${part.name}") {
             SwitchSetting(part.label, part.description, part in parts) { on ->
-                onUpdate { s -> s.copy(homeParts = if (on) s.visibleHomeParts() + part else s.visibleHomeParts() - part) }
+                onUpdate { s -> s.copy(homeParts = if (on) s.visibleHomeParts(BuildConfig.DRAWER_STYLES) + part else s.visibleHomeParts(BuildConfig.DRAWER_STYLES) - part) }
             }
         }
     }
@@ -41,5 +49,24 @@ internal fun LazyListScope.homeLayoutSettings(settings: LauncherSettings, onUpda
     }
     onOpenQuickControls?.let { open ->
         item(key = "quick-controls") { ActionSetting("Quick controls", "Flashlight, Do Not Disturb, internet, volume and more in one panel. Also from a gesture or by long-pressing the home screen", open) }
+    }
+}
+
+/** The home layouts this version has (DRAWER_STYLES adds Productivity and Technical). */
+internal fun availableHomeLayouts(): List<HomeLayout> = HomeLayout.entries.filter { BuildConfig.DRAWER_STYLES || !it.extended }
+
+internal fun availableHomeParts(): List<HomePart> = HomePart.entries.filter { BuildConfig.DRAWER_STYLES || !it.extended }
+
+/** Segments for three layouts; chips once there are more than fit in one segmented row. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+internal fun HomeLayoutChoice(selected: HomeLayout, onSelect: (HomeLayout) -> Unit) {
+    val layouts = availableHomeLayouts()
+    if (layouts.size <= 3) {
+        CardSegments(layouts.map { it to it.label }, selected, onSelect)
+        return
+    }
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 4.dp)) {
+        layouts.forEach { layout -> FilterChip(selected = layout == selected, onClick = { onSelect(layout) }, label = { Text(layout.label) }) }
     }
 }

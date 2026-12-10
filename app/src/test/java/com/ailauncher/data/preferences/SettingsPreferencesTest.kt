@@ -14,6 +14,10 @@ import com.ailauncher.domain.model.ClockFont
 import com.ailauncher.domain.model.CornerStyle
 import com.ailauncher.domain.model.Density
 import com.ailauncher.domain.model.DockStyle
+import com.ailauncher.domain.model.DrawerLayout
+import com.ailauncher.domain.model.DrawerLook
+import com.ailauncher.domain.model.DrawerSort
+import com.ailauncher.domain.model.DrawerStyle
 import com.ailauncher.domain.model.GestureAction
 import com.ailauncher.domain.model.HomeLayout
 import com.ailauncher.domain.model.HomePart
@@ -104,6 +108,59 @@ class SettingsPreferencesTest {
         prefs.writeLauncherSettings(settings.copy(studio = ThemeStudio()))
         assertThat(prefs.asMap().keys.map { it.name }).doesNotContain("theme_studio")
         assertThat(prefs.toLauncherSettings().studio).isEqualTo(ThemeStudio())
+    }
+
+    @Test
+    fun roundTripsTheDrawerLookOf119() {
+        val look = DrawerLook(DrawerStyle.SMART, columns = 6, labels = false, sort = DrawerSort.MOST_USED, tabs = false, letterIndex = false)
+        val settings = LauncherSettings().withDrawerLook(look)
+        val prefs = mutablePreferencesOf().apply { writeLauncherSettings(settings) }
+        assertThat(prefs.toLauncherSettings()).isEqualTo(settings)
+        assertThat(prefs.toLauncherSettings().drawerLook).isEqualTo(look)
+
+        // A look the older settings say on their own stores nothing extra.
+        prefs.writeLauncherSettings(settings.withDrawerLook(DrawerLook(DrawerStyle.LIST)))
+        assertThat(prefs.asMap().keys.map { it.name }).doesNotContain("drawer_look")
+        assertThat(prefs.toLauncherSettings().drawerLook).isEqualTo(DrawerLook(DrawerStyle.LIST))
+        prefs.writeLauncherSettings(settings.withDrawerLook(DrawerLook(DrawerStyle.CLASSIC_GRID, columns = 5)))
+        assertThat(prefs.asMap().keys.map { it.name }).doesNotContain("drawer_look")
+        assertThat(prefs.toLauncherSettings().drawerLook).isEqualTo(DrawerLook(DrawerStyle.CLASSIC_GRID, columns = 5))
+    }
+
+    @Test
+    fun aDrawerFromBeforeDrawerStylesKeepsItsLook() {
+        val list = preferencesOf(SettingsKeys.DRAWER_LAYOUT to "LIST", SettingsKeys.GRID_COLUMNS to 5).toLauncherSettings()
+        assertThat(list.drawerLook).isEqualTo(DrawerLook(DrawerStyle.LIST))
+        val grid = preferencesOf(SettingsKeys.GRID_COLUMNS to 5).toLauncherSettings()
+        assertThat(grid.drawerLook).isEqualTo(DrawerLook(DrawerStyle.CLASSIC_GRID, columns = 5))
+    }
+
+    @Test
+    fun theOlderDrawerSettingsWinWhenOnlyTheyChanged() {
+        // The grid/list button of a version without drawer styles flips only the older setting.
+        val smart = LauncherSettings().withDrawerLook(DrawerLook(DrawerStyle.SMART))
+        val prefs = mutablePreferencesOf().apply { writeLauncherSettings(smart) }
+        prefs.writeLauncherSettings(prefs.toLauncherSettings().copy(drawerLayout = DrawerLayout.LIST))
+        assertThat(prefs.asMap().keys.map { it.name }).doesNotContain("drawer_look")
+        assertThat(prefs.toLauncherSettings().drawerLook).isEqualTo(DrawerLook(DrawerStyle.LIST))
+
+        // A stored look that disagrees with the older settings (written by another path) is not used.
+        assertThat(readDrawerLook(encodeDrawerLook(DrawerLook(DrawerStyle.COMPACT_GRID)), DrawerLayout.GRID, 4))
+            .isEqualTo(DrawerLook())
+        assertThat(readDrawerLook(encodeDrawerLook(DrawerLook(DrawerStyle.COMPACT_GRID)), DrawerLayout.GRID, 5))
+            .isEqualTo(DrawerLook(DrawerStyle.COMPACT_GRID))
+    }
+
+    @Test
+    fun unreadableDrawerLookFallsBackToTheOlderSettings() {
+        assertThat(decodeDrawerLook("not json")).isNull()
+        assertThat(decodeDrawerLook(null)).isNull()
+        assertThat(readDrawerLook("{", DrawerLayout.LIST, 4)).isEqualTo(DrawerLook(DrawerStyle.LIST))
+        // A newer version's style is unknown here: the older settings decide.
+        assertThat(readDrawerLook("""{"style":"HOLOGRAM"}""", DrawerLayout.GRID, 5)).isEqualTo(DrawerLook(DrawerStyle.CLASSIC_GRID, columns = 5))
+        // Unknown fields are ignored and columns brought into range.
+        assertThat(decodeDrawerLook("""{"style":"SMART","columns":99,"sparkle":true}"""))
+            .isEqualTo(DrawerLook(DrawerStyle.SMART, columns = DrawerLook.MAX_COLUMNS))
     }
 
     @Test
