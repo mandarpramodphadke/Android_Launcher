@@ -47,6 +47,7 @@ import com.ailauncher.domain.model.FileAccessLevel
 import com.ailauncher.domain.model.FileEntry
 import com.ailauncher.domain.model.StorageCategory
 import com.ailauncher.domain.system.SystemFormat
+import com.ailauncher.domain.util.bestEffort
 import java.util.Locale
 
 /** SYSTEM_DASHBOARD: where storage goes, the biggest and oldest files, and exact copies. */
@@ -61,7 +62,7 @@ internal fun StorageAnalyzerPage(system: SystemInfoUiState, padding: PaddingValu
     val delete = rememberLauncherForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { viewModel.afterDelete() }
     val askToDelete: ((List<FileEntry>) -> Unit)? = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
         { files ->
-            runCatching {
+            bestEffort {
                 val request = MediaStore.createDeleteRequest(context.contentResolver, files.map { it.uri.toUri() })
                 delete.launch(IntentSenderRequest.Builder(request.intentSender).build())
             }
@@ -272,5 +273,5 @@ private fun open(context: Context, file: FileEntry) {
     val view = Intent(Intent.ACTION_VIEW)
         .setDataAndType(file.uri.toUri(), file.mimeType ?: "*/*")
         .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
-    runCatching { context.startActivity(view) }
+    bestEffort { context.startActivity(view) }
 }

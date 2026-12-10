@@ -143,6 +143,7 @@ import com.ailauncher.domain.model.MessageStatus
 import com.ailauncher.domain.model.ReportReason
 import com.ailauncher.domain.model.ToolInvocation
 import com.ailauncher.domain.model.ToolStatus
+import com.ailauncher.domain.util.bestEffort
 import com.ailauncher.presentation.components.EngineDetailsSheet
 import com.ailauncher.presentation.components.EngineStatusChip
 import com.ailauncher.presentation.components.LauncherTextField
@@ -380,7 +381,7 @@ fun AiChatScreen(
                 compactThinking = BuildConfig.CHAT_CUSTOMIZATION,
                 placeholder = "Message $assistantName…",
                 translucent = veiled,
-                onVoice = if (voiceAvailable) ({ runCatching { voiceLauncher.launch(voiceIntent) } }) else null,
+                onVoice = if (voiceAvailable) ({ bestEffort { voiceLauncher.launch(voiceIntent) } }) else null,
             )
         },
     ) { padding ->

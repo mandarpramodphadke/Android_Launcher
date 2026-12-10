@@ -1,5 +1,6 @@
 package com.ailauncher.domain.calendar
 
+import com.ailauncher.domain.util.bestEffort
 import java.time.DayOfWeek
 import java.time.Duration
 import java.time.Instant
@@ -341,7 +342,7 @@ object IcsParser {
 object TimeZones {
     fun resolve(tzid: String): ZoneId? {
         val id = tzid.trim().trim('"')
-        runCatching { return ZoneId.of(id) }
+        bestEffort { return ZoneId.of(id) }
         WINDOWS[id]?.let { return ZoneId.of(it) }
         // "/mozilla.org/20050126_1/Europe/London" and similar.
         val tail = id.split('/').takeLast(2).joinToString("/")

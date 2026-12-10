@@ -11,6 +11,7 @@ import android.os.storage.StorageManager
 import com.ailauncher.data.local.dao.AppDao
 import com.ailauncher.domain.repository.AppUsageRepository
 import com.ailauncher.domain.suggestions.LaunchSignal
+import com.ailauncher.domain.util.bestEffort
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -45,7 +46,7 @@ class AppUsageRepositoryImpl @Inject constructor(
     override suspend fun lastUsedTimes(sinceMillis: Long): Map<String, Long> = withContext(Dispatchers.IO) {
         val result = HashMap<String, Long>()
         if (hasUsageAccess()) {
-            runCatching {
+            bestEffort {
                 usageStats?.queryAndAggregateUsageStats(sinceMillis, System.currentTimeMillis())?.forEach { (pkg, stats) ->
                     val last = maxOf(stats.lastTimeVisible, stats.lastTimeUsed)
                     if (last > 0) result[pkg] = last

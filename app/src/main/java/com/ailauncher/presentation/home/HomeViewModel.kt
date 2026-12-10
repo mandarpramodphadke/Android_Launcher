@@ -53,13 +53,13 @@ import com.ailauncher.domain.model.HomePart
 import com.ailauncher.domain.model.LauncherSettings
 import com.ailauncher.domain.model.LauncherWidgetConfig
 import com.ailauncher.domain.model.LauncherWidgetKind
-import com.ailauncher.domain.model.WidgetStyle
 import com.ailauncher.domain.model.PlannerBlock
 import com.ailauncher.domain.model.SmartExtraction
 import com.ailauncher.domain.model.SmartPill
 import com.ailauncher.domain.model.TodoItem
 import com.ailauncher.domain.model.TodoPriority
 import com.ailauncher.domain.model.UpcomingEvent
+import com.ailauncher.domain.model.WidgetStyle
 import com.ailauncher.domain.repository.AppRepository
 import com.ailauncher.domain.repository.ContactRepository
 import com.ailauncher.domain.repository.DockRepository
@@ -83,6 +83,7 @@ import com.ailauncher.domain.speech.VoicePrompts
 import com.ailauncher.domain.system.SystemGlance
 import com.ailauncher.domain.system.SystemGlanceRules
 import com.ailauncher.domain.ui.StatusLevel
+import com.ailauncher.domain.util.bestEffort
 import com.ailauncher.presentation.components.HomeGridMetrics
 import com.ailauncher.presentation.components.LaunchRequest
 import com.ailauncher.presentation.components.LauncherAppsViewModel
@@ -451,7 +452,7 @@ class HomeViewModel @Inject constructor(
             .setDataAndType(file.uri.toUri(), file.mimeType ?: "*/*")
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_GRANT_READ_URI_PERMISSION)
         val opened = runCatching { context.startActivity(Intent.createChooser(view, file.name).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }.isSuccess
-        if (opened) viewModelScope.launch { runCatching { files.recordAccess(file, "opened") } } else message("No app can open ${file.name}")
+        if (opened) viewModelScope.launch { bestEffort { files.recordAccess(file, "opened") } } else message("No app can open ${file.name}")
     }
 
     fun copyAnswer(answer: QuickAnswer) {
@@ -540,7 +541,7 @@ class HomeViewModel @Inject constructor(
     }
 
     fun openClockApp() {
-        runCatching {
+        bestEffort {
             context.startActivity(Intent(AlarmClock.ACTION_SHOW_ALARMS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         }
     }
@@ -828,11 +829,11 @@ class HomeViewModel @Inject constructor(
     }
 
     fun dial(number: String) {
-        runCatching { context.startActivity(Intent(Intent.ACTION_DIAL, Uri.fromParts("tel", number, null)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+        bestEffort { context.startActivity(Intent(Intent.ACTION_DIAL, Uri.fromParts("tel", number, null)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
     }
 
     fun email(address: String) {
-        runCatching { context.startActivity(Intent(Intent.ACTION_SENDTO, Uri.fromParts("mailto", address, null)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+        bestEffort { context.startActivity(Intent(Intent.ACTION_SENDTO, Uri.fromParts("mailto", address, null)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
     }
 
     private companion object {

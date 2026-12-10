@@ -8,6 +8,7 @@ import androidx.core.content.ContextCompat
 import com.ailauncher.domain.model.ContactMatch
 import com.ailauncher.domain.repository.ContactRepository
 import com.ailauncher.domain.search.FuzzyMatcher
+import com.ailauncher.domain.util.bestEffort
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -35,7 +36,7 @@ class ContactRepositoryImpl @Inject constructor(
             ContactsContract.CommonDataKinds.Phone.LABEL,
             ContactsContract.CommonDataKinds.Phone.IS_SUPER_PRIMARY,
         )
-        runCatching {
+        bestEffort {
             context.contentResolver.query(ContactsContract.CommonDataKinds.Phone.CONTENT_URI, projection, null, null, null)?.use { c ->
                 while (c.moveToNext() && rows.size < MAX_ROWS) {
                     val displayName = c.getString(0) ?: continue

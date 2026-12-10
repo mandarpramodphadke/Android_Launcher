@@ -1,5 +1,6 @@
 package com.ailauncher.domain.profile
 
+import com.ailauncher.domain.util.bestEffort
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -166,10 +167,10 @@ object ProfileCodec {
             isNamespaceAware = false
             isExpandEntityReferences = false
             isXIncludeAware = false
-            runCatching { setFeature("http://apache.org/xml/features/disallow-doctype-decl", true) }
-            runCatching { setFeature("http://xml.org/sax/features/external-general-entities", false) }
-            runCatching { setFeature("http://xml.org/sax/features/external-parameter-entities", false) }
-            runCatching { setFeature(XMLConstants.FEATURE_SECURE_PROCESSING, true) }
+            bestEffort { setFeature("http://apache.org/xml/features/disallow-doctype-decl", true) }
+            bestEffort { setFeature("http://xml.org/sax/features/external-general-entities", false) }
+            bestEffort { setFeature("http://xml.org/sax/features/external-parameter-entities", false) }
+            bestEffort { setFeature(XMLConstants.FEATURE_SECURE_PROCESSING, true) }
         }
         if (Regex("<!DOCTYPE", RegexOption.IGNORE_CASE).containsMatchIn(text)) throw ProfileException("This XML file declares a document type, which profiles never do.")
         val document = runCatching { factory.newDocumentBuilder().parse(InputSource(StringReader(text))) }

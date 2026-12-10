@@ -7,6 +7,7 @@ import android.content.IntentFilter
 import android.os.BatteryManager
 import androidx.core.content.ContextCompat
 import com.ailauncher.domain.model.BatteryGlance
+import com.ailauncher.domain.util.bestEffort
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
@@ -29,7 +30,7 @@ class BatteryMonitor @Inject constructor(
         // The broadcast is sticky: registering returns the current state straight away.
         val sticky = ContextCompat.registerReceiver(context, receiver, IntentFilter(Intent.ACTION_BATTERY_CHANGED), ContextCompat.RECEIVER_NOT_EXPORTED)
         trySend(sticky?.let(::read))
-        awaitClose { runCatching { context.unregisterReceiver(receiver) } }
+        awaitClose { bestEffort { context.unregisterReceiver(receiver) } }
     }.distinctUntilChanged()
 
     private fun read(intent: Intent): BatteryGlance? {

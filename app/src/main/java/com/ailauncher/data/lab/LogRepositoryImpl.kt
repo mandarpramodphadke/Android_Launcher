@@ -12,6 +12,7 @@ import com.ailauncher.domain.lab.LogRepository
 import com.ailauncher.domain.lab.LogRules
 import com.ailauncher.domain.lab.LogText
 import com.ailauncher.domain.repository.SettingsRepository
+import com.ailauncher.domain.util.bestEffort
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.BufferOverflow
@@ -68,10 +69,10 @@ class LogRepositoryImpl @Inject constructor(
             val batch = mutableListOf(first)
             while (batch.size < BATCH) batch += queue.tryReceive().getOrNull() ?: break
             if (enabled.filterNotNull().first()) {
-                runCatching { dao.insertAll(batch) }
+                bestEffort { dao.insertAll(batch) }
                 sinceTrim += batch.size
                 if (sinceTrim >= TRIM_EVERY) {
-                    runCatching { dao.keepNewest(LogRules.MAX_ROWS) }
+                    bestEffort { dao.keepNewest(LogRules.MAX_ROWS) }
                     sinceTrim = 0
                 }
             }
@@ -86,7 +87,7 @@ class LogRepositoryImpl @Inject constructor(
         if (!BuildConfig.DEVELOPER_MODE) return
         val previous = Thread.getDefaultUncaughtExceptionHandler()
         Thread.setDefaultUncaughtExceptionHandler { thread, error ->
-            runCatching {
+            bestEffort {
                 if (enabled.value == true) {
                     val where = error.stackTrace.take(3).joinToString(" < ") { "${it.className.substringAfterLast('.')}.${it.methodName}:${it.lineNumber}" }
                     val entry = AppLogEntity(

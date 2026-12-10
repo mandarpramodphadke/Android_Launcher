@@ -28,8 +28,8 @@ import androidx.compose.material.icons.rounded.CheckBoxOutlineBlank
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Event
 import androidx.compose.material.icons.rounded.History
-import androidx.compose.material.icons.rounded.Notifications
 import androidx.compose.material.icons.rounded.NotificationAdd
+import androidx.compose.material.icons.rounded.Notifications
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Settings
@@ -68,6 +68,7 @@ import com.ailauncher.domain.search.QueryKind
 import com.ailauncher.domain.search.SearchFilter
 import com.ailauncher.domain.search.SearchHit
 import com.ailauncher.domain.search.SearchKind
+import com.ailauncher.domain.util.bestEffort
 import com.ailauncher.presentation.components.LauncherTextField
 import com.ailauncher.presentation.components.ThemedSystemBarIcons
 import com.ailauncher.presentation.system.CardSwitch
@@ -95,7 +96,7 @@ fun SearchScreen(
     val focus = remember { FocusRequester() }
     LaunchedEffect(Unit) {
         viewModel.start(initialQuery)
-        runCatching { focus.requestFocus() }
+        bestEffort { focus.requestFocus() }
     }
     LaunchedEffect(viewModel) { viewModel.destinations.collect(onDestination) }
     LaunchedEffect(viewModel) { viewModel.messages.collect { snackbar.showSnackbar(it) } }

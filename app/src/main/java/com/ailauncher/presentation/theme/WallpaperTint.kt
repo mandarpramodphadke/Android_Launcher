@@ -17,6 +17,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.platform.LocalContext
 import com.ailauncher.domain.model.HomeTextColor
+import com.ailauncher.domain.util.bestEffort
 
 /**
  * Colours for content drawn straight on the wallpaper (home screen clock, chips, favourites).
@@ -103,8 +104,8 @@ fun rememberWallpaperTint(override: HomeTextColor): WallpaperTint {
         val listener = WallpaperManager.OnColorsChangedListener { colors, which ->
             if (which and WallpaperManager.FLAG_SYSTEM != 0) update(colors)
         }
-        runCatching { manager.addOnColorsChangedListener(listener, Handler(Looper.getMainLooper())) }
-        onDispose { runCatching { manager.removeOnColorsChangedListener(listener) } }
+        bestEffort { manager.addOnColorsChangedListener(listener, Handler(Looper.getMainLooper())) }
+        onDispose { bestEffort { manager.removeOnColorsChangedListener(listener) } }
     }
     return if (WallpaperPolarity.darkText(override, hint, luminances)) WallpaperTint.Dark else WallpaperTint.Light
 }

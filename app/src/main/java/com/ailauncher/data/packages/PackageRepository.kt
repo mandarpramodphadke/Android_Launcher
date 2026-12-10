@@ -7,21 +7,21 @@ import android.content.Intent
 import android.content.pm.ApplicationInfo
 import android.content.pm.LauncherApps
 import android.content.pm.PackageManager
+import android.graphics.Rect
 import android.net.Uri
 import android.os.Build
+import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.os.Process
-import android.graphics.Rect
-import android.os.Bundle
 import android.os.UserHandle
 import android.provider.MediaStore
 import android.provider.Settings
 import android.util.Log
 import androidx.core.content.edit
 import androidx.core.net.toUri
-import com.ailauncher.data.home.DockCoordinator
 import com.ailauncher.data.automation.LaunchSignals
+import com.ailauncher.data.home.DockCoordinator
 import com.ailauncher.data.local.dao.AppDao
 import com.ailauncher.data.local.entity.AppAliasEntity
 import com.ailauncher.data.local.entity.AppCategoryEntity
@@ -37,6 +37,7 @@ import com.ailauncher.domain.model.CategorySource
 import com.ailauncher.domain.repository.AppRepository
 import com.ailauncher.domain.repository.CategorizationScheduler
 import com.ailauncher.domain.search.FuzzyMatcher
+import com.ailauncher.domain.util.bestEffort
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -100,7 +101,7 @@ class PackageRepository @Inject constructor(
                 runCatching { sync() }.onFailure { Log.w(TAG, "Package sync failed", it) }
             }
         }
-        runCatching { launcherApps?.registerCallback(launcherAppsCallback, Handler(Looper.getMainLooper())) }
+        bestEffort { launcherApps?.registerCallback(launcherAppsCallback, Handler(Looper.getMainLooper())) }
     }
 
     /** Coalesces bursts of package events (an app update fires several) into one sync. */

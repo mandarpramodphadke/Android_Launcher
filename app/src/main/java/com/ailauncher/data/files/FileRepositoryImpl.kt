@@ -27,6 +27,7 @@ import com.ailauncher.domain.model.FileQueryResult
 import com.ailauncher.domain.model.FileTypeFilter
 import com.ailauncher.domain.model.SearchFolder
 import com.ailauncher.domain.repository.FileRepository
+import com.ailauncher.domain.util.bestEffort
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
@@ -119,7 +120,7 @@ class FileRepositoryImpl @Inject constructor(
     }
 
     override suspend fun removeSearchFolder(uri: String) = withContext(Dispatchers.IO) {
-        runCatching { resolver.releasePersistableUriPermission(uri.toUri(), Intent.FLAG_GRANT_READ_URI_PERMISSION) }
+        bestEffort { resolver.releasePersistableUriPermission(uri.toUri(), Intent.FLAG_GRANT_READ_URI_PERMISSION) }
         scanCache = null
         folderVersion.value++
         Unit

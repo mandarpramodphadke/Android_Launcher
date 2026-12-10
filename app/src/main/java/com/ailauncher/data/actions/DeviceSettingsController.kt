@@ -9,6 +9,7 @@ import android.os.Handler
 import android.os.Looper
 import android.provider.Settings
 import com.ailauncher.domain.ai.ToggleState
+import com.ailauncher.domain.util.bestEffort
 import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -40,7 +41,7 @@ class DeviceSettingsController @Inject constructor(
     }
 
     init {
-        runCatching {
+        bestEffort {
             cameraManager?.registerTorchCallback(
                 object : CameraManager.TorchCallback() {
                     override fun onTorchModeChanged(cameraId: String, enabled: Boolean) {

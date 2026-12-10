@@ -17,6 +17,7 @@ import android.util.SizeF
 import android.view.HapticFeedbackConstants
 import android.view.MotionEvent
 import android.view.ViewConfiguration
+import com.ailauncher.domain.util.bestEffort
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -70,7 +71,7 @@ class LauncherWidgetHost @Inject constructor(
     fun allocateId(): Int = host.allocateAppWidgetId()
 
     fun deleteId(appWidgetId: Int) {
-        runCatching { host.deleteAppWidgetId(appWidgetId) }
+        bestEffort { host.deleteAppWidgetId(appWidgetId) }
     }
 
     fun info(appWidgetId: Int): AppWidgetProviderInfo? = runCatching { manager.getAppWidgetInfo(appWidgetId) }.getOrNull()
@@ -111,7 +112,7 @@ class LauncherWidgetHost @Inject constructor(
 
     /** Tells the widget its size (in dp) so it can pick a layout. */
     fun updateSize(view: AppWidgetHostView, widthDp: Float, heightDp: Float) {
-        runCatching {
+        bestEffort {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                 view.updateAppWidgetSize(Bundle(), listOf(SizeF(widthDp, heightDp)))
             } else {

@@ -14,6 +14,7 @@ import android.util.Log
 import androidx.core.content.getSystemService
 import androidx.core.graphics.scale
 import com.ailauncher.data.notifications.AiNotificationListener
+import com.ailauncher.domain.util.bestEffort
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
@@ -101,7 +102,7 @@ class NowPlayingRepository @Inject constructor(
             false
         }
         awaitClose {
-            if (registered) runCatching { manager.removeOnActiveSessionsChangedListener(sessionsListener) }
+            if (registered) bestEffort { manager.removeOnActiveSessionsChangedListener(sessionsListener) }
             watched?.unregisterCallback(controllerCallback)
             current = null
         }

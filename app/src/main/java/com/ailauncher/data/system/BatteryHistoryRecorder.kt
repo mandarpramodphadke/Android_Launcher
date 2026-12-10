@@ -14,6 +14,7 @@ import com.ailauncher.domain.repository.SettingsRepository
 import com.ailauncher.domain.system.BatteryHistory
 import com.ailauncher.domain.system.BatterySample
 import com.ailauncher.domain.system.ThermalAdvice
+import com.ailauncher.domain.util.bestEffort
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.channels.awaitClose
@@ -98,7 +99,7 @@ class BatteryHistoryRecorder @Inject constructor(
         val thermalListener = PowerManager.OnThermalStatusChangedListener { emit() }
         powerManager?.addThermalStatusListener(context.mainExecutor, thermalListener)
         awaitClose {
-            runCatching { context.unregisterReceiver(receiver) }
+            bestEffort { context.unregisterReceiver(receiver) }
             powerManager?.removeThermalStatusListener(thermalListener)
         }
     }.conflate()

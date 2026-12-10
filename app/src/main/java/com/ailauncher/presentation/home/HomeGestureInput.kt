@@ -40,7 +40,7 @@ internal fun Modifier.twoFingerSwipeDown(enabled: () -> Boolean, tracker: MultiT
                 val pressed = event.changes.filter { it.pressed }
                 if (pressed.size >= 2) {
                     tracker.active = true
-                    pressed.forEach { starts.getOrPut(it.id) { it.position } }
+                    pressed.forEach { if (it.id !in starts) starts[it.id] = it.position }
                     val moved = pressed.mapNotNull { change -> starts[change.id]?.let { change.position.y - it.y } }
                     if (!fired && moved.size >= 2 && moved.all { it > threshold }) {
                         fired = true

@@ -100,6 +100,7 @@ import com.ailauncher.domain.model.TodoItem
 import com.ailauncher.domain.model.actionFor
 import com.ailauncher.domain.model.appFor
 import com.ailauncher.domain.usecase.TodoWidgets
+import com.ailauncher.domain.util.bestEffort
 import com.ailauncher.presentation.HomePress
 import com.ailauncher.presentation.chat.AiChatScreen
 import com.ailauncher.presentation.components.AppActionsSheet
@@ -412,7 +413,7 @@ fun LauncherHomeScreen(
                 openDrawer()
                 scope.launch {
                     delay(SEARCH_FOCUS_DELAY_MILLIS)
-                    runCatching { drawerSearchFocus.requestFocus() }
+                    bestEffort { drawerSearchFocus.requestFocus() }
                 }
             }
             GestureAction.APP_DRAWER -> openDrawer()
@@ -1043,7 +1044,7 @@ fun LauncherHomeScreen(
     if (showHomeMenu) {
         HomeMenuSheet(
             onWallpaper = {
-                runCatching {
+                bestEffort {
                     context.startActivity(
                         Intent.createChooser(Intent(Intent.ACTION_SET_WALLPAPER), "Choose wallpaper").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
                     )
@@ -1125,14 +1126,14 @@ fun LauncherHomeScreen(
             confirmButton = {
                 TextButton(onClick = {
                     showLockSetup = false
-                    runCatching { context.startActivity(viewModel.accessibilitySettingsIntent()) }
+                    bestEffort { context.startActivity(viewModel.accessibilitySettingsIntent()) }
                 }) { Text("Accessibility settings") }
             },
             dismissButton = {
                 Row {
                     TextButton(onClick = {
                         showLockSetup = false
-                        runCatching { context.startActivity(viewModel.deviceAdminIntent().addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+                        bestEffort { context.startActivity(viewModel.deviceAdminIntent().addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
                     }) { Text("Device admin") }
                     TextButton(onClick = {
                         showLockSetup = false

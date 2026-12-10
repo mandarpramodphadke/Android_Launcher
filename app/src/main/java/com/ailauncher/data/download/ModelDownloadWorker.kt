@@ -18,6 +18,7 @@ import com.ailauncher.data.reminders.Notifications
 import com.ailauncher.domain.lab.AppLog
 import com.ailauncher.domain.lab.LogCategory
 import com.ailauncher.domain.model.ModelSpec
+import com.ailauncher.domain.util.bestEffort
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedInject
 import kotlinx.coroutines.Dispatchers
@@ -163,7 +164,7 @@ class ModelDownloadWorker @AssistedInject constructor(
     }
 
     private suspend fun updateNotification(downloaded: Long, total: Long) {
-        runCatching { setForeground(foregroundInfo(downloaded, total)) }
+        bestEffort { setForeground(foregroundInfo(downloaded, total)) }
     }
 
     private fun foregroundInfo(downloaded: Long, total: Long): ForegroundInfo {

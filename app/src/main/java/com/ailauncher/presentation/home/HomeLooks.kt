@@ -2,7 +2,6 @@ package com.ailauncher.presentation.home
 
 import android.app.WallpaperManager
 import android.os.Build
-import com.ailauncher.BuildConfig
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -12,6 +11,8 @@ import androidx.compose.ui.graphics.RenderEffect
 import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.dp
+import com.ailauncher.BuildConfig
+import com.ailauncher.domain.util.bestEffort
 import kotlinx.coroutines.flow.distinctUntilChanged
 
 /** How far the home screen is blurred behind the open drawer, folders and menus. */
@@ -33,7 +34,7 @@ internal fun WallpaperParallax(enabled: Boolean, pagerState: PagerState) {
         if (!enabled) {
             // Back to the centre after the setting is turned off (builds without the feature
             // never touch the wallpaper offsets).
-            if (BuildConfig.BLUR_EFFECTS) view.windowToken?.let { token -> runCatching { manager.setWallpaperOffsets(token, 0.5f, 0.5f) } }
+            if (BuildConfig.BLUR_EFFECTS) view.windowToken?.let { token -> bestEffort { manager.setWallpaperOffsets(token, 0.5f, 0.5f) } }
             return@LaunchedEffect
         }
         snapshotFlow { (pagerState.currentPage + pagerState.currentPageOffsetFraction) to pagerState.pageCount }
@@ -42,7 +43,7 @@ internal fun WallpaperParallax(enabled: Boolean, pagerState: PagerState) {
                 val token = view.windowToken ?: return@collect
                 val steps = (pages - 1).coerceAtLeast(1)
                 val x = if (pages <= 1) 0.5f else (position / steps).coerceIn(0f, 1f)
-                runCatching {
+                bestEffort {
                     manager.setWallpaperOffsetSteps(1f / steps, 1f)
                     manager.setWallpaperOffsets(token, x, 0.5f)
                 }

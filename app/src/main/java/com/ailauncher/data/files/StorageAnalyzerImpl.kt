@@ -14,6 +14,7 @@ import com.ailauncher.domain.model.StorageCategoryUsage
 import com.ailauncher.domain.repository.StorageAnalyzer
 import com.ailauncher.domain.system.DuplicateFinder
 import com.ailauncher.domain.system.StorageCategories
+import com.ailauncher.domain.util.bestEffort
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
@@ -57,7 +58,7 @@ class StorageAnalyzerImpl @Inject constructor(
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) add(MediaStore.MediaColumns.IS_DOWNLOAD)
         }.toTypedArray()
         val args = Bundle().apply { putString(ContentResolver.QUERY_ARG_SQL_SELECTION, "${MediaStore.MediaColumns.SIZE} > 0") }
-        runCatching {
+        bestEffort {
             resolver.query(MediaStore.Files.getContentUri(MediaStore.VOLUME_EXTERNAL), projection, args, null)?.use { cursor ->
                 val mime = cursor.getColumnIndexOrThrow(MediaStore.MediaColumns.MIME_TYPE)
                 val name = cursor.getColumnIndexOrThrow(MediaStore.MediaColumns.DISPLAY_NAME)

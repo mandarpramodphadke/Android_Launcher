@@ -13,6 +13,7 @@ import com.ailauncher.domain.dayroutine.GridCell
 import com.ailauncher.domain.dayroutine.RoutineStats
 import com.ailauncher.domain.dayroutine.RoutineStep
 import com.ailauncher.domain.repository.SettingsRepository
+import com.ailauncher.domain.util.bestEffort
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -100,7 +101,7 @@ class DayRoutineViewModel @Inject constructor(
 
     init {
         // Fill in the days since the routine was last opened, so missed days show in the grid.
-        viewModelScope.launch { runCatching { repository.refresh(LocalDate.now()) } }
+        viewModelScope.launch { bestEffort { repository.refresh(LocalDate.now()) } }
     }
 
     fun toggle(step: RoutineStep) {

@@ -82,6 +82,7 @@ import com.ailauncher.domain.lab.LogRules
 import com.ailauncher.domain.lab.PermissionKind
 import com.ailauncher.domain.lab.PermissionNames
 import com.ailauncher.domain.system.ReportFormat
+import com.ailauncher.domain.util.bestEffort
 import com.ailauncher.presentation.components.ThemedSystemBarIcons
 import com.ailauncher.presentation.system.CardSegments
 import com.ailauncher.presentation.system.CardSwitch
@@ -318,12 +319,12 @@ fun AppInspectorScreen(packageName: String, onBack: () -> Unit, viewModel: AppIn
             state = state,
             padding = padding,
             actions = AppInspectorActions(
-                onOpen = { context.packageManager.getLaunchIntentForPackage(packageName)?.let { runCatching { context.startActivity(it) } } },
+                onOpen = { context.packageManager.getLaunchIntentForPackage(packageName)?.let { bestEffort { context.startActivity(it) } } },
                 onSettings = { viewModel.openSettings(packageName) },
                 onShare = {
                     viewModel.shareText()?.let { text ->
                         val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text)
-                        runCatching { context.startActivity(Intent.createChooser(send, "Share app details")) }
+                        bestEffort { context.startActivity(Intent.createChooser(send, "Share app details")) }
                     }
                 },
                 onCopyPackage = {
@@ -465,7 +466,7 @@ fun LogCenterScreen(onBack: () -> Unit, viewModel: LogCenterViewModel = hiltView
                         TextButton(onClick = {
                             pickFormat = false
                             val name = viewModel.exportFileName(format)
-                            runCatching {
+                            bestEffort {
                                 when (format) {
                                     ReportFormat.TEXT -> saveText.launch(name)
                                     ReportFormat.MARKDOWN -> saveMarkdown.launch(name)

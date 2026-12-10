@@ -21,6 +21,7 @@ import com.ailauncher.domain.dayroutine.DayRoutineRepository
 import com.ailauncher.domain.dayroutine.DayRoutineRules
 import com.ailauncher.domain.dayroutine.DaySchedule
 import com.ailauncher.domain.dayroutine.RoutineStep
+import com.ailauncher.domain.util.bestEffort
 import com.ailauncher.presentation.MainActivity
 import dagger.hilt.EntryPoint
 import dagger.hilt.InstallIn
@@ -155,7 +156,7 @@ class DayRoutineReminders @Inject constructor(
 
         @RequiresPermission(Manifest.permission.POST_NOTIFICATIONS)
         private fun post(context: Context, notification: android.app.Notification) {
-            runCatching { NotificationManagerCompat.from(context).notify(NOTE_ID, notification) }
+            bestEffort { NotificationManagerCompat.from(context).notify(NOTE_ID, notification) }
         }
 
         fun cancelNotification(context: Context) = NotificationManagerCompat.from(context).cancel(NOTE_ID)

@@ -9,6 +9,7 @@ import android.provider.CalendarContract
 import android.util.Log
 import androidx.core.content.ContextCompat
 import com.ailauncher.domain.model.DeviceCalendar
+import com.ailauncher.domain.util.bestEffort
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.util.TimeZone
 import javax.inject.Inject
@@ -129,7 +130,7 @@ class CalendarDataSource @Inject constructor(
     }
 
     fun deleteEvent(eventId: Long) {
-        runCatching {
+        bestEffort {
             context.contentResolver.delete(ContentUris.withAppendedId(CalendarContract.Events.CONTENT_URI, eventId), null, null)
         }
     }

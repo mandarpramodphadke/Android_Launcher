@@ -18,6 +18,7 @@ import com.ailauncher.domain.model.AgendaEvent
 import com.ailauncher.domain.model.CalendarFeed
 import com.ailauncher.domain.model.DeviceCalendar
 import com.ailauncher.domain.repository.CalendarSourcesRepository
+import com.ailauncher.domain.util.bestEffort
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
@@ -110,7 +111,7 @@ class CalendarSourcesRepositoryImpl @Inject constructor(
             dao.delete(feedId)
             File(fileDir, "$feedId.ics").delete()
         }
-        if (dao.all().none { it.url != null }) runCatching { WorkManager.getInstance(context).cancelUniqueWork(CalendarFeedSyncWorker.NAME) }
+        if (dao.all().none { it.url != null }) bestEffort { WorkManager.getInstance(context).cancelUniqueWork(CalendarFeedSyncWorker.NAME) }
     }
 
     override suspend fun feedEventsBetween(startMillis: Long, endMillis: Long): List<AgendaEvent> = withContext(Dispatchers.IO) {
@@ -162,7 +163,7 @@ class CalendarSourcesRepositoryImpl @Inject constructor(
         val request = PeriodicWorkRequestBuilder<CalendarFeedSyncWorker>(6, TimeUnit.HOURS)
             .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
             .build()
-        runCatching { WorkManager.getInstance(context).enqueueUniquePeriodicWork(CalendarFeedSyncWorker.NAME, ExistingPeriodicWorkPolicy.KEEP, request) }
+        bestEffort { WorkManager.getInstance(context).enqueueUniquePeriodicWork(CalendarFeedSyncWorker.NAME, ExistingPeriodicWorkPolicy.KEEP, request) }
     }
 
     private fun now() = System.currentTimeMillis()

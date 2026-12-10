@@ -47,6 +47,7 @@ import com.ailauncher.domain.lab.LogCategory
 import com.ailauncher.domain.model.AppCategory
 import com.ailauncher.domain.repository.FolderRepository
 import com.ailauncher.domain.repository.SettingsRepository
+import com.ailauncher.domain.util.bestEffort
 import com.ailauncher.presentation.MainActivity
 import dagger.hilt.EntryPoint
 import dagger.hilt.InstallIn
@@ -391,7 +392,7 @@ class RoutineEventSource @Inject constructor(
             ContextCompat.registerReceiver(context, receiver, IntentFilter(Intent.ACTION_BATTERY_CHANGED), ContextCompat.RECEIVER_NOT_EXPORTED)
             batteryReceiver = receiver
         } else {
-            runCatching { context.unregisterReceiver(batteryReceiver) }
+            bestEffort { context.unregisterReceiver(batteryReceiver) }
             batteryReceiver = null
         }
     }
@@ -411,7 +412,7 @@ class RoutineEventSource @Inject constructor(
             ContextCompat.registerReceiver(context, receiver, filter, ContextCompat.RECEIVER_NOT_EXPORTED)
             chargerReceiver = receiver
         } else {
-            runCatching { context.unregisterReceiver(chargerReceiver) }
+            bestEffort { context.unregisterReceiver(chargerReceiver) }
             chargerReceiver = null
         }
     }

@@ -74,6 +74,7 @@ import com.ailauncher.domain.model.SearchFolder
 import com.ailauncher.domain.model.ThemeMode
 import com.ailauncher.domain.model.actionFor
 import com.ailauncher.domain.model.withGesture
+import com.ailauncher.domain.util.bestEffort
 import com.ailauncher.presentation.components.AccessibilityDisclosure
 import com.ailauncher.presentation.components.AppIcon
 import com.ailauncher.presentation.components.AppListItem
@@ -208,9 +209,9 @@ fun SettingsScreen(
                             Text("Used when you press the Home button.", style = MaterialTheme.typography.bodySmall)
                         }
                         if (!state.system.isDefaultLauncher) {
-                            Button(onClick = { runCatching { roleLauncher.launch(viewModel.defaultLauncherIntent()) } }) { Text("Set default") }
+                            Button(onClick = { bestEffort { roleLauncher.launch(viewModel.defaultLauncherIntent()) } }) { Text("Set default") }
                         } else {
-                            TextButton(onClick = { runCatching { roleLauncher.launch(viewModel.homeSettingsIntent()) } }) { Text("Change") }
+                            TextButton(onClick = { bestEffort { roleLauncher.launch(viewModel.homeSettingsIntent()) } }) { Text("Change") }
                         }
                     }
                 }
@@ -314,7 +315,7 @@ fun SettingsScreen(
                 onFindIconPacks = {
                     val search = Intent(Intent.ACTION_VIEW, "market://search?q=icon%20pack&c=apps".toUri())
                     if (runCatching { context.startActivity(search) }.isFailure) {
-                        runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, "https://play.google.com/store/search?q=icon%20pack&c=apps".toUri())) }
+                        bestEffort { context.startActivity(Intent(Intent.ACTION_VIEW, "https://play.google.com/store/search?q=icon%20pack&c=apps".toUri())) }
                     }
                 },
             )
@@ -352,7 +353,7 @@ fun SettingsScreen(
                 item {
                     Row(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         OutlinedButton(onClick = { showAccessibilityDisclosure = true }) { Text("Accessibility") }
-                        OutlinedButton(onClick = { runCatching { roleLauncher.launch(viewModel.deviceAdminIntent()) } }) { Text("Device admin") }
+                        OutlinedButton(onClick = { bestEffort { roleLauncher.launch(viewModel.deviceAdminIntent()) } }) { Text("Device admin") }
                     }
                 }
             }
@@ -645,7 +646,7 @@ fun SettingsScreen(
         AccessibilityDisclosure(
             onAgree = {
                 showAccessibilityDisclosure = false
-                runCatching { context.startActivity(viewModel.accessibilitySettingsIntent()) }
+                bestEffort { context.startActivity(viewModel.accessibilitySettingsIntent()) }
             },
             onDismiss = { showAccessibilityDisclosure = false },
         )

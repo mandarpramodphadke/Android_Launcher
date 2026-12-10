@@ -15,6 +15,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.content.ContextCompat
+import com.ailauncher.domain.util.bestEffort
 import com.ailauncher.presentation.components.OnResume
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -65,7 +66,7 @@ fun rememberHomeEntrance(onScreenOff: () -> Unit, reduceMotion: Boolean = false)
         }
         // System broadcasts still reach a not-exported receiver.
         ContextCompat.registerReceiver(context, receiver, filter, ContextCompat.RECEIVER_NOT_EXPORTED)
-        onDispose { runCatching { context.unregisterReceiver(receiver) } }
+        onDispose { bestEffort { context.unregisterReceiver(receiver) } }
     }
     // Unlocked straight into another app, then came home: still play the entrance.
     OnResume { play() }

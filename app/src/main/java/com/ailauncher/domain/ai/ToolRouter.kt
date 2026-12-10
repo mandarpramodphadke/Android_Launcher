@@ -7,6 +7,7 @@ import com.ailauncher.domain.model.FileTypeFilter
 import com.ailauncher.domain.model.Memory
 import com.ailauncher.domain.model.TodoItem
 import com.ailauncher.domain.model.TodoPriority
+import com.ailauncher.domain.util.bestEffort
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -397,11 +398,11 @@ class ToolRouter(private val now: () -> ZonedDateTime = { ZonedDateTime.now() })
     private fun parseDateTime(text: String, current: ZonedDateTime): ZonedDateTime? {
         val value = text.trim().replace(' ', 'T').removeSuffix("Z")
         // Full ISO date-time (seconds optional).
-        runCatching { return LocalDateTime.parse(value).atZone(current.zone) }
-        runCatching { return ZonedDateTime.parse(text.trim()).withZoneSameInstant(current.zone) }
-        runCatching { return Instant.parse(text.trim()).atZone(current.zone) }
+        bestEffort { return LocalDateTime.parse(value).atZone(current.zone) }
+        bestEffort { return ZonedDateTime.parse(text.trim()).withZoneSameInstant(current.zone) }
+        bestEffort { return Instant.parse(text.trim()).atZone(current.zone) }
         // Date only -> 09:00 that day.
-        runCatching { return LocalDate.parse(value).atTime(9, 0).atZone(current.zone) }
+        bestEffort { return LocalDate.parse(value).atTime(9, 0).atZone(current.zone) }
         // Time only -> next occurrence.
         parseClockTime(text)?.let { time ->
             var candidate = current.toLocalDate().atTime(time).atZone(current.zone)

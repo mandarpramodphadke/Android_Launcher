@@ -66,6 +66,7 @@ import com.ailauncher.domain.profile.TodoRecord
 import com.ailauncher.domain.repository.HomeLayoutRepository
 import com.ailauncher.domain.repository.ReminderRepository
 import com.ailauncher.domain.repository.SettingsRepository
+import com.ailauncher.domain.util.bestEffort
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.first
 import kotlinx.serialization.json.Json
@@ -263,7 +264,7 @@ class ProfileRepositoryImpl @Inject constructor(
         } catch (e: Exception) {
             if (e is CancellationException) throw e
             // The transaction has rolled back the database; put settings and the rest back too.
-            snapshotName?.let { name -> runCatching { snapshots.load(name)?.let { import(it, it.categories.present, ImportMode.RESTORE, takeSnapshot = false) } } }
+            snapshotName?.let { name -> bestEffort { snapshots.load(name)?.let { import(it, it.categories.present, ImportMode.RESTORE, takeSnapshot = false) } } }
             return ImportReport(skipped + chosen.map { CategoryResult(it, CategoryOutcome.FAILED, e.message ?: e.javaClass.simpleName) }, rolledBack = true, snapshotName = snapshotName)
         }
 
