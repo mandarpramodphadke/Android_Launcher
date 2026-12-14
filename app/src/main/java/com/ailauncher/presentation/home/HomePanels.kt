@@ -10,6 +10,8 @@ import androidx.compose.foundation.gestures.DraggableAnchors
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
@@ -34,7 +36,11 @@ class HomePanelState(private val systemPanel: Boolean) {
     /** How a release or a tap settles on a panel (MOTION_SYSTEM: follows the motion level). */
     var settleSpec: AnimationSpec<Float> = PanelSpring
 
-    var width = 0f
+    /**
+     * Snapshot state, so [chatProgress] and the other derived values follow it: one that is first
+     * read before the first layout (width 0) would otherwise keep that answer for good.
+     */
+    var width by mutableFloatStateOf(0f)
         private set
 
     /** Lays out the anchors for a screen [newWidth] pixels wide (keeps the current panel). */

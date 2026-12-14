@@ -44,7 +44,7 @@ object SettingsCatalog {
         SettingEntry("default_launcher", SettingsSection.HOME, "Home app", listOf("default launcher", "home button", "set default")),
         SettingEntry(
             "home_layout", SettingsSection.HOME, "Home layout",
-            listOf("standard", "dashboard", "focus", "productivity", "technical", "parts", "agenda", "quick controls", "reduce motion", "animations"),
+            listOf("standard", "dashboard", "focus", "productivity", "technical", "parts", "agenda", "quick controls", "reduce motion", "animations", "empty page", "tip", "hint"),
         ),
         SettingEntry("home_text", SettingsSection.HOME, "Home screen text", listOf("text colour", "text color", "light text", "dark text", "wallpaper", "contrast"), group = "Text and clock"),
         SettingEntry("text_shade", SettingsSection.HOME, "Text shade", listOf("gradient", "shadow", "busy wallpaper", "readable")),

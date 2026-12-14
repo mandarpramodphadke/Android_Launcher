@@ -14,6 +14,7 @@ WorkManager, Navigation Compose and Coil. No account, no Google Play services, n
 
 ## Contents
 
+1. [What's new in 1.23: readable home text, the empty-page tip and a clear glass chat](#whats-new-in-123-readable-home-text-the-empty-page-tip-and-a-clear-glass-chat)
 1. [What's new in 1.22: dashboard insights, motion levels and settings search](#whats-new-in-122-dashboard-insights-motion-levels-and-settings-search)
 1. [What's new in 1.21: the daily assistant](#whats-new-in-121-the-daily-assistant)
 1. [What's new in 1.20: the widget kit and the widget editor](#whats-new-in-120-the-widget-kit-and-the-widget-editor)
@@ -46,6 +47,32 @@ WorkManager, Navigation Compose and Coil. No account, no Google Play services, n
 8. [Verification performed](#verification-performed)
 9. [Known limitations](#known-limitations)
 10. [Deliverables map](#deliverables-map)
+
+---
+
+## What's new in 1.23: readable home text, the empty-page tip and a clear glass chat
+
+Fixes from the owner's phone test. Full version first (flag `READABLE_TEXT`); the glass chat fix
+is a bug fix in both versions (the Play version has no swipe-in assistant yet).
+
+- **The assistant hides the home screen behind it.** With Liquid Glass (or a chat background
+  you can see through) the home screen's widgets, dock and command bar showed through the
+  assistant and System info. Now only the wallpaper is behind them; the home screen fades out as
+  the assistant slides in. The cause: the panel's position was read once, before the screen's
+  width was known, and kept that first answer (0) from then on.
+- **No more glow on wallpaper text.** The clock, date, app names, chips, widgets without a
+  background and every other text on the wallpaper had a wide blurred halo (a white glow around
+  dark text) that read as neon and smeared on busy or dark wallpapers. They now have a crisp,
+  tight shadow: a dark one under light text, a thin light edge under dark text. The Neon theme's
+  clock loses its cyan glow too; the theme keeps its colours and outlines.
+- **A safer automatic text colour.** Some phones report "suits dark text" for a mostly dark
+  wallpaper with big light letters, which put dark text on dark areas. In Auto, dark text now
+  needs that report *and* light colours across the wallpaper; otherwise text is light with a
+  shadow. Settings ▸ Home screen ▸ Home screen text still lets you choose Light or Dark.
+- **The empty-page tip is readable and can go.** On an empty home page, "Long-press an app or the
+  wallpaper to add apps, folders or widgets here" now sits on a card in the theme's colours, so it
+  reads on any wallpaper. Its **×** hides it on every page, leaving the page empty; Settings ▸
+  Home screen ▸ **Empty page tip** brings it back (also found by searching "tip").
 
 ---
 
@@ -841,7 +868,8 @@ An incremental update of the 1.1 code base: every existing feature, tool contrac
   launcher and listed first in the widget picker.
 - **Readable on any wallpaper**: text colour follows `WallpaperColors` (or a Light/Dark override)
   and is never relied on alone:
-  - every word on the wallpaper carries a halo (dark text) or drop shadow (light text)
+  - every word on the wallpaper carries a thin light edge (dark text) or a crisp drop shadow (light
+    text); before 1.23 these were wide halos
   - chips get a backing of the opposite polarity
   - optional top and bottom gradients shade the regions that hold text
   
@@ -900,7 +928,7 @@ Settings → Appearance has a live-preview theme picker:
 | **Classic** | Indigo and violet accents, light or dark. |
 | **AMOLED** | True-black surfaces (dark-only); keeps wallpaper accents on Android 12+. |
 | **Colourful** | Vibrant multi-hue palette, gradient clock, colour-coded drawer categories. |
-| **Neon** | Deep-night surfaces, glowing cyan clock, gradient outlines, neon category colours (dark-only). |
+| **Neon** | Deep-night surfaces, gradient outlines, neon category colours (dark-only). Its clock glowed cyan until 1.23. |
 | **Mono** | Black, white and greys, with a hairline clock. |
 
 Other appearance options:
@@ -1290,6 +1318,31 @@ build/host/llm_host_harness --model /path/to/model.gguf app/build/prompt-fixture
 ---
 
 ## Verification performed
+
+1.23.0 (full version: readable home text and the empty-page tip; the glass chat fix in both):
+
+- `assembleFullRelease` builds a **22.8 MB APK**, version 1.23.0 (26), signed with the same key,
+  16 KB aligned, with **the same permissions as 1.22.0**. Both versions pass `verify…NoTracking`
+  (225 libraries); the Play version passes `verifyPlayReleasePlayPolicy`. **489 JVM unit tests
+  pass on both versions** (1 JNI host test skipped unless configured). Zero Kotlin compiler
+  warnings. Lint has `OldTargetApi` and, new since 1.22, two notices that newer releases exist
+  (Gradle 9.9.4, Coil 3.7.0); no code notices. The database is unchanged (version 10), and no new
+  network code was added.
+- The cause of the home screen showing through the assistant was proven with a test that fails
+  on 1.22's code: the panel's progress, first read before the screen's width was known, stayed 0
+  ("expected 1.0, but was 0.0"), so the home layer never faded. `HomePanelsTest` now reads it that
+  way and checks it follows the assistant and System info.
+- New tests:
+  - Text colour: in Auto, dark text needs the phone's hint and light colours; a mostly dark
+    wallpaper with the hint gets light text; the user's Light or Dark always wins
+    (`WallpaperPolarityTest`). Wallpaper text has no shadow wider than 4 px in the full version
+    (`ColorSchemeContrastTest`).
+  - Empty-page tip: on a card with a close button that calls back; off, an empty page shows
+    nothing; without the feature, the old text without a card; not on the first page
+    (`EmptyPageTipTest`). The setting round-trips and is on by default (`SettingsPreferencesTest`).
+- Screenshots: the reported tip before (dark text with a white glow on a dark, lettered
+  wallpaper) and after (light text, the tip on a card with ×); the tip on Liquid Glass with a
+  light wallpaper; the Neon theme without the clock glow (`ThemeScreenshotTest`).
 
 1.22.0 (full version: settings sections, motion levels and dashboard insights):
 

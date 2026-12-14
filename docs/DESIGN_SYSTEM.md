@@ -11,7 +11,7 @@ implemented and the rules it follows.
 
 - Material 3, with every colour role set by hand per theme (no baseline purple leaking in).
 - **Colour means state.** Green is good, amber is a warning, red is a problem, grey is off. Accent
-  colours are for actions and titles, not decoration; no theme glows except Neon (1.0).
+  colours are for actions and titles, not decoration; no theme glows (Neon's clock glow, from 1.0, was removed in 1.23 with `READABLE_TEXT`).
 - **Readable everywhere.** `ColorSchemeContrastTest` checks every theme and variant: text at least
   4.5:1 on every surface it can sit on, icons and outlines at least 3:1, and the dock and command
   bar text over both a black and a white wallpaper.

@@ -568,6 +568,11 @@ class HomeViewModel @Inject constructor(
         viewModelScope.launch { settingsRepository.updateLauncherSettings { it.copy(doubleTapToLock = false) } }
     }
 
+    /** READABLE_TEXT: the empty-page tip's close button (Settings ▸ Home screen brings it back). */
+    fun hideEmptyPageTip() {
+        viewModelScope.launch { settingsRepository.updateLauncherSettings { it.copy(emptyPageTip = false) } }
+    }
+
     // ------------------------------------------------------------------------------ dock
 
     fun moveDockEntry(entry: DockEntry, offset: Int) {

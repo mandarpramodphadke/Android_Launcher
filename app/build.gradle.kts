@@ -62,8 +62,8 @@ android {
         applicationId = "com.ailauncher"
         minSdk = libs.versions.minSdk.get().toInt()
         targetSdk = libs.versions.targetSdk.get().toInt()
-        versionCode = 25
-        versionName = "1.22.0"
+        versionCode = 26
+        versionName = "1.23.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables.useSupportLibrary = true
@@ -147,6 +147,8 @@ android {
     // 1.22: SETTINGS_SECTIONS (settings in 14 sections with search), MOTION_SYSTEM (the motion
     // levels applied to screen, drawer, panel, folder and card transitions) and DASHBOARD_INSIGHTS
     // (status labels, trends and expandable details on the dashboard; the AI performance page).
+    // 1.23: READABLE_TEXT (crisp shadows instead of glows on wallpaper text, no neon clock glow,
+    // a stricter automatic text colour; the empty-page tip on a backing, with a close button).
     flavorDimensions += "distribution"
     productFlavors {
         create("full") {
@@ -187,6 +189,7 @@ android {
             buildConfigField("boolean", "SETTINGS_SECTIONS", "true")
             buildConfigField("boolean", "MOTION_SYSTEM", "true")
             buildConfigField("boolean", "DASHBOARD_INSIGHTS", "true")
+            buildConfigField("boolean", "READABLE_TEXT", "true")
         }
         create("play") {
             dimension = "distribution"
@@ -228,6 +231,7 @@ android {
             buildConfigField("boolean", "SETTINGS_SECTIONS", "false")
             buildConfigField("boolean", "MOTION_SYSTEM", "false")
             buildConfigField("boolean", "DASHBOARD_INSIGHTS", "false")
+            buildConfigField("boolean", "READABLE_TEXT", "false")
         }
     }
 

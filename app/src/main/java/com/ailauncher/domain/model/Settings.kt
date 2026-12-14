@@ -317,6 +317,8 @@ data class LauncherSettings(
     val studio: ThemeStudio = ThemeStudio(),
     /** DRAWER_STYLES: the app drawer's style and options ([drawerLayout] and [gridColumns] follow it). */
     val drawerLook: DrawerLook = DrawerLook(),
+    /** READABLE_TEXT: the tip on an empty home page; its close button turns it off. */
+    val emptyPageTip: Boolean = true,
 ) {
     /** TECH_UI: the home screen parts to show. */
     fun visibleHomeParts(): Set<HomePart> = homeParts ?: homeLayout.parts

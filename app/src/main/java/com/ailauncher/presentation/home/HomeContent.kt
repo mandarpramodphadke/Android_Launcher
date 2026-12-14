@@ -74,6 +74,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.ailauncher.BuildConfig
 import com.ailauncher.data.media.NowPlaying
 import com.ailauncher.data.widgets.LauncherWidgetHost
 import com.ailauncher.domain.clipboard.ClipAction
@@ -149,6 +150,8 @@ class HomeCallbacks(
     val onDropItem: (HomeItem, DropTarget?) -> Unit = { _, _ -> },
     /** Dragging past the last page adds a page. */
     val onAddPage: () -> Unit = {},
+    /** READABLE_TEXT: the empty-page tip's close button (null: the tip has none). */
+    val onHideEmptyPageTip: (() -> Unit)? = null,
     val onConfigureWidget: (HomeItem) -> Unit = {},
     /** WIDGET_STYLES: open a launcher widget's style dialog (null when this build doesn't have it). */
     val onStyleWidget: ((HomeItem) -> Unit)? = null,
@@ -337,8 +340,8 @@ private fun HomePage(
                         if (HomePart.SYSTEM_READOUT in style.homeParts) SystemReadout(state.widgetData.system, tint, callbacks.widgets.onOpenSystemInfo)
                     }
                 }
-            } else if (items.isEmpty()) {
-                EmptyPageHint(tint)
+            } else if (items.isEmpty() && style.emptyPageTip) {
+                EmptyPageHint(tint, onClose = callbacks.onHideEmptyPageTip)
             }
             HomeGrid(
                 items = items,
@@ -801,7 +804,7 @@ internal fun ClockWidget(
 
 private val NeonCyan = Color(0xFF00E5FF)
 
-/** The big clock, styled per theme: gradient (Colorful), glow (Neon), hairline (Monochrome, minimal). */
+/** The big clock, styled per theme: gradient (Colorful), glow (Neon, before READABLE_TEXT), hairline (Monochrome, minimal). */
 private fun clockTextStyle(tint: WallpaperTint, style: LauncherStyle): TextStyle {
     val base = TextStyle(
         // TECH_UI: the Focus layout's larger clock.
@@ -823,7 +826,10 @@ private fun clockTextStyle(tint: WallpaperTint, style: LauncherStyle): TextStyle
             val accents = LauncherColorSchemes.colorful(dark = !tint.darkText)
             base.copy(brush = Brush.linearGradient(listOf(accents.primary, accents.secondary, accents.tertiary)))
         }
-        AppTheme.NEON -> if (tint.darkText) {
+        // READABLE_TEXT (1.23): no cyan glow; it blurred the digits on busy and light wallpapers.
+        AppTheme.NEON -> if (BuildConfig.READABLE_TEXT) {
+            base
+        } else if (tint.darkText) {
             base.copy(shadow = Shadow(NeonCyan, blurRadius = 22f))
         } else {
             base.copy(color = Color(0xFFE6FDFF), shadow = Shadow(NeonCyan, blurRadius = 26f))

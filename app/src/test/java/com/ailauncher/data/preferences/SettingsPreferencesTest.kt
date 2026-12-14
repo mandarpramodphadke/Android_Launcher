@@ -64,6 +64,16 @@ class SettingsPreferencesTest {
     }
 
     @Test
+    fun roundTripsTheEmptyPageTipOf123() {
+        assertThat(LauncherSettings().emptyPageTip).isTrue()
+        val hidden = LauncherSettings(emptyPageTip = false)
+        val prefs = mutablePreferencesOf().apply { writeLauncherSettings(hidden) }
+        assertThat(prefs.toLauncherSettings()).isEqualTo(hidden)
+        prefs.apply { writeLauncherSettings(hidden.copy(emptyPageTip = true)) }
+        assertThat(prefs.toLauncherSettings().emptyPageTip).isTrue()
+    }
+
+    @Test
     fun roundTripsTheAssistantAndGestureSettingsOf18() {
         val settings = LauncherSettings(
             assistantMemory = false,

@@ -67,6 +67,7 @@ internal object SettingsKeys {
     val CLOCK_BATTERY = booleanPreferencesKey("clock_battery")
     val BLUR_EFFECTS = booleanPreferencesKey("blur_effects")
     val WALLPAPER_PARALLAX = booleanPreferencesKey("wallpaper_parallax")
+    val EMPTY_PAGE_TIP = booleanPreferencesKey("empty_page_tip")
     val MEDIA_CONTROLS = booleanPreferencesKey("media_controls")
     val INSTANT_SEARCH = booleanPreferencesKey("instant_search")
     val SEARCH_HISTORY = booleanPreferencesKey("search_history")
@@ -168,6 +169,7 @@ internal fun Preferences.toLauncherSettings(): LauncherSettings {
         clockShowsBattery = this[SettingsKeys.CLOCK_BATTERY] ?: defaults.clockShowsBattery,
         blurEffects = this[SettingsKeys.BLUR_EFFECTS] ?: defaults.blurEffects,
         wallpaperParallax = this[SettingsKeys.WALLPAPER_PARALLAX] ?: defaults.wallpaperParallax,
+        emptyPageTip = this[SettingsKeys.EMPTY_PAGE_TIP] ?: defaults.emptyPageTip,
         mediaControls = this[SettingsKeys.MEDIA_CONTROLS] ?: defaults.mediaControls,
         instantSearch = this[SettingsKeys.INSTANT_SEARCH] ?: defaults.instantSearch,
         searchHistory = this[SettingsKeys.SEARCH_HISTORY] ?: defaults.searchHistory,
@@ -274,6 +276,7 @@ internal fun MutablePreferences.writeLauncherSettings(s: LauncherSettings) {
     this[SettingsKeys.CLOCK_BATTERY] = s.clockShowsBattery
     this[SettingsKeys.BLUR_EFFECTS] = s.blurEffects
     this[SettingsKeys.WALLPAPER_PARALLAX] = s.wallpaperParallax
+    this[SettingsKeys.EMPTY_PAGE_TIP] = s.emptyPageTip
     this[SettingsKeys.MEDIA_CONTROLS] = s.mediaControls
     this[SettingsKeys.INSTANT_SEARCH] = s.instantSearch
     this[SettingsKeys.SEARCH_HISTORY] = s.searchHistory

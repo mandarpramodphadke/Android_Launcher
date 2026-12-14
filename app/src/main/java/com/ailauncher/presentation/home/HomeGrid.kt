@@ -9,16 +9,20 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.ArrowForward
 import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.OpenInFull
 import androidx.compose.material.icons.rounded.Palette
@@ -26,6 +30,7 @@ import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.Widgets
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -46,6 +51,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalInspectionMode
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntSize
@@ -380,19 +386,51 @@ fun PageIndicator(pageCount: Int, currentPage: Int, tint: WallpaperTint, modifie
     }
 }
 
-/** Shown on an empty extra page. */
+/**
+ * Shown on an empty extra page. READABLE_TEXT ([onClose] set): on a card in the theme's colours, so
+ * it reads on any wallpaper, with a close button that hides it on every page (Settings ▸ Home
+ * screen brings it back). Before, the text sat straight on the wallpaper with a glow.
+ */
 @Composable
-fun EmptyPageHint(tint: WallpaperTint, modifier: Modifier = Modifier) {
+fun EmptyPageHint(tint: WallpaperTint, modifier: Modifier = Modifier, onClose: (() -> Unit)? = null) {
     Box(modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-        Text(
-            "Long-press an app or the wallpaper to add apps, folders or widgets here",
-            style = MaterialTheme.typography.bodyMedium.copy(shadow = tint.shadow),
-            color = tint.secondary,
-            textAlign = TextAlign.Center,
-            modifier = Modifier.padding(32.dp),
-        )
+        if (onClose == null) {
+            Text(
+                EMPTY_PAGE_TIP,
+                style = MaterialTheme.typography.bodyMedium.copy(shadow = tint.shadow),
+                color = tint.secondary,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.padding(32.dp),
+            )
+        } else {
+            val scheme = MaterialTheme.colorScheme
+            Surface(
+                shape = RoundedCornerShape(20.dp),
+                // Nearly solid whatever the theme (Liquid Glass makes surfaces see-through).
+                color = scheme.surfaceContainerHigh.copy(alpha = EMPTY_TIP_OPACITY),
+                contentColor = scheme.onSurface,
+                shadowElevation = 2.dp,
+                modifier = Modifier.padding(horizontal = 24.dp).widthIn(max = 380.dp).testTag("empty-page-tip"),
+            ) {
+                Row(Modifier.padding(start = 16.dp, top = 6.dp, end = 4.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Rounded.Widgets, contentDescription = null, tint = scheme.primary, modifier = Modifier.size(20.dp))
+                    Spacer(Modifier.width(12.dp))
+                    Text(
+                        "$EMPTY_PAGE_TIP.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        modifier = Modifier.weight(1f).padding(vertical = 8.dp),
+                    )
+                    IconButton(onClick = onClose) {
+                        Icon(Icons.Rounded.Close, contentDescription = "Hide this tip", tint = scheme.onSurfaceVariant)
+                    }
+                }
+            }
+        }
     }
 }
+
+private const val EMPTY_PAGE_TIP = "Long-press an app or the wallpaper to add apps, folders or widgets here"
+private const val EMPTY_TIP_OPACITY = 0.94f
 
 /**
  * Fits whole cells into the page: rows of at least [minCellHeight], the given column count.

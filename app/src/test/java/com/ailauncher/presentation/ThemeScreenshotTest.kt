@@ -542,6 +542,26 @@ class ThemeScreenshotTest {
                 add(Shot("theme-editor-cyber-dark") { Editor(settings(AppTheme.CYBER_TECH, ThemeMode.DARK), null) })
                 add(Shot("home-liquid-glass-light-wallpaper") { Home(settings(AppTheme.LIQUID_GLASS, ThemeMode.LIGHT), LightWallpaper, WallpaperTint.Dark) })
             }
+            // 1.23 (full version): the empty-page tip on a card with a close button, and crisp text
+            // (no glow) on a mostly dark wallpaper with big light letters, as the owner reported.
+            if (BuildConfig.READABLE_TEXT) {
+                val emptySecondPage = HomeItems.filter { it.position.page == 0 }
+                add(Shot("bug-before-glow-text-empty-page") {
+                    Home(
+                        settings(AppTheme.MATERIAL_YOU),
+                        LetteredWallpaper,
+                        WallpaperTint.Dark.copy(shadow = Shadow(Color(0xD9FFFFFF), blurRadius = 16f)),
+                        page = 1,
+                        items = emptySecondPage,
+                        tipCloses = false,
+                    )
+                })
+                add(Shot("bug-after-glow-text-empty-page") { Home(settings(AppTheme.MATERIAL_YOU), LetteredWallpaper, WallpaperTint.Light, page = 1, items = emptySecondPage) })
+                add(Shot("home-empty-page-tip-liquid-glass-light") {
+                    Home(settings(AppTheme.LIQUID_GLASS, ThemeMode.LIGHT), LightWallpaper, WallpaperTint.Dark, page = 1, items = emptySecondPage)
+                })
+                add(Shot("home-lettered-wallpaper-neon") { Home(settings(AppTheme.NEON), LetteredWallpaper, WallpaperTint.Light) })
+            }
             // 1.19 (full version): the six drawer styles, the Drawer style page and the new home layouts.
             if (BuildConfig.DRAWER_STYLES) {
                 add(Shot("drawer-style-classic-grid-material-you") { StyledDrawer(settings(AppTheme.MATERIAL_YOU, ThemeMode.DARK), DrawerLook(DrawerStyle.CLASSIC_GRID)) })
@@ -670,6 +690,7 @@ class ThemeScreenshotTest {
         query: String = "",
         instant: InstantResults = InstantResults(),
         data: LauncherWidgetData? = null,
+        tipCloses: Boolean = BuildConfig.READABLE_TEXT,
     ) {
         AiLauncherTheme(settings) {
             Box(Modifier.fillMaxSize().background(wallpaper)) {
@@ -702,7 +723,7 @@ class ThemeScreenshotTest {
                     clip = null,
                     widgetHost = null,
                     editingWidgetId = null,
-                    callbacks = HomeCallbacks(dragEnabled = true),
+                    callbacks = HomeCallbacks(dragEnabled = true, onHideEmptyPageTip = if (tipCloses) ({}) else null),
                     nowPlaying = nowPlaying,
                     instant = instant,
                 )
@@ -1184,6 +1205,20 @@ class ThemeScreenshotTest {
             start = Offset.Zero,
             end = Offset(800f, 1700f),
         )
+        /** 1.23: mostly dark, with big light strokes across it (like large letters on a poster). */
+        val LetteredWallpaper = Brush.horizontalGradient(
+            0f to Color(0xFF101113),
+            0.30f to Color(0xFF16171A),
+            0.30f to Color(0xFFC9C9C9),
+            0.42f to Color(0xFFB5B5B5),
+            0.42f to Color(0xFF121315),
+            0.58f to Color(0xFF121315),
+            0.58f to Color(0xFFD0D0D0),
+            0.68f to Color(0xFFBEBEBE),
+            0.68f to Color(0xFF0E0F11),
+            1f to Color(0xFF1A1B1E),
+        )
+
         /** Bright overall (the system hint says "dark text"), but dark where the clock sits. */
         val BandedWallpaper = Brush.verticalGradient(
             0f to Color(0xFF1C1F26),

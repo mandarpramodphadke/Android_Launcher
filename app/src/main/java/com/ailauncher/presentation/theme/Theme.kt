@@ -86,6 +86,8 @@ data class LauncherStyle(
     val panelOpacity: Float? = null,
     /** THEME_STUDIO: the thinnest panel that keeps text readable over anything. */
     val panelFloor: Float = 0f,
+    /** The tip on an empty home page (READABLE_TEXT lets the user hide it). */
+    val emptyPageTip: Boolean = true,
 ) {
     fun categoryColor(category: AppCategory?): Color? = category?.let { categoryColors?.getOrNull(it.ordinal) }
 
@@ -213,6 +215,7 @@ fun LauncherStyle.withLooks(settings: LauncherSettings): LauncherStyle {
         homeLayout = if (BuildConfig.TECH_UI) settings.homeLayoutIn(BuildConfig.DRAWER_STYLES) else HomeLayout.STANDARD,
         homeParts = if (BuildConfig.TECH_UI) settings.visibleHomeParts(BuildConfig.DRAWER_STYLES) else HomeLayout.STANDARD.parts,
         reduceMotion = BuildConfig.TECH_UI && settings.reduceMotion,
+        emptyPageTip = !BuildConfig.READABLE_TEXT || settings.emptyPageTip,
     )
 }
 

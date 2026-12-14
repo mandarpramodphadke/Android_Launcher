@@ -643,6 +643,7 @@ fun LauncherHomeScreen(
         dragEnabled = BuildConfig.HOME_DRAG_AND_DROP,
         onDropItem = viewModel::drop,
         onAddPage = viewModel::addPage,
+        onHideEmptyPageTip = if (BuildConfig.READABLE_TEXT) viewModel::hideEmptyPageTip else null,
         onConfigureWidget = { item -> widgetListTarget = item },
         onStyleWidget = if (BuildConfig.WIDGET_STYLES || BuildConfig.WIDGET_KIT) ({ item -> widgetStyleTarget = item }) else null,
         widgets = LauncherWidgetCallbacks(

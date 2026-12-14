@@ -42,6 +42,14 @@ internal fun LazyListScope.homeLayoutSettings(settings: LauncherSettings, onUpda
             }
         }
     }
+    // READABLE_TEXT (1.23): the empty-page tip's close button turns this off; here it comes back.
+    if (BuildConfig.READABLE_TEXT) {
+        item(key = "empty-page-tip") {
+            SwitchSetting("Empty page tip", "How to add apps and widgets, shown on home pages that have none. Its × hides it", settings.emptyPageTip) { on ->
+                onUpdate { it.copy(emptyPageTip = on) }
+            }
+        }
+    }
     item(key = "reduce-motion") {
         SwitchSetting("Reduce motion", "Fewer animations on the home screen (also when Android's animations are off)", settings.reduceMotion || (BuildConfig.THEME_STUDIO && settings.studio.motion != MotionLevel.STANDARD)) { on ->
             onUpdate { it.copy(reduceMotion = on, studio = if (BuildConfig.THEME_STUDIO) it.studio.copy(motion = if (on) MotionLevel.REDUCED else MotionLevel.STANDARD) else it.studio) }

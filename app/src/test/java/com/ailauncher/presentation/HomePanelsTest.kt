@@ -10,6 +10,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material3.Text
+import androidx.compose.runtime.State
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -20,6 +22,7 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.test.swipeRight
@@ -27,6 +30,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.ailauncher.presentation.home.HomePanel
 import com.ailauncher.presentation.home.HomePanelState
 import com.google.common.truth.Truth.assertThat
+import kotlinx.coroutines.runBlocking
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -111,5 +115,34 @@ class HomePanelsTest {
         compose.waitForIdle()
         assertThat(panels.current).isEqualTo(HomePanel.HOME)
         assertThat(panels.showingPanel).isFalse()
+    }
+
+    /**
+     * 1.23 bug fix: the status bar reads the assistant's progress while composing, before the
+     * first layout knows the width. It used to stay 0 from then on, so home never faded out behind
+     * the assistant (seen through the see-through Liquid Glass chat).
+     */
+    @Test
+    fun progressReadBeforeTheFirstLayoutFollowsThePanels() {
+        lateinit var mostlyOpen: State<Boolean>
+        compose.setContent {
+            panels = remember { HomePanelState(systemPanel = true) }
+            mostlyOpen = remember { derivedStateOf { panels.chatProgress > 0.5f } }
+            val open = mostlyOpen.value
+            Box(Modifier.fillMaxSize().onSizeChanged { panels.updateWidth(it.width.toFloat()) }) { Text(if (open) "open" else "closed") }
+        }
+        compose.waitForIdle()
+        assertThat(panels.chatProgress).isWithin(0.001f).of(0f)
+
+        runBlocking { panels.snapTo(HomePanel.CHAT) }
+        compose.waitForIdle()
+        assertThat(panels.chatProgress).isEqualTo(1f)
+        assertThat(mostlyOpen.value).isTrue()
+        compose.onNodeWithText("open").assertExists()
+
+        runBlocking { panels.snapTo(HomePanel.SYSTEM) }
+        compose.waitForIdle()
+        assertThat(panels.chatProgress).isEqualTo(1f)
+        assertThat(panels.systemProgress).isEqualTo(1f)
     }
 }

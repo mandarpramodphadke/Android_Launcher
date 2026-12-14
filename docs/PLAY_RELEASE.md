@@ -55,9 +55,14 @@ Google Play doesn't allow, such as all-files access, stay in the full version.
 | 1.20 | Clock, Battery, Ask AI and Up next widgets; Minimal to Expanded densities that follow the widget's size; widget editor with previews, border, padding, text size, accent, show title/icons/graphs, apply to the group or all | `WIDGET_KIT` | Full only: waiting for a phone test (Battery also needs `TECH_UI`) |
 | 1.21 | "What should I do next?" and "Prepare work mode" worked out on the phone; timeline, work-mode and device cards; Do Not Disturb offered as a confirm card; copy and regenerate; daily suggestions; memory provenance | `DAILY_ASSISTANT` | Full only: waiting for a phone test (the slow-phone phrases and device card need `AI_CORE`, the routine needs `DAILY_ROUTINE`) |
 | 1.22 | Settings in 14 sections with search; motion levels applied to every transition, Android's Remove animations followed live; dashboard status labels, trends, collapsible details and the AI performance page; drawer suggestion count, name weight, opacity and opening | `SETTINGS_SECTIONS`, `MOTION_SYSTEM`, `DASHBOARD_INSIGHTS` (drawer options: `DRAWER_STYLES`) | Full only: waiting for a phone test (motion levels need `THEME_STUDIO` or `TECH_UI` to be chosen; the dashboard needs `SYSTEM_DASHBOARD`) |
+| 1.23 | Crisp shadows instead of glows on wallpaper text (no neon clock glow); stricter automatic text colour; the empty-page tip on a card with a close button and a setting to bring it back | `READABLE_TEXT` | Full only: waiting for a phone test. (The fix that hides the home screen behind the assistant is a bug fix in both versions; Play has no swipe-in assistant yet.) |
 
 Policy check for 1.17: no new permission and no new data. Widget styles are stored with each
 widget on the phone (and in exported profiles, as part of the home screen).
+
+Policy check for 1.23: no new permission, no network use and no new data. The tip's setting is
+a switch stored with the other home screen settings on the phone (and in exported profiles). The
+text colour reads the same wallpaper colours as before, on the phone.
 
 Policy check for 1.22: no new permission, no network use and no new data. Settings search runs
 over a fixed list in the app. The motion level reads Android's animator duration scale, a global

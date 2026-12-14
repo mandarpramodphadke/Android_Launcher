@@ -3,6 +3,7 @@ package com.ailauncher.presentation.theme
 import androidx.compose.material3.ColorScheme
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
+import com.ailauncher.BuildConfig
 import com.ailauncher.domain.model.AppCategory
 import com.ailauncher.domain.model.AppTheme
 import com.google.common.truth.Truth.assertWithMessage
@@ -162,5 +163,15 @@ class ColorSchemeContrastTest {
             .that(WallpaperTint.Dark.shadow.color.luminance()).isGreaterThan(0.5f)
         assertWithMessage("light text shadow is dark")
             .that(WallpaperTint.Light.shadow.color.luminance()).isLessThan(0.1f)
+    }
+
+    @Test
+    fun wallpaperTextHasNoGlowWithReadableText() {
+        // READABLE_TEXT (1.23): tight shadows only; a wide blur reads as a neon glow and smears text.
+        if (!BuildConfig.READABLE_TEXT) return
+        listOf(WallpaperTint.Light, WallpaperTint.Dark).forEach { tint ->
+            assertWithMessage("shadow blur (dark text: ${tint.darkText})").that(tint.shadow.blurRadius).isAtMost(WallpaperTint.MAX_CRISP_BLUR)
+            assertWithMessage("shadow offset (dark text: ${tint.darkText})").that(tint.shadow.offset.getDistance()).isAtMost(2f)
+        }
     }
 }
