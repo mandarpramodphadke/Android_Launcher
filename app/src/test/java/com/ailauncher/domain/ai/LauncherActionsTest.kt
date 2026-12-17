@@ -74,6 +74,36 @@ class LauncherActionsTest {
     }
 
     @Test
+    fun presetsContrastAndTextures() {
+        // THEME_PRESETS_2 / TEXTURES (1.25).
+        assertThat(parser.parse("apply the Aurora preset")).isEqualTo(look(LookOption.THEME, "preset:aurora"))
+        assertThat(parser.parse("switch to the Midnight Neon theme")).isEqualTo(look(LookOption.THEME, "preset:midnight_neon"))
+        assertThat(parser.parse("use the frosted glass look")).isEqualTo(look(LookOption.THEME, "preset:frosted_glass"))
+        assertThat(parser.parse("change theme to fresh mint")).isEqualTo(look(LookOption.THEME, "preset:fresh_mint"))
+        // The older Midnight preset and the themes keep their names.
+        assertThat(parser.parse("apply the midnight preset")).isEqualTo(look(LookOption.THEME, "preset:midnight"))
+        assertThat(parser.parse("switch to the neon theme")).isEqualTo(look(LookOption.THEME, "NEON"))
+
+        assertThat(parser.parse("use high contrast")).isEqualTo(look(LookOption.CONTRAST, "HIGH"))
+        assertThat(parser.parse("turn on high contrast mode")).isEqualTo(look(LookOption.CONTRAST, "HIGH"))
+        assertThat(parser.parse("set the contrast to standard")).isEqualTo(look(LookOption.CONTRAST, "STANDARD"))
+        assertThat(parser.parse("turn off high contrast")).isEqualTo(look(LookOption.CONTRAST, "STANDARD"))
+        assertThat(parser.parse("high contrast on")).isEqualTo(look(LookOption.CONTRAST, "HIGH"))
+        assertThat(parser.parse("increase the contrast")).isEqualTo(look(LookOption.CONTRAST, "HIGH"))
+        assertThat(parser.parse("reduce contrast")).isEqualTo(look(LookOption.CONTRAST, "STANDARD"))
+
+        assertThat(parser.parse("add a grain texture")).isEqualTo(look(LookOption.TEXTURE, "GRAIN"))
+        assertThat(parser.parse("add a paper texture to the home screen")).isEqualTo(look(LookOption.TEXTURE, "PAPER"))
+        assertThat(parser.parse("use the brushed metal texture")).isEqualTo(look(LookOption.TEXTURE, "BRUSHED_METAL"))
+        assertThat(parser.parse("try a carbon fibre texture")).isEqualTo(look(LookOption.TEXTURE, "CARBON"))
+        assertThat(parser.parse("set the texture to waves")).isEqualTo(look(LookOption.TEXTURE, "WAVES"))
+        assertThat(parser.parse("remove the texture")).isEqualTo(look(LookOption.TEXTURE, "NONE"))
+        assertThat(parser.parse("no texture")).isEqualTo(look(LookOption.TEXTURE, "NONE"))
+        // An unknown texture is kept, so the card can say what was wrong.
+        assertThat(parser.parse("add a marble texture")).isEqualTo(look(LookOption.TEXTURE, "marble"))
+    }
+
+    @Test
     fun androidSettingsScreens() {
         assertThat(parser.parse("open Bluetooth settings")).isEqualTo(ToolCommand.OpenSettingsScreen(SettingsScreen.BLUETOOTH))
         assertThat(parser.parse("go to wifi settings")).isEqualTo(ToolCommand.OpenSettingsScreen(SettingsScreen.WIFI))

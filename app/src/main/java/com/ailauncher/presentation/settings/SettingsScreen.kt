@@ -266,6 +266,22 @@ fun SettingsScreen(
                 ActionSetting("Theme editor", "Presets, your own accents, background, cards, corners, type, icons, motion and density, with a live preview", open)
             }
         }
+        if (BuildConfig.THEME_PRESETS_2 || BuildConfig.TEXTURES) {
+            blocks.add("theme_backdrop") {
+                item(key = "theme-backdrop") {
+                    ActionSetting(
+                        "Gradient, texture and contrast",
+                        listOfNotNull(
+                            "Seven new presets such as Aurora and Midnight Neon".takeIf { BuildConfig.THEME_PRESETS_2 },
+                            "a gradient of your accents".takeIf { BuildConfig.THEME_PRESETS_2 },
+                            "eleven textures".takeIf { BuildConfig.TEXTURES },
+                            "high contrast".takeIf { BuildConfig.THEME_PRESETS_2 },
+                        ).joinToString(", ") + ", in the theme editor",
+                        open,
+                    )
+                }
+            }
+        }
     }
     blocks.add("theme_mode") {
         item {
@@ -1143,7 +1159,7 @@ private fun LazyListScope.legacySettings(blocks: SettingBlocks) {
     fun show(vararg ids: String) = ids.forEach { blocks.draw(this, it) }
     show("default_launcher", "feature_hub")
     item { SectionTitle("Appearance") }
-    show("theme", "theme_studio", "theme_mode", "minimal_mode", "icon_style", "home_text", "text_shade", "clock_format", "home_columns", "drawer_columns", "looks", "dock_grid")
+    show("theme", "theme_studio", "theme_backdrop", "theme_mode", "minimal_mode", "icon_style", "home_text", "text_shade", "clock_format", "home_columns", "drawer_columns", "looks", "dock_grid")
     item { SectionTitle("Home screen & gestures") }
     show("home_layout", "gestures", "command_bar", "home_extras")
     item { SectionTitle("App drawer") }

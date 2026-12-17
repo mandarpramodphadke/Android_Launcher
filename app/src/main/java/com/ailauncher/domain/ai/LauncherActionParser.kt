@@ -47,6 +47,15 @@ class LauncherActionParser {
             return look(LookOption.THEME, name)
         }
 
+        // THEME_PRESETS_2 / TEXTURES (1.25).
+        (CONTRAST_USE.matchEntire(text) ?: CONTRAST_SET.matchEntire(text))?.let { return look(LookOption.CONTRAST, it.groupValues[1]) }
+        CONTRAST_TURN.matchEntire(text)?.let { m -> return look(LookOption.CONTRAST, m.groupValues[1].ifEmpty { m.groupValues[2] }) }
+        CONTRAST_MORE.matchEntire(text)?.let { m ->
+            return look(LookOption.CONTRAST, if (m.groupValues[1].lowercase(Locale.ROOT) in setOf("increase", "raise", "boost")) "high" else "standard")
+        }
+        if (TEXTURE_OFF.matches(text)) return look(LookOption.TEXTURE, "none")
+        (TEXTURE_USE.matchEntire(text) ?: TEXTURE_SET.matchEntire(text))?.let { return look(LookOption.TEXTURE, it.groupValues[1]) }
+
         (DRAWER_COLUMNS.matchEntire(text) ?: DRAWER_COLUMNS_IN.matchEntire(text) ?: DRAWER_COLUMNS_SET.matchEntire(text))?.let {
             return look(LookOption.DRAWER_COLUMNS, it.groupValues[1])
         }
@@ -144,6 +153,17 @@ class LauncherActionParser {
 
         val THEME_TO = Regex("^(?:change|set|switch)\\s+(?:the\\s+|my\\s+)?theme\\s+(?:to\\s+)?(.+)$", O)
         val THEME_USE = Regex("^(?:switch\\s+to|change\\s+to|use|apply|try)\\s+(?:the\\s+|a\\s+)?(.+?)\\s+(?:theme|preset|look)$", O)
+
+        private const val LEVEL = "(high|higher|standard|normal|default)"
+        val CONTRAST_USE = Regex("^(?:turn\\s+on|use|enable|switch\\s+to|switch\\s+on|go\\s+to)\\s+(?:the\\s+)?$LEVEL\\s+contrast(?:\\s+mode)?$", O)
+        val CONTRAST_SET = Regex("^(?:set|change|make|put)\\s+(?:the\\s+)?contrast\\s+(?:to\\s+)?$LEVEL$", O)
+        val CONTRAST_TURN = Regex("^(?:(?:turn|switch)\\s+(on|off)\\s+(?:the\\s+)?high\\s+contrast(?:\\s+mode)?|high\\s+contrast(?:\\s+mode)?\\s+(on|off))$", O)
+        val CONTRAST_MORE = Regex("^(increase|raise|boost|reduce|lower|decrease)\\s+(?:the\\s+)?contrast$", O)
+
+        private const val BACKGROUND = "(?:\\s+(?:on|to|for)\\s+(?:the\\s+|my\\s+)?(?:home\\s+screen|background|wallpaper|launcher))?"
+        val TEXTURE_USE = Regex("^(?:add|use|apply|try|turn\\s+on|put|switch\\s+to)\\s+(?:a\\s+|an\\s+|the\\s+|some\\s+)?(.+?)\\s+texture$BACKGROUND$", O)
+        val TEXTURE_SET = Regex("^(?:set|change|switch)\\s+(?:the\\s+)?texture\\s+to\\s+(?:a\\s+|the\\s+)?(.+)$", O)
+        val TEXTURE_OFF = Regex("^(?:(?:remove|turn\\s+off|hide|clear|disable|drop)\\s+(?:the\\s+)?texture$BACKGROUND|no\\s+texture)$", O)
 
         private const val DRAWER = "(?:the\\s+|my\\s+)?(?:app\\s+)?drawer"
         private const val COUNT = "(\\d|one|two|three|four|five|six|seven)"

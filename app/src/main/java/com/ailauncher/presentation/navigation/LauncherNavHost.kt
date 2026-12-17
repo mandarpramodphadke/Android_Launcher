@@ -1,5 +1,6 @@
 package com.ailauncher.presentation.navigation
 
+import androidx.compose.animation.AnimatedContentScope
 import androidx.compose.animation.AnimatedContentTransitionScope
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
@@ -24,6 +25,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.unit.IntOffset
 import androidx.navigation.NavBackStackEntry
+import androidx.navigation.NavGraphBuilder
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -68,6 +70,7 @@ import com.ailauncher.presentation.settings.SettingsScreen
 import com.ailauncher.presentation.settings.ThemeStudioScreen
 import com.ailauncher.presentation.system.SystemInfoScreen
 import com.ailauncher.presentation.theme.LauncherTheme
+import com.ailauncher.presentation.theme.ScreenBackdrop
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.serialization.Serializable
@@ -239,7 +242,7 @@ fun LauncherNavHost(
                 popEnterTransition = { motion?.screenEnter(slide = false) ?: fadeIn(tween(220)) },
                 popExitTransition = { motion?.screenExit(slide = false) ?: fadeOut(tween(160)) },
             ) {
-                composable<OnboardingRoute> {
+                screen<OnboardingRoute> {
                     OnboardingScreen(
                         onFinished = {
                             navController.navigate(ModelSetupRoute(firstRun = true)) {
@@ -249,7 +252,7 @@ fun LauncherNavHost(
                     )
                 }
 
-                composable<ModelSetupRoute> { entry ->
+                screen<ModelSetupRoute> { entry ->
                     val route = entry.toRoute<ModelSetupRoute>()
                     ModelDownloadScreen(
                         firstRun = route.firstRun,
@@ -321,7 +324,7 @@ fun LauncherNavHost(
                     }
                 }
 
-                composable<SettingsRoute>(
+                screen<SettingsRoute>(
                     enterTransition = slideFromEnd,
                     popExitTransition = slideToEnd,
                 ) {
@@ -369,27 +372,27 @@ fun LauncherNavHost(
                 }
 
                 if (BuildConfig.DRAWER_STYLES) {
-                    composable<DrawerStyleRoute>(enterTransition = slideFromEnd, popExitTransition = slideToEnd) {
+                    screen<DrawerStyleRoute>(enterTransition = slideFromEnd, popExitTransition = slideToEnd) {
                         DrawerStyleScreen(onBack = { navController.popBackStack() })
                     }
                 }
 
                 if (BuildConfig.THEME_STUDIO) {
-                    composable<ThemeStudioRoute>(enterTransition = slideFromEnd, popExitTransition = slideToEnd) {
+                    screen<ThemeStudioRoute>(enterTransition = slideFromEnd, popExitTransition = slideToEnd) {
                         ThemeStudioScreen(onBack = { navController.popBackStack() })
                     }
                 }
 
-                composable<CalendarsRoute>(enterTransition = slideFromEnd, popExitTransition = slideToEnd) {
+                screen<CalendarsRoute>(enterTransition = slideFromEnd, popExitTransition = slideToEnd) {
                     CalendarsScreen(onBack = { navController.popBackStack() })
                 }
 
-                composable<SystemInfoRoute>(enterTransition = slideFromEnd, popExitTransition = slideToEnd) {
+                screen<SystemInfoRoute>(enterTransition = slideFromEnd, popExitTransition = slideToEnd) {
                     SystemInfoScreen(onBack = { navController.popBackStack() })
                 }
 
                 if (BuildConfig.DEVELOPER_MODE) {
-                    composable<AndroidLabRoute>(enterTransition = slideFromEnd, popExitTransition = slideToEnd) {
+                    screen<AndroidLabRoute>(enterTransition = slideFromEnd, popExitTransition = slideToEnd) {
                         AndroidLabScreen(
                             onBack = { navController.popBackStack() },
                             onOpen = { page ->
@@ -405,25 +408,25 @@ fun LauncherNavHost(
                             },
                         )
                     }
-                    composable<LabSystemRoute>(enterTransition = slideFromEnd, popExitTransition = slideToEnd) {
+                    screen<LabSystemRoute>(enterTransition = slideFromEnd, popExitTransition = slideToEnd) {
                         SystemExplorerScreen(onBack = { navController.popBackStack() })
                     }
-                    composable<LabAppsRoute>(enterTransition = slideFromEnd, popExitTransition = slideToEnd) {
+                    screen<LabAppsRoute>(enterTransition = slideFromEnd, popExitTransition = slideToEnd) {
                         AppListScreen(onBack = { navController.popBackStack() }, onOpenApp = { navController.navigate(LabAppRoute(it)) })
                     }
-                    composable<LabAppRoute>(enterTransition = slideFromEnd, popExitTransition = slideToEnd) { entry ->
+                    screen<LabAppRoute>(enterTransition = slideFromEnd, popExitTransition = slideToEnd) { entry ->
                         AppInspectorScreen(packageName = entry.toRoute<LabAppRoute>().packageName, onBack = { navController.popBackStack() })
                     }
-                    composable<LabLogsRoute>(enterTransition = slideFromEnd, popExitTransition = slideToEnd) {
+                    screen<LabLogsRoute>(enterTransition = slideFromEnd, popExitTransition = slideToEnd) {
                         LogCenterScreen(onBack = { navController.popBackStack() })
                     }
-                    composable<LabEnvironmentRoute>(enterTransition = slideFromEnd, popExitTransition = slideToEnd) {
+                    screen<LabEnvironmentRoute>(enterTransition = slideFromEnd, popExitTransition = slideToEnd) {
                         EnvironmentScreen(onBack = { navController.popBackStack() })
                     }
                 }
 
                 if (BuildConfig.UNIVERSAL_SEARCH) {
-                    composable<SearchRoute>(enterTransition = slideFromEnd, popExitTransition = slideToEnd) { entry ->
+                    screen<SearchRoute>(enterTransition = slideFromEnd, popExitTransition = slideToEnd) { entry ->
                         SearchScreen(
                             initialQuery = entry.toRoute<SearchRoute>().query,
                             onBack = { navController.popBackStack() },
@@ -455,7 +458,7 @@ fun LauncherNavHost(
                 }
 
                 if (BuildConfig.TECH_UI) {
-                    composable<FeatureHubRoute>(enterTransition = slideFromEnd, popExitTransition = slideToEnd) {
+                    screen<FeatureHubRoute>(enterTransition = slideFromEnd, popExitTransition = slideToEnd) {
                         FeatureHubScreen(
                             onBack = { navController.popBackStack() },
                             onOpen = { destination ->
@@ -483,10 +486,10 @@ fun LauncherNavHost(
                 }
 
                 if (BuildConfig.USER_PROFILE) {
-                    composable<ProfileRoute>(enterTransition = slideFromEnd, popExitTransition = slideToEnd) {
+                    screen<ProfileRoute>(enterTransition = slideFromEnd, popExitTransition = slideToEnd) {
                         ProfileScreen(onBack = { navController.popBackStack() })
                     }
-                    composable<PrivacyDataRoute>(enterTransition = slideFromEnd, popExitTransition = slideToEnd) {
+                    screen<PrivacyDataRoute>(enterTransition = slideFromEnd, popExitTransition = slideToEnd) {
                         PrivacyDataScreen(
                             onBack = { navController.popBackStack() },
                             onOpenProfile = { navController.navigate(ProfileRoute) { launchSingleTop = true } },
@@ -500,32 +503,32 @@ fun LauncherNavHost(
                 }
 
                 if (BuildConfig.SMART_ROUTINES) {
-                    composable<RoutinesRoute>(enterTransition = slideFromEnd, popExitTransition = slideToEnd) {
+                    screen<RoutinesRoute>(enterTransition = slideFromEnd, popExitTransition = slideToEnd) {
                         RoutinesScreen(onBack = { navController.popBackStack() })
                     }
                 }
 
                 if (BuildConfig.AI_CORE) {
-                    composable<ModelLabRoute>(enterTransition = slideFromEnd, popExitTransition = slideToEnd) {
+                    screen<ModelLabRoute>(enterTransition = slideFromEnd, popExitTransition = slideToEnd) {
                         ModelLabScreen(
                             onBack = { navController.popBackStack() },
                             onOpenMonitor = { navController.navigate(InferenceMonitorRoute) { launchSingleTop = true } },
                         )
                     }
-                    composable<InferenceMonitorRoute>(enterTransition = slideFromEnd, popExitTransition = slideToEnd) {
+                    screen<InferenceMonitorRoute>(enterTransition = slideFromEnd, popExitTransition = slideToEnd) {
                         InferenceMonitorScreen(onBack = { navController.popBackStack() })
                     }
                 }
 
-                composable<PrivacyPolicyRoute>(enterTransition = slideFromEnd, popExitTransition = slideToEnd) {
+                screen<PrivacyPolicyRoute>(enterTransition = slideFromEnd, popExitTransition = slideToEnd) {
                     PrivacyPolicyScreen(onBack = { navController.popBackStack() })
                 }
 
-                composable<LicensesRoute>(enterTransition = slideFromEnd, popExitTransition = slideToEnd) {
+                screen<LicensesRoute>(enterTransition = slideFromEnd, popExitTransition = slideToEnd) {
                     LicensesScreen(onBack = { navController.popBackStack() })
                 }
 
-                composable<PlannerRoute>(
+                screen<PlannerRoute>(
                     enterTransition = slideFromEnd,
                     popExitTransition = slideToEnd,
                 ) { entry ->
@@ -539,7 +542,7 @@ fun LauncherNavHost(
                 }
 
                 if (BuildConfig.DAILY_ROUTINE) {
-                    composable<DayRoutineRoute>(enterTransition = slideFromEnd, popExitTransition = slideToEnd) { entry ->
+                    screen<DayRoutineRoute>(enterTransition = slideFromEnd, popExitTransition = slideToEnd) { entry ->
                         DayRoutineScreen(
                             initialTab = DayRoutineTab.entries.firstOrNull { it.name == entry.toRoute<DayRoutineRoute>().tab } ?: DayRoutineTab.TODAY,
                             onBack = { navController.popBackStack() },
@@ -548,6 +551,28 @@ fun LauncherNavHost(
                 }
             }
         }
+    }
+}
+
+/**
+ * THEME_PRESETS_2 / TEXTURES (1.25): a launcher screen, with the theme's gradient and texture
+ * behind it ([ScreenBackdrop]); without either it is a plain [composable].
+ */
+private inline fun <reified T : Any> NavGraphBuilder.screen(
+    noinline enterTransition: (AnimatedContentTransitionScope<NavBackStackEntry>.() -> EnterTransition?)? = null,
+    noinline exitTransition: (AnimatedContentTransitionScope<NavBackStackEntry>.() -> ExitTransition?)? = null,
+    noinline popEnterTransition: (AnimatedContentTransitionScope<NavBackStackEntry>.() -> EnterTransition?)? = enterTransition,
+    noinline popExitTransition: (AnimatedContentTransitionScope<NavBackStackEntry>.() -> ExitTransition?)? = exitTransition,
+    noinline content: @Composable AnimatedContentScope.(NavBackStackEntry) -> Unit,
+) {
+    composable<T>(
+        enterTransition = enterTransition,
+        exitTransition = exitTransition,
+        popEnterTransition = popEnterTransition,
+        popExitTransition = popExitTransition,
+    ) { entry ->
+        val scope = this
+        ScreenBackdrop { scope.content(entry) }
     }
 }
 

@@ -14,6 +14,7 @@ WorkManager, Navigation Compose and Coil. No account, no Google Play services, n
 
 ## Contents
 
+1. [What's new in 1.25: theme presets, gradients, textures and high contrast](#whats-new-in-125-theme-presets-gradients-textures-and-high-contrast)
 1. [What's new in 1.24: requests of several steps, and launcher actions in chat](#whats-new-in-124-requests-of-several-steps-and-launcher-actions-in-chat)
 1. [What's new in 1.23: readable home text, the empty-page tip and a clear glass chat](#whats-new-in-123-readable-home-text-the-empty-page-tip-and-a-clear-glass-chat)
 1. [What's new in 1.22: dashboard insights, motion levels and settings search](#whats-new-in-122-dashboard-insights-motion-levels-and-settings-search)
@@ -48,6 +49,51 @@ WorkManager, Navigation Compose and Coil. No account, no Google Play services, n
 8. [Verification performed](#verification-performed)
 9. [Known limitations](#known-limitations)
 10. [Deliverables map](#deliverables-map)
+
+---
+
+## What's new in 1.25: theme presets, gradients, textures and high contrast
+
+Full version first (flags `THEME_PRESETS_2` and `TEXTURES`). Phase 3 of the AI Launcher 2.0 brief
+([docs/LAUNCHER_2_PLAN.md](docs/LAUNCHER_2_PLAN.md)). Everything is drawn on the phone from small
+pattern tiles; nothing is downloaded and no permission was added. All of it is in **Settings ▸
+Theme**, where the live preview shows it before you apply it.
+
+- **Seven new presets**, first in the preset row, each a starting point you can keep editing:
+  - *Midnight Neon:* deep charcoal, electric blue and cyan, a soft glow of colour behind.
+  - *Aurora:* deep navy, teal and violet in soft gradients, with a soft mesh.
+  - *Solar Pop:* warm cream with coral, amber and orange, and fine dots (light).
+  - *Cyber Violet:* dark purple, neon violet and magenta on a fine grid.
+  - *Frosted Glass:* see-through panels with a frosted finish and soft depth.
+  - *Creative Minimal:* black and white, bold type, one orange accent and a paper grain.
+  - *Fresh Mint:* soft neutrals with mint green and emerald (light).
+  A preset never changes your animation level or your contrast: those are comfort settings and
+  stay as you set them (Reset look keeps them too).
+- **Named accent colours.** The accent and second accent pickers show 13 named swatches
+  (Electric Blue, Neon Cyan, Violet, Magenta, Coral, Sunset Orange, Amber, Lime, Emerald, Rose,
+  Crimson, Teal, Graphite); screen readers read the names, and the row says which one is chosen.
+- **Gradient strength** from Off to 100: a diagonal wash of the accent and the second accent,
+  over the wallpaper and behind the launcher's own screens.
+- **Textures:** fine grain, soft noise, frosted, soft mesh, grid, dots, paper, brushed metal,
+  fabric, carbon and waves. Each has an opacity (5 to 40%), a size (50 to 200%), a softness
+  (sharp, soft, softer, blurred) and a colour (neutral, the accent or the second accent). The
+  tiles are 256 px, made once and kept (at most six, about 1.5 MB); they repeat without a seam.
+- **Where it shows:** "Home screen" or "Home and screens". The chat keeps its own background
+  (Settings ▸ Assistant).
+- **High contrast:** text reaches 7 to 1 on every surface of every theme, in light and dark and
+  with any accent, outlines are stronger, and gradients and textures are quieter. Standard
+  contrast keeps the 4.5 to 1 every theme already had.
+- **Bold type:** heavy headings and figures over plain text (Creative Minimal uses it).
+- **Text stays readable.** Behind screens, each layer is drawn only as strongly as every text
+  colour on that background allows: a gradient or texture never takes text below the contrast
+  level, or below what it had without them. Over the wallpaper, where the launcher can't know the
+  colours, the home screen gets a fixed gentler share (at most a 40% wash and 60% of the texture's
+  opacity; less at High contrast) and keeps its text shadows.
+- **In chat:** "apply the Aurora preset", "switch to the Midnight Neon theme", "use high
+  contrast", "turn off high contrast", "add a grain texture", "use the brushed metal texture",
+  "remove the texture". Contrast and texture cards have an Undo button; a preset's card points to
+  Settings ▸ Theme, as before.
+- **Settings search** finds "gradient", "texture", "high contrast" and the preset names.
 
 ---
 
@@ -1371,6 +1417,44 @@ build/host/llm_host_harness --model /path/to/model.gguf app/build/prompt-fixture
 
 ## Verification performed
 
+1.25.0 (full version: theme presets, gradients, textures and high contrast):
+
+- `assembleFullRelease` builds a **22.9 MB APK**, version 1.25.0 (28), signed with the same key,
+  16 KB aligned, with **the same 26 permissions as 1.24.0**. Both versions pass `verify…NoTracking`
+  (225 libraries); the Play version passes `verifyPlayReleasePlayPolicy`. **543 JVM unit tests
+  pass on both versions** (1 JNI host test skipped unless configured). Zero Kotlin compiler
+  warnings. Lint has `OldTargetApi` and the same notices that newer releases exist (Gradle,
+  core-ktx 1.20.0, Coil 3.7.0); no code notices. The database is unchanged (version 10), the new
+  choices live in the theme's existing stored value, no new network code was added, and
+  `domain/` still has no Android imports.
+- New tests (25):
+  - The presets: the brief's seven, in order, with unique ids, in range, light only where the
+    theme has a light version, accents from the named swatches; presets and Reset keep the user's
+    animation and contrast; out-of-range values come back into range; a build without the flags
+    draws none of it (`ThemePresets2Test`).
+  - Textures: every texture shows without covering everything, the same tile every time, tiles
+    join without a seam (columns and rows, sharp and soft), softer is smoother (`TextureTilesTest`).
+  - Contrast: High reaches 7 to 1 for text and 4.5 for outlines on every surface of every theme,
+    light and dark, with its own accent and each of the 13 swatches; Standard leaves a theme as it
+    was; Liquid Glass at High is readable over black, white and grey wallpapers; the new presets
+    are readable (`ContrastAndBackdropTest`).
+  - Backdrops: no gradient or texture takes screen text below the level, or below what it had,
+    at full strength in every theme, mode, colour and texture tested; a backdrop is still drawn
+    where there is room; the home screen gets a gentler share, quieter at High contrast
+    (`ContrastAndBackdropTest`).
+  - Chat: presets by name ("apply the Aurora preset"), contrast and textures in words; every
+    contrast and texture change has an Undo that puts it back; a kept value reads the same again;
+    a build without the flags says so (`LauncherActionsTest`, `LookChangesTest`).
+  - Stored settings: the new fields round-trip; a 1.24 theme reads with no gradient, standard
+    contrast and no texture; unknown or out-of-range values fall back (`SettingsPreferencesTest`).
+- Screenshots: the editor with the new presets and the gradient, contrast and texture controls;
+  five presets on the home screen over dark and light wallpapers; settings and System info with a
+  backdrop; High contrast in Classic light and Liquid Glass dark; a gallery of all eleven textures
+  (`ThemeScreenshotTest`).
+- Found and fixed while testing: the look planner reads a kept value again, and "LIQUID_GLASS"
+  then matched the Liquid Glass preset's id, so "switch to the Liquid Glass theme" lost its Undo;
+  a theme's own name now wins (`aKeptValueReadsTheSameAgain`).
+
 1.24.0 (full version: requests of several steps and launcher actions in chat):
 
 - `assembleFullRelease` builds a **22.8 MB APK**, version 1.24.0 (27), signed with the same key,
@@ -1882,6 +1966,10 @@ testing track is the easiest way to do this.
 - **UI copy is English** and inline in Compose. Moving it to `strings.xml` for localization is a
   follow-up; system-facing strings are already resources.
 - **x86_64** is built for emulators (AVX2) and is slow; arm64 is the target.
+- **Gradients and textures (1.25)** show over the wallpaper and behind the launcher's screens,
+  but not behind the chat (it has its own backgrounds) or the top bars, which stay solid. They
+  aren't turned down in battery saver yet (phase 8's low-power mode); each is one rectangle
+  painted from a cached tile, so their cost is small.
 - **targetSdk is 36**, which meets the current Google Play requirement. compileSdk is 37.1, which
   Compose 1.13 requires. Raise targetSdk after testing Android 17 behaviour changes.
 

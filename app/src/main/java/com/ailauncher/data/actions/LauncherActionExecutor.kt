@@ -51,6 +51,8 @@ class LauncherActionExecutor @Inject constructor(
         techUi = BuildConfig.TECH_UI,
         drawerStyles = BuildConfig.DRAWER_STYLES,
         iconCustomization = BuildConfig.ICON_CUSTOMIZATION,
+        presets2 = BuildConfig.THEME_PRESETS_2,
+        textures = BuildConfig.TEXTURES,
     )
 
     private suspend fun apps(): List<AppInfo> = appRepository.apps.first()

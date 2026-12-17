@@ -73,6 +73,7 @@ import com.ailauncher.domain.model.ChatRole
 import com.ailauncher.domain.model.ClockFace
 import com.ailauncher.domain.model.ClockFont
 import com.ailauncher.domain.model.ContactMatch
+import com.ailauncher.domain.model.ContrastLevel
 import com.ailauncher.domain.model.CornerStyle
 import com.ailauncher.domain.model.CustomFolder
 import com.ailauncher.domain.model.DeviceCalendar
@@ -115,6 +116,8 @@ import com.ailauncher.domain.model.StopReason
 import com.ailauncher.domain.model.StorageBreakdown
 import com.ailauncher.domain.model.StorageCategory
 import com.ailauncher.domain.model.StorageCategoryUsage
+import com.ailauncher.domain.model.Texture
+import com.ailauncher.domain.model.TextureSettings
 import com.ailauncher.domain.model.ThemeDraft
 import com.ailauncher.domain.model.ThemeMode
 import com.ailauncher.domain.model.ThemePreset
@@ -221,7 +224,12 @@ import com.ailauncher.presentation.system.StorageAnalyzerUiState
 import com.ailauncher.presentation.system.SystemInfoContent
 import com.ailauncher.presentation.system.SystemInfoUiState
 import com.ailauncher.presentation.theme.AiLauncherTheme
+import com.ailauncher.presentation.theme.BackdropPlan
+import com.ailauncher.presentation.theme.Backdrops
 import com.ailauncher.presentation.theme.LocalLauncherStyle
+import com.ailauncher.presentation.theme.ScreenBackdrop
+import com.ailauncher.presentation.theme.TextureLayer
+import com.ailauncher.presentation.theme.ThemeBackdrop
 import com.ailauncher.presentation.theme.WallpaperTint
 import com.google.common.truth.Truth.assertWithMessage
 import kotlinx.serialization.json.JsonObject
@@ -563,6 +571,27 @@ class ThemeScreenshotTest {
                 })
                 add(Shot("home-lettered-wallpaper-neon") { Home(settings(AppTheme.NEON), LetteredWallpaper, WallpaperTint.Light) })
             }
+            // 1.25 (full version): the seven new presets, gradients, textures and high contrast.
+            if (BuildConfig.THEME_PRESETS_2 && BuildConfig.TEXTURES) {
+                add(Shot("theme-editor-presets-aurora") { Editor(settings(AppTheme.AI_CORE), ThemePreset.byId("aurora")) })
+                add(Shot("theme-editor-texture-controls-solar-pop") { Editor(settings(AppTheme.STUDIO, ThemeMode.LIGHT), ThemePreset.byId("solar_pop"), firstControl = 4) })
+                add(Shot("theme-editor-texture-controls-cyber-violet") { Editor(settings(AppTheme.AI_CORE), ThemePreset.byId("cyber_violet"), firstControl = 5) })
+                add(Shot("home-preset-aurora") { Home(preset("aurora"), DarkWallpaper, WallpaperTint.Light) })
+                add(Shot("home-preset-midnight-neon") { Home(preset("midnight_neon"), DarkWallpaper, WallpaperTint.Light) })
+                add(Shot("home-preset-solar-pop-light-wallpaper") { Home(preset("solar_pop"), LightWallpaper, WallpaperTint.Dark) })
+                add(Shot("home-preset-creative-minimal-paper") { Home(preset("creative_minimal"), LightWallpaper, WallpaperTint.Dark) })
+                add(Shot("home-preset-frosted-glass") { Home(preset("frosted_glass"), DarkWallpaper, WallpaperTint.Light) })
+                add(Shot("settings-backdrop-cyber-violet") { SettingsSections(preset("cyber_violet")) })
+                add(Shot("settings-backdrop-fresh-mint") { SettingsSections(preset("fresh_mint")) })
+                add(Shot("dashboard-backdrop-aurora") { DashboardList(preset("aurora"), 0) })
+                add(Shot("settings-high-contrast-classic-light") {
+                    SettingsSections(settings(AppTheme.CLASSIC, ThemeMode.LIGHT).copy(studio = ThemeStudio(contrast = ContrastLevel.HIGH)))
+                })
+                add(Shot("settings-high-contrast-liquid-glass-dark") {
+                    OnWallpaper(DarkWallpaper) { SettingsSections(settings(AppTheme.LIQUID_GLASS, ThemeMode.DARK).copy(studio = ThemeStudio(contrast = ContrastLevel.HIGH))) }
+                })
+                add(Shot("texture-gallery") { TextureGallery() })
+            }
             // 1.19 (full version): the six drawer styles, the Drawer style page and the new home layouts.
             if (BuildConfig.DRAWER_STYLES) {
                 add(Shot("drawer-style-classic-grid-material-you") { StyledDrawer(settings(AppTheme.MATERIAL_YOU, ThemeMode.DARK), DrawerLook(DrawerStyle.CLASSIC_GRID)) })
@@ -698,6 +727,8 @@ class ThemeScreenshotTest {
     ) {
         AiLauncherTheme(settings) {
             Box(Modifier.fillMaxSize().background(wallpaper)) {
+                // As LauncherHomeScreen: the theme's gradient and texture over the wallpaper.
+                ThemeBackdrop(Backdrops.home(MaterialTheme.colorScheme, LocalLauncherStyle.current.studio, lightText = !tint.darkText), Modifier.fillMaxSize())
                 HomeContent(
                     state = HomeUiState(
                         now = Now,
@@ -1010,14 +1041,16 @@ class ThemeScreenshotTest {
     @Composable
     private fun DashboardList(settings: LauncherSettings, firstItem: Int, ai: AiView? = null) {
         AiLauncherTheme(settings) {
-            SystemInfoContent(
-                state = dashboardState(settings, ai = ai),
-                onBack = {},
-                onCopy = {},
-                listState = rememberLazyListState(initialFirstVisibleItemIndex = firstItem),
-                onOpen = {},
-                onReport = {},
-            )
+            ScreenBackdrop {
+                SystemInfoContent(
+                    state = dashboardState(settings, ai = ai),
+                    onBack = {},
+                    onCopy = {},
+                    listState = rememberLazyListState(initialFirstVisibleItemIndex = firstItem),
+                    onOpen = {},
+                    onReport = {},
+                )
+            }
         }
     }
 
@@ -1092,7 +1125,7 @@ class ThemeScreenshotTest {
 
     @Composable
     private fun SettingsSections(settings: LauncherSettings, query: String = "", section: SettingsSection? = null) {
-        AiLauncherTheme(settings) {
+        AiLauncherTheme(settings) { ScreenBackdrop {
             // Every setting as a plain row, and the real controls for the ones these shots show.
             val blocks = SettingBlocks()
             SettingsCatalog.entries.forEach { entry -> blocks.add(entry.id) { item { ActionSetting(entry.title, null) {} } } }
@@ -1120,7 +1153,7 @@ class ThemeScreenshotTest {
                     }
                 }
             }
-        }
+        } }
     }
 
     @Composable
@@ -1152,10 +1185,41 @@ class ThemeScreenshotTest {
 
     /** The theme editor with [draftPreset] tried on top of [settings] (null: nothing changed yet). */
     @Composable
-    private fun Editor(settings: LauncherSettings, draftPreset: ThemePreset?) {
+    private fun Editor(settings: LauncherSettings, draftPreset: ThemePreset?, firstControl: Int = 0) {
         val draft = ThemeDraft.from(settings).let { if (draftPreset != null) it.with(draftPreset) else it }
         AiLauncherTheme(settings) {
-            ThemeStudioContent(ThemeStudioUiState(settings, draft), ThemeStudioActions())
+            ThemeStudioContent(ThemeStudioUiState(settings, draft), ThemeStudioActions(), firstControl)
+        }
+    }
+
+    /** The launcher with the preset [id] applied, as Settings ▸ Theme applies it. */
+    private fun preset(id: String): LauncherSettings {
+        val base = LauncherSettings(onboardingCompleted = true)
+        return ThemeDraft.from(base).with(checkNotNull(ThemePreset.byId(id))).applyTo(base)
+    }
+
+    /** Every texture at its strongest, over a dark and a light background, in neutral and accent colours. */
+    @Composable
+    private fun TextureGallery() {
+        val rows = listOf(
+            Triple(Color(0xFF15131C), Color.White, Color.White),
+            Triple(Color(0xFFF6F2EA), Color.Black, Color(0xFF1F1B16)),
+            Triple(Color(0xFF100C1F), Color(0xFF7C4DFF), Color.White),
+        )
+        AiLauncherTheme(settings(AppTheme.CLASSIC, ThemeMode.DARK)) {
+            Column(Modifier.fillMaxSize().background(Color(0xFF2A2833)).statusBarsPadding().padding(8.dp)) {
+                Texture.entries.drop(1).forEach { texture ->
+                    Row(Modifier.weight(1f).padding(vertical = 2.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        rows.forEach { (background, ink, label) ->
+                            Box(Modifier.weight(1f).fillMaxSize().background(background)) {
+                                val layer = TextureLayer(texture, ink, TextureSettings.MAX_OPACITY / 100f, 1f, if (texture == Texture.FROSTED) 1 else 0)
+                                ThemeBackdrop(BackdropPlan(texture = layer), Modifier.fillMaxSize())
+                                Text(texture.label, color = label, style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(4.dp))
+                            }
+                        }
+                    }
+                }
+            }
         }
     }
 

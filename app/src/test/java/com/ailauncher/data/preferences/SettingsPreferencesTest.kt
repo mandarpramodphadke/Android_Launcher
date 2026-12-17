@@ -11,6 +11,7 @@ import com.ailauncher.domain.model.CardStyle
 import com.ailauncher.domain.model.ChatBackground
 import com.ailauncher.domain.model.ClockFace
 import com.ailauncher.domain.model.ClockFont
+import com.ailauncher.domain.model.ContrastLevel
 import com.ailauncher.domain.model.CornerStyle
 import com.ailauncher.domain.model.Density
 import com.ailauncher.domain.model.DockStyle
@@ -31,6 +32,9 @@ import com.ailauncher.domain.model.LauncherSettings
 import com.ailauncher.domain.model.MotionLevel
 import com.ailauncher.domain.model.ResponseLength
 import com.ailauncher.domain.model.SpokenReplies
+import com.ailauncher.domain.model.Texture
+import com.ailauncher.domain.model.TextureSettings
+import com.ailauncher.domain.model.TextureTint
 import com.ailauncher.domain.model.ThemeMode
 import com.ailauncher.domain.model.ThemeStudio
 import com.ailauncher.domain.model.TypeStyle
@@ -195,6 +199,34 @@ class SettingsPreferencesTest {
         // Unknown fields are ignored and columns brought into range.
         assertThat(decodeDrawerLook("""{"style":"SMART","columns":99,"sparkle":true}"""))
             .isEqualTo(DrawerLook(DrawerStyle.SMART, columns = DrawerLook.MAX_COLUMNS))
+    }
+
+    @Test
+    fun roundTripsTheBackdropOf125() {
+        val studio = ThemeStudio(
+            accent = 0x0F9D8F,
+            secondaryAccent = 0x7C4DFF,
+            gradient = 60,
+            contrast = ContrastLevel.HIGH,
+            texture = TextureSettings(Texture.BRUSHED_METAL, opacity = 22, scale = 150, softness = 2, tint = TextureTint.SECONDARY),
+            backdropOnScreens = false,
+            type = TypeStyle.BOLD,
+        )
+        val settings = LauncherSettings(appTheme = AppTheme.AI_CORE, studio = studio)
+        val prefs = mutablePreferencesOf().apply { writeLauncherSettings(settings) }
+        assertThat(prefs.toLauncherSettings()).isEqualTo(settings)
+        // A 1.24 theme reads with no gradient, standard contrast and no texture.
+        val older = decodeStudio("""{"accent":1999845,"cards":"GLASS","motion":"MINIMAL"}""")
+        assertThat(older.gradient).isEqualTo(0)
+        assertThat(older.contrast).isEqualTo(ContrastLevel.STANDARD)
+        assertThat(older.texture).isEqualTo(TextureSettings())
+        assertThat(older.backdropOnScreens).isTrue()
+        // Out of range or unknown: brought back, never a crash.
+        val odd = decodeStudio("""{"gradient":400,"contrast":"ULTRA","texture":{"texture":"MARBLE","opacity":90}}""")
+        assertThat(odd.gradient).isEqualTo(ThemeStudio.MAX_GRADIENT)
+        assertThat(odd.contrast).isEqualTo(ContrastLevel.STANDARD)
+        assertThat(odd.texture.texture).isEqualTo(Texture.NONE)
+        assertThat(odd.texture.opacity).isEqualTo(TextureSettings.MAX_OPACITY)
     }
 
     @Test

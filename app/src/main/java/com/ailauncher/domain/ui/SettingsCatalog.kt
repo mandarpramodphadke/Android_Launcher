@@ -87,6 +87,14 @@ object SettingsCatalog {
             "theme_studio", SettingsSection.APPEARANCE, "Theme editor",
             listOf("accent", "colour", "color", "background", "cards", "corners", "radius", "typography", "font", "motion", "animations", "density", "presets"),
         ),
+        // THEME_PRESETS_2 / TEXTURES (1.25): opens the theme editor too.
+        SettingEntry(
+            "theme_backdrop", SettingsSection.APPEARANCE, "Gradient, texture and contrast",
+            listOf(
+                "gradient", "texture", "grain", "noise", "paper", "carbon", "dots", "grid", "waves", "fabric", "high contrast", "readability",
+                "aurora", "midnight neon", "solar pop", "cyber violet", "frosted glass", "creative minimal", "fresh mint",
+            ),
+        ),
         SettingEntry("theme_mode", SettingsSection.APPEARANCE, "Light or dark", listOf("dark mode", "night mode", "light mode", "system theme")),
         SettingEntry("minimal_mode", SettingsSection.APPEARANCE, "Minimal mode", listOf("text only", "no icons")),
         SettingEntry("icon_style", SettingsSection.APPEARANCE, "App icons", listOf("themed icons", "greyscale", "grayscale", "monochrome icons"), group = "Icons and clock"),

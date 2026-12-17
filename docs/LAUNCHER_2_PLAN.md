@@ -94,3 +94,12 @@ Each phase ends with a short report in the README's "What's new" and "Verificati
   screens). The drawer allows 2 columns. Not done from the brief's phase 2: a separate "local
   intelligence" layer that learns from use (the ranking uses the existing launch counts) and
   memory controls beyond 1.12's (they already cover view, edit, expiry and export).
+- Phase 3 (1.25, `THEME_PRESETS_2`, `TEXTURES`): done. Seven presets mapped onto the existing
+  themes (`ThemePreset.SECOND`), 13 named swatches (`AccentPalette.NAMED`), gradient strength,
+  `ContrastLevel` (High: 7 to 1 for text on every surface, `StudioColors.withContrast`), bold type,
+  eleven seamless procedural textures (`TextureTiles`, cached bitmaps in `TextureBrush`), and
+  `Backdrops`, which caps each layer so no text drops below the contrast level. Drawn over the
+  wallpaper on the home screen and behind every screen of the NavHost (`ScreenBackdrop`), except
+  the chat, which keeps its own backgrounds. Chat requests for contrast and textures with Undo.
+  Not done: top app bars stay opaque over the backdrop; turning effects down in battery saver is
+  phase 8's low-power mode.

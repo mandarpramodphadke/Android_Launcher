@@ -240,6 +240,7 @@ fun typographyFor(type: TypeStyle): Typography = when (type) {
     TypeStyle.TECHNICAL -> technicalTypography
     TypeStyle.EDITORIAL -> editorialTypography
     TypeStyle.CONDENSED -> condensedTypography
+    TypeStyle.BOLD -> boldTypography
 }
 
 private fun Typography.map(
@@ -274,6 +275,15 @@ private val editorialTypography: Typography by lazy {
         display = { it.copy(fontFamily = FontFamily.Serif, fontWeight = FontWeight.Normal) },
         title = { it.copy(fontFamily = FontFamily.Serif, fontWeight = FontWeight.Medium) },
         body = { it.copy(lineHeight = it.lineHeight * 1.08f) },
+    )
+}
+
+/** THEME_PRESETS_2 (1.25): heavy display and titles, plain body text, firm labels. */
+private val boldTypography: Typography by lazy {
+    Typography().map(
+        display = { it.copy(fontWeight = FontWeight.ExtraBold, letterSpacing = (-0.01).em) },
+        title = { it.copy(fontWeight = FontWeight.Bold) },
+        label = { it.copy(fontWeight = FontWeight.SemiBold) },
     )
 }
 

@@ -28,6 +28,72 @@ enum class TypeStyle(val label: String, val description: String) {
     TECHNICAL("Technical", "Monospace labels and figures"),
     MONO("Terminal", "Monospace everywhere"),
     CONDENSED("Condensed", "Narrow letters that fit more on a line"),
+    /** THEME_PRESETS_2 (1.25): Creative Minimal's type. */
+    BOLD("Bold", "Heavy headings and figures over plain text"),
+}
+
+/**
+ * THEME_PRESETS_2 (1.25): how far text is held apart from what is behind it. Never below WCAG AA;
+ * [HIGH] is AAA, with stronger outlines and quieter gradients and textures.
+ */
+@Serializable
+enum class ContrastLevel(val label: String, val description: String, val ratio: Double) {
+    STANDARD("Standard", "Text at least 4.5 to 1 against its background", 4.5),
+    HIGH("High", "Text at least 7 to 1, stronger outlines, quieter gradients and textures", 7.0),
+}
+
+/** TEXTURES (1.25): patterns drawn over the wallpaper and behind screens, from small repeated tiles. */
+@Serializable
+enum class Texture(val label: String) {
+    NONE("None"),
+    GRAIN("Fine grain"),
+    NOISE("Soft noise"),
+    FROSTED("Frosted"),
+    MESH("Soft mesh"),
+    GRID("Grid"),
+    DOTS("Dots"),
+    PAPER("Paper"),
+    BRUSHED_METAL("Brushed metal"),
+    FABRIC("Fabric"),
+    CARBON("Carbon"),
+    WAVES("Waves"),
+}
+
+/** TEXTURES: the colour a texture is drawn in. */
+@Serializable
+enum class TextureTint(val label: String) {
+    /** The text colour's opposite side: light specks on dark backgrounds, dark on light. */
+    NEUTRAL("Neutral"),
+    ACCENT("Accent"),
+    SECONDARY("Second accent"),
+}
+
+/** TEXTURES: a texture and how it is drawn. Values out of range are brought back by [cleaned]. */
+@Serializable
+data class TextureSettings(
+    val texture: Texture = Texture.NONE,
+    /** Percent, [MIN_OPACITY]..[MAX_OPACITY]; a contrast guard may draw it fainter, never stronger. */
+    val opacity: Int = DEFAULT_OPACITY,
+    /** Percent of the tile's normal size, [MIN_SCALE]..[MAX_SCALE]. */
+    val scale: Int = 100,
+    /** Blur of the pattern, 0 (sharp) to [MAX_SOFTNESS]. */
+    val softness: Int = 0,
+    val tint: TextureTint = TextureTint.NEUTRAL,
+) {
+    fun cleaned(): TextureSettings = copy(
+        opacity = opacity.coerceIn(MIN_OPACITY, MAX_OPACITY),
+        scale = scale.coerceIn(MIN_SCALE, MAX_SCALE),
+        softness = softness.coerceIn(0, MAX_SOFTNESS),
+    )
+
+    companion object {
+        const val MIN_OPACITY = 5
+        const val MAX_OPACITY = 40
+        const val DEFAULT_OPACITY = 16
+        const val MIN_SCALE = 50
+        const val MAX_SCALE = 200
+        const val MAX_SOFTNESS = 3
+    }
 }
 
 /** THEME_STUDIO: what the screens are drawn on. */
@@ -84,6 +150,14 @@ data class ThemeStudio(
     val type: TypeStyle? = null,
     val motion: MotionLevel = MotionLevel.STANDARD,
     val density: Density? = null,
+    /** THEME_PRESETS_2 (1.25): a wash of the two accents behind the home screen and screens, 0 (off) to 100 percent. */
+    val gradient: Int = 0,
+    /** THEME_PRESETS_2: text contrast; like [motion], about comfort, so presets keep the user's. */
+    val contrast: ContrastLevel = ContrastLevel.STANDARD,
+    /** TEXTURES (1.25). */
+    val texture: TextureSettings = TextureSettings(),
+    /** Gradient and texture behind the launcher's own screens too, not only over the wallpaper. */
+    val backdropOnScreens: Boolean = true,
 ) {
     val isDefault: Boolean get() = this == ThemeStudio()
 
@@ -103,12 +177,30 @@ data class ThemeStudio(
         accent = accent?.and(RGB_MASK),
         secondaryAccent = secondaryAccent?.and(RGB_MASK),
         surfaceOpacity = surfaceOpacity?.coerceIn(MIN_OPACITY, MAX_OPACITY),
+        gradient = gradient.coerceIn(0, MAX_GRADIENT),
+        texture = texture.cleaned(),
     )
+
+    /** Whether anything is drawn behind the content (a gradient or a texture). */
+    val hasBackdrop: Boolean get() = gradient > 0 || texture.texture != Texture.NONE
+
+    /**
+     * What this build draws: THEME_PRESETS_2's choices ([presets2]: gradient, contrast, bold type)
+     * and TEXTURES' ([textures]) are left out where the feature is off, even if a backup from the
+     * full version set them.
+     */
+    fun forBuild(presets2: Boolean, textures: Boolean): ThemeStudio {
+        var s = this
+        if (!presets2) s = s.copy(gradient = 0, contrast = ContrastLevel.STANDARD, type = s.type.takeUnless { it == TypeStyle.BOLD })
+        if (!textures) s = s.copy(texture = TextureSettings())
+        return s
+    }
 
     companion object {
         const val RGB_MASK = 0xFFFFFF
         const val MIN_OPACITY = 40
         const val MAX_OPACITY = 100
+        const val MAX_GRADIENT = 100
 
         /** "#1E88E5", "1e88e5" or "#1E8" → 0x1E88E5; null for anything else. */
         fun parseHex(text: String): Int? {
@@ -156,11 +248,11 @@ data class ThemeDraft(
         iconSizePercent = iconSizePercent.coerceIn(LauncherSettings.MIN_ICON_SIZE, LauncherSettings.MAX_ICON_SIZE),
     )
 
-    /** A preset's theme and look; the motion level is the user's own (it is about comfort, not looks). */
-    fun with(preset: ThemePreset): ThemeDraft = copy(theme = preset.theme, mode = preset.mode ?: mode, studio = preset.studio.copy(motion = studio.motion))
+    /** A preset's theme and look; motion and contrast stay the user's own (they are about comfort, not looks). */
+    fun with(preset: ThemePreset): ThemeDraft = copy(theme = preset.theme, mode = preset.mode ?: mode, studio = preset.studio.comfortOf(studio))
 
-    /** The theme's own look again, keeping the theme, light or dark, the icons and the motion level. */
-    fun reset(): ThemeDraft = copy(studio = ThemeStudio(motion = studio.motion))
+    /** The theme's own look again, keeping the theme, light or dark, the icons, motion and contrast. */
+    fun reset(): ThemeDraft = copy(studio = ThemeStudio().comfortOf(studio))
 
     companion object {
         fun from(settings: LauncherSettings): ThemeDraft = ThemeDraft(
@@ -173,6 +265,9 @@ data class ThemeDraft(
         )
     }
 }
+
+/** This look with [user]'s motion level and contrast, which no preset or reset changes. */
+fun ThemeStudio.comfortOf(user: ThemeStudio): ThemeStudio = copy(motion = user.motion, contrast = user.contrast)
 
 /** A ready-made combination of a theme and studio settings, offered at the top of the editor. */
 data class ThemePreset(
@@ -201,6 +296,70 @@ data class ThemePreset(
             ThemePreset("wallpaper", "Wallpaper", "Material You colours from your wallpaper, as Android does", AppTheme.MATERIAL_YOU),
         )
 
-        fun byId(id: String): ThemePreset? = ALL.firstOrNull { it.id == id }
+        /**
+         * THEME_PRESETS_2 (1.25): the brief's seven looks, from the named accents ([AccentPalette]).
+         * Glow is a soft wash behind things, never on text (1.23 removed glowing text).
+         */
+        val SECOND = listOf(
+            ThemePreset(
+                "midnight_neon", "Midnight Neon", "Deep charcoal, electric blue and cyan, a soft glow behind",
+                AppTheme.GRAPHITE,
+                ThemeStudio(accent = 0x2F6BFF, secondaryAccent = 0x00D8F0, cards = CardStyle.OUTLINED, gradient = 35),
+                ThemeMode.DARK,
+            ),
+            ThemePreset(
+                "aurora", "Aurora", "Deep navy, teal and violet in soft gradients",
+                AppTheme.AI_CORE,
+                ThemeStudio(
+                    accent = 0x0F9D8F, secondaryAccent = 0x7C4DFF, corners = CornerStyle.ROUNDER, gradient = 60,
+                    texture = TextureSettings(Texture.MESH, opacity = 14, scale = 150, tint = TextureTint.SECONDARY),
+                ),
+                ThemeMode.DARK,
+            ),
+            ThemePreset(
+                "solar_pop", "Solar Pop", "Warm cream with coral, amber and orange",
+                AppTheme.STUDIO,
+                ThemeStudio(
+                    accent = 0xFF6F61, secondaryAccent = 0xFFB300, background = BackgroundStyle.TINTED, corners = CornerStyle.ROUNDER,
+                    type = TypeStyle.STANDARD, density = Density.COMFORTABLE, gradient = 30,
+                    texture = TextureSettings(Texture.DOTS, opacity = 10, tint = TextureTint.SECONDARY),
+                ),
+                ThemeMode.LIGHT,
+            ),
+            ThemePreset(
+                "cyber_violet", "Cyber Violet", "Dark purple, neon violet and magenta on a fine grid",
+                AppTheme.AI_CORE,
+                ThemeStudio(
+                    accent = 0x7C4DFF, secondaryAccent = 0xE0349A, background = BackgroundStyle.TINTED, cards = CardStyle.OUTLINED,
+                    corners = CornerStyle.SOFT, gradient = 35,
+                    texture = TextureSettings(Texture.GRID, opacity = 12, tint = TextureTint.ACCENT),
+                ),
+                ThemeMode.DARK,
+            ),
+            ThemePreset(
+                "frosted_glass", "Frosted Glass", "See-through panels, a frosted finish and soft depth",
+                AppTheme.LIQUID_GLASS,
+                ThemeStudio(cards = CardStyle.GLASS, corners = CornerStyle.ROUNDER, texture = TextureSettings(Texture.FROSTED, opacity = 18, softness = 1)),
+            ),
+            ThemePreset(
+                "creative_minimal", "Creative Minimal", "Black and white, bold type, one accent, a paper grain",
+                AppTheme.MONOCHROME,
+                ThemeStudio(
+                    accent = 0xFF6D2E, cards = CardStyle.OUTLINED, corners = CornerStyle.SOFT, type = TypeStyle.BOLD,
+                    texture = TextureSettings(Texture.PAPER, opacity = 12),
+                ),
+            ),
+            ThemePreset(
+                "fresh_mint", "Fresh Mint", "Soft neutrals with mint green and emerald",
+                AppTheme.GRAPHITE,
+                ThemeStudio(accent = 0x10B981, secondaryAccent = 0x2DD4BF, background = BackgroundStyle.TINTED, corners = CornerStyle.ROUNDED, gradient = 25),
+                ThemeMode.LIGHT,
+            ),
+        )
+
+        /** The presets of this build: the seven of 1.25 first where THEME_PRESETS_2 is on. */
+        fun available(presets2: Boolean): List<ThemePreset> = if (presets2) SECOND + ALL else ALL
+
+        fun byId(id: String): ThemePreset? = ALL.firstOrNull { it.id == id } ?: SECOND.firstOrNull { it.id == id }
     }
 }

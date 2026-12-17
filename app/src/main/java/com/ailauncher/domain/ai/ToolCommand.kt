@@ -218,6 +218,10 @@ enum class LookOption(val wireName: String, val label: String) {
     HOME_COLUMNS("home_columns", "home screen columns"),
     ICON_SIZE("icon_size", "icon size"),
     APP_NAMES("app_names", "app names on the home screen"),
+    /** THEME_PRESETS_2 (1.25): standard or high. */
+    CONTRAST("contrast", "contrast"),
+    /** TEXTURES (1.25): a texture's name, or none. */
+    TEXTURE("texture", "texture"),
     ;
 
     companion object {

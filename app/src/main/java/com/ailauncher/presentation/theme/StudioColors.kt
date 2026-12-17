@@ -6,6 +6,7 @@ import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
 import com.ailauncher.domain.model.BackgroundStyle
+import com.ailauncher.domain.model.ContrastLevel
 import kotlin.math.max
 import kotlin.math.min
 
@@ -107,6 +108,48 @@ object StudioColors {
         }
     }
 
+    /**
+     * THEME_PRESETS_2 (1.25): [base] at the contrast [level]. High contrast (AAA, 7:1) moves the
+     * text, accent and outline colours towards black or white until they reach it on every surface;
+     * Standard leaves the theme as it is (it already meets AA).
+     */
+    fun withContrast(base: ColorScheme, level: ContrastLevel): ColorScheme {
+        if (level == ContrastLevel.STANDARD) return base
+        val ratio = level.ratio
+        val surfaces = listOf(
+            base.background, base.surface, base.surfaceDim, base.surfaceBright, base.surfaceVariant, base.surfaceContainerLowest,
+            base.surfaceContainerLow, base.surfaceContainer, base.surfaceContainerHigh, base.surfaceContainerHighest,
+        ).map { it.copy(alpha = 1f) }
+        fun Color.onAll(r: Double): Color {
+            val moved = surfaces.fold(this) { c, bg -> readable(c, bg, r) }
+            // Moving for one surface can't undo another in practice (a theme's surfaces are all dark
+            // or all light), but if it ever does, the plainest colour that works is used.
+            return if (surfaces.all { contrast(moved, it) >= r }) moved else surfaces.fold(onColor(surfaces.first())) { c, bg -> readable(c, bg, r) }
+        }
+        val primary = base.primary.onAll(ratio)
+        val secondary = base.secondary.onAll(TEXT_CONTRAST)
+        val tertiary = base.tertiary.onAll(TEXT_CONTRAST)
+        return base.copy(
+            onBackground = base.onBackground.onAll(ratio),
+            onSurface = base.onSurface.onAll(ratio),
+            onSurfaceVariant = base.onSurfaceVariant.onAll(ratio),
+            primary = primary,
+            onPrimary = onColor(primary),
+            secondary = secondary,
+            onSecondary = onColor(secondary),
+            tertiary = tertiary,
+            onTertiary = onColor(tertiary),
+            error = base.error.onAll(TEXT_CONTRAST),
+            onPrimaryContainer = readable(base.onPrimaryContainer, base.primaryContainer, ratio),
+            onSecondaryContainer = readable(base.onSecondaryContainer, base.secondaryContainer, ratio),
+            onTertiaryContainer = readable(base.onTertiaryContainer, base.tertiaryContainer, ratio),
+            onErrorContainer = readable(base.onErrorContainer, base.errorContainer, ratio),
+            outline = base.outline.onAll(TEXT_CONTRAST),
+            outlineVariant = base.outlineVariant.onAll(3.0),
+            surfaceTint = primary,
+        )
+    }
+
     /** Text colours nudged back to AA if a background change took them below it. */
     private fun ColorScheme.keepText(base: ColorScheme): ColorScheme {
         val worst = listOf(surface, surfaceContainerHighest, surfaceDim, surfaceBright)
@@ -137,18 +180,18 @@ object StudioColors {
     }
 
     /** The veil to use: the user's [requested] opacity (0..1), but never below [minVeil]. */
-    fun veil(surface: Color, text: Color, requested: Float): Float = requested.coerceIn(minVeil(surface, text), 1f)
+    fun veil(surface: Color, text: Color, requested: Float, ratio: Double = TEXT_CONTRAST): Float = requested.coerceIn(minVeil(surface, text, ratio), 1f)
 
     /** Liquid Glass's default veil for the screens: as clear as text allows, plus a margin. */
-    fun defaultGlassVeil(base: ColorScheme): Float = min(1f, minVeil(base.background, base.onBackground) + 0.06f)
+    fun defaultGlassVeil(base: ColorScheme, ratio: Double = TEXT_CONTRAST): Float = min(1f, minVeil(base.background, base.onBackground, ratio) + 0.06f)
 
     /**
      * Liquid Glass screens: the background and plain surfaces let the wallpaper through. Menus,
      * dialogs and sheets (surfaceContainer, High and Low) stay opaque so they never stack text on text.
      */
-    fun glassify(base: ColorScheme, veil: Float): ColorScheme {
-        val screen = veil(base.background, base.onBackground, veil)
-        val card = veil(base.surfaceContainerHighest, base.onSurface, veil * 0.92f)
+    fun glassify(base: ColorScheme, veil: Float, ratio: Double = TEXT_CONTRAST): ColorScheme {
+        val screen = veil(base.background, base.onBackground, veil, ratio)
+        val card = veil(base.surfaceContainerHighest, base.onSurface, veil * 0.92f, ratio)
         return base.copy(
             background = base.background.copy(alpha = screen),
             surface = base.surface.copy(alpha = screen),

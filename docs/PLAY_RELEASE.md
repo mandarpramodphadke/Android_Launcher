@@ -57,9 +57,16 @@ Google Play doesn't allow, such as all-files access, stay in the full version.
 | 1.22 | Settings in 14 sections with search; motion levels applied to every transition, Android's Remove animations followed live; dashboard status labels, trends, collapsible details and the AI performance page; drawer suggestion count, name weight, opacity and opening | `SETTINGS_SECTIONS`, `MOTION_SYSTEM`, `DASHBOARD_INSIGHTS` (drawer options: `DRAWER_STYLES`) | Full only: waiting for a phone test (motion levels need `THEME_STUDIO` or `TECH_UI` to be chosen; the dashboard needs `SYSTEM_DASHBOARD`) |
 | 1.23 | Crisp shadows instead of glows on wallpaper text (no neon clock glow); stricter automatic text colour; the empty-page tip on a card with a close button and a setting to bring it back | `READABLE_TEXT` | Full only: waiting for a phone test. (The fix that hides the home screen behind the assistant is a bug fix in both versions; Play has no swipe-in assistant yet.) |
 | 1.24 | Requests of several steps; "it" for the app just named; find an app with reasons; favourites, folders, looks (accent, theme, light or dark, drawer and home columns, icons, names) with Undo; Android settings screens; transparent app ranking; one table of actions | `AI_ACTIONS` | Full only: waiting for a phone test (the looks follow `THEME_STUDIO`, `TECH_UI`, `DRAWER_STYLES` and `ICON_CUSTOMIZATION`) |
+| 1.25 | Seven presets (Midnight Neon, Aurora, Solar Pop, Cyber Violet, Frosted Glass, Creative Minimal, Fresh Mint); 13 named accent swatches; gradient strength; high contrast (7 to 1); bold type; eleven textures with opacity, size, softness and colour, over the wallpaper and behind screens; chat requests for contrast and textures | `THEME_PRESETS_2`, `TEXTURES` | Full only: waiting for a phone test (both follow `THEME_STUDIO`) |
 
 Policy check for 1.17: no new permission and no new data. Widget styles are stored with each
 widget on the phone (and in exported profiles, as part of the home screen).
+
+Policy check for 1.25: no new permission, no network use and no new data. Presets, gradients
+and textures are drawn on the phone from pattern tiles the app computes (no images are
+downloaded, no wallpaper is read or changed). The new choices are stored with the theme on the
+phone and in exported profiles. High contrast only changes the launcher's own colours. No
+AI-generated content: the chat cards for contrast and textures are fixed text.
 
 Policy check for 1.24: no new permission, no network use and no new data. The actions change the
 launcher's own settings, dock and folders, which the user can already change by hand, and open

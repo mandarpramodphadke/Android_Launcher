@@ -88,6 +88,8 @@ data class LauncherStyle(
     val panelFloor: Float = 0f,
     /** The tip on an empty home page (READABLE_TEXT lets the user hide it). */
     val emptyPageTip: Boolean = true,
+    /** THEME_STUDIO: the user's look as this build draws it (gradient, texture and contrast included). */
+    val studio: ThemeStudio = ThemeStudio(),
 ) {
     fun categoryColor(category: AppCategory?): Color? = category?.let { categoryColors?.getOrNull(it.ordinal) }
 
@@ -120,9 +122,12 @@ private fun legacyLook(theme: AppTheme): ThemeLook = ThemeLook(type = if (theme 
 fun studioScheme(base: ColorScheme, theme: AppTheme, dark: Boolean, studio: ThemeStudio): ColorScheme {
     var scheme = StudioColors.withAccents(base, dark, studio.accent?.let(::rgb), studio.secondaryAccent?.let(::rgb))
     scheme = StudioColors.withBackground(scheme, dark, studio.background)
+    // THEME_PRESETS_2: high contrast (studio is already cut to what this build has, see forBuild).
+    scheme = StudioColors.withContrast(scheme, studio.contrast)
     if (theme == AppTheme.LIQUID_GLASS) {
-        val veil = studio.surfaceOpacity?.div(100f) ?: StudioColors.defaultGlassVeil(scheme)
-        scheme = StudioColors.glassify(scheme, veil)
+        val ratio = studio.contrast.ratio
+        val veil = studio.surfaceOpacity?.div(100f) ?: StudioColors.defaultGlassVeil(scheme, ratio)
+        scheme = StudioColors.glassify(scheme, veil, ratio)
     }
     return scheme
 }
@@ -154,7 +159,7 @@ fun AiLauncherTheme(settings: LauncherSettings, content: @Composable () -> Unit)
         null
     }
     val studioOn = BuildConfig.THEME_STUDIO
-    val studio = if (studioOn) settings.studio else ThemeStudio()
+    val studio = if (studioOn) settings.studio.forBuild(BuildConfig.THEME_PRESETS_2, BuildConfig.TEXTURES) else ThemeStudio()
     val base = LauncherColorSchemes.forTheme(theme, dark, dynamic)
     val scheme = if (studioOn) studioScheme(base, theme, dark, studio) else base
     val look = if (studioOn) studio.resolve(theme) else legacyLook(theme)
@@ -173,8 +178,9 @@ fun AiLauncherTheme(settings: LauncherSettings, content: @Composable () -> Unit)
     ).withLooks(settings).copy(
         reduceMotion = motion != MotionLevel.STANDARD,
         glass = glass,
-        panelOpacity = studio.surfaceOpacity?.div(100f) ?: if (glass) StudioColors.defaultGlassVeil(base) else null,
-        panelFloor = if (studioOn) StudioColors.minVeil(base.surface, base.onSurface) else 0f,
+        panelOpacity = studio.surfaceOpacity?.div(100f) ?: if (glass) StudioColors.defaultGlassVeil(base, studio.contrast.ratio) else null,
+        panelFloor = if (studioOn) StudioColors.minVeil(base.surface, scheme.onSurface, studio.contrast.ratio) else 0f,
+        studio = studio,
     )
     MaterialTheme(colorScheme = scheme, typography = typographyFor(look.type), shapes = shapesFor(look.corners)) {
         // Material infers content colour only for exact scheme colours; anything drawn on a

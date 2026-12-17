@@ -2,10 +2,12 @@ package com.ailauncher.domain.ai
 
 import com.ailauncher.domain.model.AccentPalette
 import com.ailauncher.domain.model.AppTheme
+import com.ailauncher.domain.model.ContrastLevel
 import com.ailauncher.domain.model.DrawerLayout
 import com.ailauncher.domain.model.DrawerLook
 import com.ailauncher.domain.model.DrawerStyle
 import com.ailauncher.domain.model.LauncherSettings
+import com.ailauncher.domain.model.Texture
 import com.ailauncher.domain.model.ThemeDraft
 import com.ailauncher.domain.model.ThemeMode
 import com.ailauncher.domain.model.ThemePreset
@@ -18,6 +20,10 @@ data class LookFeatures(
     val techUi: Boolean = true,
     val drawerStyles: Boolean = true,
     val iconCustomization: Boolean = true,
+    /** THEME_PRESETS_2 (1.25): the seven presets and high contrast. */
+    val presets2: Boolean = true,
+    /** TEXTURES (1.25). */
+    val textures: Boolean = true,
 )
 
 /**
@@ -50,6 +56,8 @@ object LookValues {
                 "off", "hide", "hidden", "false", "no" -> "off"
                 else -> throw IllegalArgumentException("Say whether to show or hide app names.")
             }
+            LookOption.CONTRAST -> contrast(text).name
+            LookOption.TEXTURE -> texture(text).name
         }
     }
 
@@ -73,6 +81,8 @@ object LookValues {
                 else -> "Icon size: $canonical%"
             }
             LookOption.APP_NAMES -> if (canonical == "on") "Show app names on the home screen" else "Hide app names on the home screen"
+            LookOption.CONTRAST -> if (canonical == ContrastLevel.HIGH.name) "High contrast" else "Standard contrast"
+            LookOption.TEXTURE -> Texture.valueOf(canonical).let { if (it == Texture.NONE) "No texture" else "Texture: ${it.label}" }
         }
     }
 
@@ -100,12 +110,47 @@ object LookValues {
 
     private fun theme(text: String): String {
         val name = text.removePrefix("the ").removeSuffix(" theme").removeSuffix(" preset").removeSuffix(" look").trim()
+        // "the Studio preset" is the preset; "the Studio theme" or plain "Studio" is the theme.
+        if (text.endsWith(" preset") || text.endsWith(" look")) presetNamed(name)?.let { return PRESET_PREFIX + it.id }
         THEME_NAMES.firstOrNull { it.first == name }?.let { return it.second.name }
-        PRESET_ONLY.firstOrNull { it == name }?.let { return PRESET_PREFIX + it }
+        // A theme's own name ("LIQUID_GLASS", as values are kept) before a preset of the same id.
         runCatching { AppTheme.valueOf(name.uppercase(Locale.ROOT).replace(' ', '_')) }.getOrNull()?.let { return it.name }
+        presetNamed(name)?.let { return PRESET_PREFIX + it.id }
         if (name.startsWith(PRESET_PREFIX) && ThemePreset.byId(name.removePrefix(PRESET_PREFIX)) != null) return name
-        throw IllegalArgumentException("I don't know a theme called \"$text\". Try Liquid Glass, Studio, Cyber Minimal, Midnight, Paper or Classic.")
+        throw IllegalArgumentException("I don't know a theme called \"$text\". Try Aurora, Midnight Neon, Liquid Glass, Studio, Cyber Minimal, Paper or Classic.")
     }
+
+    private fun presetNamed(name: String): ThemePreset? =
+        (ThemePreset.SECOND + ThemePreset.ALL).firstOrNull { it.name.lowercase(Locale.ROOT) == name || it.id == name.replace(' ', '_') }
+
+    private fun contrast(text: String): ContrastLevel = when (text.removeSuffix(" contrast").trim()) {
+        "high", "higher", "more", "on", "max", "maximum", "strong", "stronger", "aaa" -> ContrastLevel.HIGH
+        "standard", "normal", "default", "off", "low", "lower", "less", "regular" -> ContrastLevel.STANDARD
+        else -> throw IllegalArgumentException("Say high or standard contrast.")
+    }
+
+    private fun texture(text: String): Texture {
+        val name = text.removePrefix("a ").removePrefix("an ").removePrefix("the ").removeSuffix(" texture").trim()
+        if (name in NO_TEXTURE) return Texture.NONE
+        TEXTURE_WORDS.entries.firstOrNull { (words, _) -> name in words }?.let { return it.value }
+        return Texture.entries.firstOrNull { it.label.lowercase(Locale.ROOT) == name || it.name.lowercase(Locale.ROOT) == name.replace(' ', '_') }
+            ?: throw IllegalArgumentException("Textures: ${Texture.entries.drop(1).joinToString { it.label }}, or none.")
+    }
+
+    private val NO_TEXTURE = setOf("none", "off", "no", "nothing", "plain", "remove", "no texture")
+    private val TEXTURE_WORDS: Map<Set<String>, Texture> = mapOf(
+        setOf("grain", "film grain", "fine grain", "grainy") to Texture.GRAIN,
+        setOf("noise", "soft noise", "subtle noise", "noisy") to Texture.NOISE,
+        setOf("frosted", "frost", "frosted glass", "frosty") to Texture.FROSTED,
+        setOf("mesh", "soft mesh", "mesh gradient", "soft mesh gradient") to Texture.MESH,
+        setOf("grid", "geometric grid", "lines") to Texture.GRID,
+        setOf("dots", "dot", "dotted", "minimal dots", "polka dots") to Texture.DOTS,
+        setOf("paper", "paper grain") to Texture.PAPER,
+        setOf("metal", "brushed", "brushed metal", "steel", "aluminium", "aluminum") to Texture.BRUSHED_METAL,
+        setOf("fabric", "cloth", "soft fabric", "linen", "canvas") to Texture.FABRIC,
+        setOf("carbon", "carbon fibre", "carbon fiber", "dark carbon") to Texture.CARBON,
+        setOf("waves", "wave", "wavy", "abstract waves") to Texture.WAVES,
+    )
 
     private fun mode(text: String): ThemeMode = when (text.removeSuffix(" mode").removeSuffix(" theme").trim()) {
         "dark", "night", "black", "dark theme" -> ThemeMode.DARK
@@ -161,12 +206,11 @@ object LookValues {
         "system terminal" to AppTheme.TERMINAL, "terminal" to AppTheme.TERMINAL, "hacker" to AppTheme.TERMINAL,
         "graphite" to AppTheme.GRAPHITE,
         "amoled pro" to AppTheme.AMOLED_PRO,
-        "liquid glass" to AppTheme.LIQUID_GLASS, "glass" to AppTheme.LIQUID_GLASS, "frosted glass" to AppTheme.LIQUID_GLASS,
+        // "frosted glass" is the Frosted Glass preset (1.25), on the Liquid Glass theme.
+        "liquid glass" to AppTheme.LIQUID_GLASS, "glass" to AppTheme.LIQUID_GLASS,
         "studio" to AppTheme.STUDIO,
     )
 
-    /** Presets that are more than a theme (their own accent, cards or background). */
-    private val PRESET_ONLY = listOf("midnight", "paper")
 }
 
 /** What a [ToolCommand.ChangeLook] would do to the current settings. */
@@ -204,6 +248,8 @@ object LookChanges {
             LookOption.HOME_COLUMNS -> homeColumns(settings, value.toInt())
             LookOption.ICON_SIZE -> iconSize(settings, value, features)
             LookOption.APP_NAMES -> appNames(settings, value == "on", features)
+            LookOption.CONTRAST -> contrast(settings, ContrastLevel.valueOf(value), features)
+            LookOption.TEXTURE -> texture(settings, Texture.valueOf(value), features)
         }
     }
 
@@ -225,7 +271,9 @@ object LookChanges {
         val preset = if (value.startsWith(LookValues.PRESET_PREFIX)) ThemePreset.byId(value.removePrefix(LookValues.PRESET_PREFIX)) else null
         val theme = preset?.theme ?: AppTheme.valueOf(value)
         val name = LookValues.themeName(value)
-        if (theme.technical && !features.techUi || theme.studio && !features.themeStudio || preset != null && !features.themeStudio) {
+        val unavailable = theme.technical && !features.techUi || theme.studio && !features.themeStudio ||
+            preset != null && (!features.themeStudio || preset in ThemePreset.SECOND && !features.presets2)
+        if (unavailable) {
             return LookOutcome.Rejected("This version doesn't have the $name theme.")
         }
         val before = settings.appTheme
@@ -362,6 +410,38 @@ object LookChanges {
             holds = { it.showHomeLabels == show },
             done = if (show) "App names show on the home screen again." else "The home screen shows icons only now; the drawer keeps its names.",
             undo = if (show) "hide app names" else "show app names",
+        )
+    }
+
+    private fun contrast(settings: LauncherSettings, level: ContrastLevel, features: LookFeatures): LookOutcome {
+        if (!features.themeStudio || !features.presets2) return LookOutcome.Rejected("This version doesn't have a contrast setting.")
+        val before = settings.studio.contrast
+        if (before == level) return LookOutcome.Unchanged(if (level == ContrastLevel.HIGH) "High contrast is already on." else "Contrast is already standard.")
+        return LookOutcome.Change(
+            apply = { it.copy(studio = it.studio.copy(contrast = level)) },
+            holds = { it.studio.contrast == level },
+            done = if (level == ContrastLevel.HIGH) {
+                "High contrast is on: text reaches 7 to 1, outlines are stronger and gradients and textures quieter."
+            } else {
+                "Contrast is standard again."
+            },
+            undo = if (before == ContrastLevel.HIGH) "use high contrast" else "use standard contrast",
+        )
+    }
+
+    private fun texture(settings: LauncherSettings, texture: Texture, features: LookFeatures): LookOutcome {
+        if (!features.themeStudio || !features.textures) return LookOutcome.Rejected("This version doesn't have textures.")
+        val before = settings.studio.texture.texture
+        if (before == texture) return LookOutcome.Unchanged(if (texture == Texture.NONE) "There's no texture on." else "The ${texture.label.lowercase(Locale.ROOT)} texture is already on.")
+        return LookOutcome.Change(
+            apply = { it.copy(studio = it.studio.copy(texture = it.studio.texture.copy(texture = texture)).cleaned()) },
+            holds = { it.studio.texture.texture == texture },
+            done = if (texture == Texture.NONE) {
+                "The texture is off."
+            } else {
+                "Added the ${texture.label.lowercase(Locale.ROOT)} texture. Settings ▸ Theme sets how strong it is."
+            },
+            undo = if (before == Texture.NONE) "remove the texture" else "use the ${before.label.lowercase(Locale.ROOT)} texture",
         )
     }
 }

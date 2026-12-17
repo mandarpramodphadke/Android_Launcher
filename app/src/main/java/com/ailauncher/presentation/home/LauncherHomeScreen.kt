@@ -126,8 +126,10 @@ import com.ailauncher.presentation.planner.PlannerTab
 import com.ailauncher.presentation.planner.TodoEditorSheet
 import com.ailauncher.presentation.quick.QuickControlsSheet
 import com.ailauncher.presentation.system.SystemInfoScreen
+import com.ailauncher.presentation.theme.Backdrops
 import com.ailauncher.presentation.theme.LauncherTheme
 import com.ailauncher.presentation.theme.LocalLauncherStyle
+import com.ailauncher.presentation.theme.ThemeBackdrop
 import com.ailauncher.presentation.theme.rememberWallpaperTint
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -721,6 +723,11 @@ fun LauncherHomeScreen(
                 }
             },
     ) {
+        // THEME_PRESETS_2 / TEXTURES: the gradient and texture over the wallpaper, under everything.
+        val scheme = MaterialTheme.colorScheme
+        val homeBackdrop = remember(scheme, style.studio, tint.darkText) { Backdrops.home(scheme, style.studio, lightText = !tint.darkText) }
+        ThemeBackdrop(homeBackdrop, Modifier.fillMaxSize())
+
         // ------------------------------------------------------------------ home layer
         Box(
             Modifier
