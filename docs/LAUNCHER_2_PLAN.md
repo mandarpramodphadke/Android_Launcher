@@ -76,7 +76,7 @@ One version per phase, each tested, with screenshots and a signed full APK, then
 | 1 | (this page) | none | Audit and plan |
 | 2 | 1.24 | `AI_ACTIONS` | Command planner, app resolver with reasons, action registry, launcher actions, follow-ups, two-column drawer |
 | 3 | 1.25 | `THEME_PRESETS_2`, `TEXTURES` | Seven presets, accent swatches, gradient strength, contrast, textures |
-| 4 | 1.26 | `COMMAND_CENTER`, `LAUNCH_STYLES` | Command Center, app launch styles, folders from the icon, Enhanced motion, battery saver |
+| 4 | 1.26 | `COMMAND_CENTER`, `MOTION_ENGINE` | Command Center, app launch styles, folders from the icon, Enhanced motion, battery saver |
 | 5 | 1.27 | `CLOCK_STUDIO`, `BATTERY_STUDIO` | Clock and Battery studios |
 | 6 | 1.28 | `WALLPAPER_STUDIO` | Wallpaper and lock-screen wallpaper editor (`SET_WALLPAPER` in the full manifest only) |
 | 7 | 1.29 | `PERSONALIZATION_STUDIO` | The hub, undo and reset, profiles carrying the new settings |
@@ -103,3 +103,19 @@ Each phase ends with a short report in the README's "What's new" and "Verificati
   the chat, which keeps its own backgrounds. Chat requests for contrast and textures with Undo.
   Not done: top app bars stay opaque over the backdrop; turning effects down in battery saver is
   phase 8's low-power mode.
+- Phase 4 (1.26, `COMMAND_CENTER`, `MOTION_ENGINE`; the plan's `LAUNCH_STYLES` became
+  `MOTION_ENGINE`, which covers more than launches): done. `MotionRules` turns the level, the
+  user's `MotionSettings`, the haptics switch and battery saver into one `MotionPlan`, which
+  `MotionTokens` carries (speed scales durations and spring stiffness; Enhanced springs settle
+  with one small overshoot and a deeper home recede). `LaunchStyle` picks the ActivityOptions
+  (`launchOptions`: clip reveal, scale-up, three custom animations, none, or Android's own).
+  `OriginPopup` is the floating card for folders and the Command Center: it opens out of the
+  tapped icon's bounds (`FolderOrigin`), follows predictive Back (`PredictiveBackHandler`), closes
+  on a tap outside, and the Command Center's follows a downward drag through nested scrolling.
+  `CommandCenter` (domain) picks favourites, recents, matches and the shortcuts; the panel's view
+  model reads the battery only while it is open. Back closes the Command Center, then a folder,
+  then the drawer. Battery saver (`PowerManager`, watched live) plays Enhanced as Standard and
+  stops haptics, blur and pulsing (a first part of phase 8's low-power mode). Not done from the
+  brief's phase 4: "pinch to edit" and "gesture-based folders" (home editing stays on long-press,
+  folders on drag and drop); page-slide styles for the home pager; the drawer's own Back is still
+  a plain BackHandler (the drawer already follows the finger).

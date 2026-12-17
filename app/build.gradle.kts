@@ -62,8 +62,8 @@ android {
         applicationId = "com.ailauncher"
         minSdk = libs.versions.minSdk.get().toInt()
         targetSdk = libs.versions.targetSdk.get().toInt()
-        versionCode = 28
-        versionName = "1.25.0"
+        versionCode = 29
+        versionName = "1.26.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables.useSupportLibrary = true
@@ -153,6 +153,9 @@ android {
     // Android settings screens; several steps in one request; "it" for the app just mentioned).
     // 1.25: THEME_PRESETS_2 (seven new presets, named accent swatches, gradient strength, high
     // contrast, bold type) and TEXTURES (eleven textures over the wallpaper and behind screens).
+    // 1.26: COMMAND_CENTER (one panel with the command bar, favourite and recent apps, clock,
+    // battery and shortcuts) and MOTION_ENGINE (Enhanced motion, speed, app launch styles, folders
+    // from the icon, the Depth drawer, lighter effects in battery saver).
     flavorDimensions += "distribution"
     productFlavors {
         create("full") {
@@ -197,6 +200,8 @@ android {
             buildConfigField("boolean", "AI_ACTIONS", "true")
             buildConfigField("boolean", "THEME_PRESETS_2", "true")
             buildConfigField("boolean", "TEXTURES", "true")
+            buildConfigField("boolean", "COMMAND_CENTER", "true")
+            buildConfigField("boolean", "MOTION_ENGINE", "true")
         }
         create("play") {
             dimension = "distribution"
@@ -242,6 +247,8 @@ android {
             buildConfigField("boolean", "AI_ACTIONS", "false")
             buildConfigField("boolean", "THEME_PRESETS_2", "false")
             buildConfigField("boolean", "TEXTURES", "false")
+            buildConfigField("boolean", "COMMAND_CENTER", "false")
+            buildConfigField("boolean", "MOTION_ENGINE", "false")
         }
     }
 

@@ -15,7 +15,9 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -66,6 +68,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -87,10 +90,21 @@ import com.ailauncher.presentation.components.AppIcon
 import com.ailauncher.presentation.components.LaunchRequest
 import com.ailauncher.presentation.components.LauncherTextField
 import com.ailauncher.presentation.components.LauncherToolIcon
+import com.ailauncher.presentation.components.OriginPopup
 import com.ailauncher.presentation.components.TileLabel
 import com.ailauncher.presentation.components.colors
+import com.ailauncher.presentation.components.floatingCardColor
 import com.ailauncher.presentation.components.rememberLaunchRequestFactory
 import com.ailauncher.presentation.theme.LauncherTheme
+
+/** MOTION_ENGINE (1.26): how an open folder is shown. */
+sealed interface FolderPresentation {
+    /** A sheet from the bottom of the screen (before 1.26, and with "Folders open from the icon" off). */
+    data object Sheet : FolderPresentation
+
+    /** A card that opens out of the folder's icon ([origin], root coordinates) over the dimmed home screen. */
+    data class FromIcon(val origin: Rect?) : FolderPresentation
+}
 
 /** An open folder: its name, its description (purpose) and its apps, with folder actions. */
 @Composable
@@ -115,14 +129,15 @@ fun FolderSheet(
     /** The folder's rule reads app usage and Usage access is off. */
     usageAccessMissing: Boolean = false,
     onAllowUsageAccess: () -> Unit = {},
+    presentation: FolderPresentation = FolderPresentation.Sheet,
 ) {
     val launchFactory = rememberLaunchRequestFactory()
     val (container, content) = folder.accent.colors()
     val rule = folder.rule
     var confirmDelete by remember { mutableStateOf(false) }
     var removing by remember { mutableStateOf<AppInfo?>(null) }
-    ModalBottomSheet(onDismissRequest = onDismiss) {
-        Column(Modifier.navigationBarsPadding().padding(horizontal = 16.dp).padding(bottom = 12.dp)) {
+    val body: @Composable (Modifier) -> Unit = { bodyModifier ->
+        Column(bodyModifier) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.size(40.dp).clip(CircleShape).background(container), contentAlignment = Alignment.Center) {
                     Icon(if (rule != null) Icons.Rounded.AutoAwesome else Icons.Rounded.Folder, null, tint = content)
@@ -223,6 +238,29 @@ fun FolderSheet(
                     )
                 }
                 item { AssistChip(onClick = { confirmDelete = true }, label = { Text("Delete folder") }, leadingIcon = { Icon(Icons.Rounded.Delete, null) }) }
+            }
+        }
+    }
+    when (presentation) {
+        FolderPresentation.Sheet -> ModalBottomSheet(onDismissRequest = onDismiss) {
+            body(Modifier.navigationBarsPadding().padding(horizontal = 16.dp).padding(bottom = 12.dp))
+        }
+        is FolderPresentation.FromIcon -> OriginPopup(
+            origin = presentation.origin,
+            onDismissed = onDismiss,
+            modifier = Modifier
+                .systemBarsPadding()
+                .padding(horizontal = 16.dp, vertical = 24.dp)
+                .widthIn(max = 480.dp)
+                .fillMaxWidth(),
+        ) {
+            Surface(
+                shape = RoundedCornerShape(LauncherTheme.tokens.radii.xl + 4.dp),
+                color = floatingCardColor(),
+                tonalElevation = 3.dp,
+                shadowElevation = 8.dp,
+            ) {
+                body(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 18.dp))
             }
         }
     }

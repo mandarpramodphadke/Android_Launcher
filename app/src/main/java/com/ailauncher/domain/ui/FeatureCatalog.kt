@@ -50,6 +50,8 @@ object FeatureCatalog {
         Feature("clock", FeatureArea.HOME, "Clock styles", "Clock faces and fonts, battery next to the date.", "CLOCK_STYLES", FeatureDestination.SETTINGS),
         Feature("blur", FeatureArea.HOME, "Blur and parallax", "Blur behind the drawer and menus, wallpaper that moves with the pages.", "BLUR_EFFECTS", FeatureDestination.SETTINGS),
         Feature("dock", FeatureArea.HOME, "Dock and grid", "Dock looks, the command bar in the dock, rows, name size and font.", "DOCK_AND_GRID", FeatureDestination.SETTINGS),
+        Feature("command_center", FeatureArea.HOME, "Command Center", "One floating panel: ask Aura or find an app, favourite and recent apps, the time and battery, and shortcuts to internet, Bluetooth, display, battery, sound, wallpaper, clock and theme. Open it from the home menu or a gesture.", "COMMAND_CENTER", FeatureDestination.SETTINGS),
+        Feature("motion", FeatureArea.HOME, "Motion", "Enhanced motion, animation speed, how apps open (from the icon, zoom, fade, slide up, none), folders that open out of their icon, the Depth drawer, haptics, and lighter effects in battery saver.", "MOTION_ENGINE", FeatureDestination.SETTINGS),
         Feature("gestures", FeatureArea.HOME, "Gestures", "Choose what swipe down, double-tap and two-finger swipe do.", "CUSTOM_GESTURES", FeatureDestination.SETTINGS),
         Feature("media", FeatureArea.HOME, "Music controls", "What's playing, with play, pause and skip, on the home screen.", "MEDIA_CONTROLS", FeatureDestination.SETTINGS, needs = "Notification access"),
         // Assistant

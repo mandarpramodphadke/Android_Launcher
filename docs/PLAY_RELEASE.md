@@ -58,9 +58,21 @@ Google Play doesn't allow, such as all-files access, stay in the full version.
 | 1.23 | Crisp shadows instead of glows on wallpaper text (no neon clock glow); stricter automatic text colour; the empty-page tip on a card with a close button and a setting to bring it back | `READABLE_TEXT` | Full only: waiting for a phone test. (The fix that hides the home screen behind the assistant is a bug fix in both versions; Play has no swipe-in assistant yet.) |
 | 1.24 | Requests of several steps; "it" for the app just named; find an app with reasons; favourites, folders, looks (accent, theme, light or dark, drawer and home columns, icons, names) with Undo; Android settings screens; transparent app ranking; one table of actions | `AI_ACTIONS` | Full only: waiting for a phone test (the looks follow `THEME_STUDIO`, `TECH_UI`, `DRAWER_STYLES` and `ICON_CUSTOMIZATION`) |
 | 1.25 | Seven presets (Midnight Neon, Aurora, Solar Pop, Cyber Violet, Frosted Glass, Creative Minimal, Fresh Mint); 13 named accent swatches; gradient strength; high contrast (7 to 1); bold type; eleven textures with opacity, size, softness and colour, over the wallpaper and behind screens; chat requests for contrast and textures | `THEME_PRESETS_2`, `TEXTURES` | Full only: waiting for a phone test (both follow `THEME_STUDIO`) |
+| 1.26 | The Command Center (command bar, favourite and recent apps, time, date and battery, shortcuts to Android's internet, Bluetooth, display, battery and sound pages, wallpaper, clock and theme), opened from the home menu or a gesture, closed by drag, tap outside or predictive Back; Enhanced motion; app launch styles; animation speed; folders that open out of their icon; the Depth drawer; a haptics switch; lighter effects in battery saver | `COMMAND_CENTER`, `MOTION_ENGINE` | Full only: waiting for a phone test (the motion level and Enhanced follow `THEME_STUDIO`; the Depth drawer follows `DRAWER_STYLES`) |
 
 Policy check for 1.17: no new permission and no new data. Widget styles are stored with each
 widget on the phone (and in exported profiles, as part of the home screen).
+
+Policy check for 1.26: no new permission, no network use and no new data. The Command Center and
+the folder cards are drawn inside the launcher's own window: no `SYSTEM_ALERT_WINDOW`, no
+accessibility service, and the status bar is untouched. Its shortcuts open Android's own panels
+and settings pages with public intents (Android decides what can change), and the wallpaper
+pickers with `ACTION_SET_WALLPAPER` (the launcher never sets a wallpaper). The battery level comes
+from the sticky battery broadcast (no permission), read only while the panel is open, and
+battery saver from `PowerManager` (no permission). Launch styles are ActivityOptions the app
+passes to its own launches. The motion choices are stored with the other settings on the phone
+and in exported profiles. No AI-generated content: the panel's text is fixed; Send hands the
+typed words to the on-device assistant as the home command bar does.
 
 Policy check for 1.25: no new permission, no network use and no new data. Presets, gradients
 and textures are drawn on the phone from pattern tiles the app computes (no images are

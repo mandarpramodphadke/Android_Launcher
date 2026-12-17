@@ -102,11 +102,20 @@ object SettingsCatalog {
             "looks", SettingsSection.APPEARANCE, "Icon pack, shape and size, clock style, blur",
             listOf("icon pack", "icon shape", "circle", "squircle", "teardrop", "icon size", "app names", "labels", "clock style", "analog", "clock font", "battery by the date", "blur", "wallpaper motion", "parallax"),
         ),
+        // MOTION_ENGINE (1.26)
+        SettingEntry(
+            "motion", SettingsSection.APPEARANCE, "Motion and app launch",
+            listOf(
+                "animation", "animation speed", "enhanced", "reduce motion", "app launch", "opening apps", "zoom", "fade", "slide up",
+                "folders open", "haptics", "vibration", "vibrate", "battery saver",
+            ),
+            group = "Motion",
+        ),
 
         // ------------------------------------------------------------------- Gestures
         SettingEntry(
             "gestures", SettingsSection.GESTURES, "Gestures",
-            listOf("swipe up", "swipe down", "double-tap", "double tap", "two fingers", "lock the screen", "lock", "notifications", "quick settings", "accessibility", "device admin"),
+            listOf("swipe up", "swipe down", "double-tap", "double tap", "two fingers", "lock the screen", "lock", "notifications", "quick settings", "accessibility", "device admin", "command center", "control center"),
         ),
 
         // ------------------------------------------------------------------- AI assistant

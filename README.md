@@ -14,6 +14,7 @@ WorkManager, Navigation Compose and Coil. No account, no Google Play services, n
 
 ## Contents
 
+1. [What's new in 1.26: the Command Center, app launch styles and motion](#whats-new-in-126-the-command-center-app-launch-styles-and-motion)
 1. [What's new in 1.25: theme presets, gradients, textures and high contrast](#whats-new-in-125-theme-presets-gradients-textures-and-high-contrast)
 1. [What's new in 1.24: requests of several steps, and launcher actions in chat](#whats-new-in-124-requests-of-several-steps-and-launcher-actions-in-chat)
 1. [What's new in 1.23: readable home text, the empty-page tip and a clear glass chat](#whats-new-in-123-readable-home-text-the-empty-page-tip-and-a-clear-glass-chat)
@@ -49,6 +50,55 @@ WorkManager, Navigation Compose and Coil. No account, no Google Play services, n
 8. [Verification performed](#verification-performed)
 9. [Known limitations](#known-limitations)
 10. [Deliverables map](#deliverables-map)
+
+---
+
+## What's new in 1.26: the Command Center, app launch styles and motion
+
+Full version first (flags `COMMAND_CENTER` and `MOTION_ENGINE`). Phase 4 of the AI Launcher 2.0
+brief ([docs/LAUNCHER_2_PLAN.md](docs/LAUNCHER_2_PLAN.md)). No permission was added and nothing
+uses the network. The Command Center and the folder cards are drawn inside the launcher's own
+window: no overlay permission, no accessibility service, and nothing changes the status bar.
+
+- **The Command Center:** one floating panel that rises from the bottom of the home screen. Open
+  it from the home menu (long-press the home screen ▸ Command Center) or give it a gesture
+  (Settings ▸ Gestures, for example two-finger swipe down ▸ Command Center). It has:
+  - A **command bar**: typing lists matching apps (by name, your own names for them, and with
+    typos); Send asks Aura, as the home command bar does.
+  - **Favourites** (your dock's apps) and **Recent** (apps you opened from the launcher, latest
+    first).
+  - The **time, date and battery** percentage, with "Charging" while it charges. The battery is
+    read only while the panel is open.
+  - **Shortcuts:** Internet and Sound open Android's own panels; Bluetooth, Display and Battery
+    open their settings pages; Wallpaper opens Android's wallpaper pickers; Clock style opens
+    Settings ▸ Appearance; Theme opens the theme editor. Apps can't switch Wi-Fi or Bluetooth
+    themselves, so these are Android's own controls.
+  - Close it by dragging it down (past a quarter of its height, or a quick flick), by tapping
+    outside it, or with Back. Predictive Back shrinks it as you swipe and puts it back if you
+    change your mind.
+- **Motion** (Settings ▸ Appearance ▸ Motion):
+  - **Enhanced**, a new level above Standard: springs settle with one small overshoot, the home
+    screen steps back further behind screens and panels, and panels open with a light haptic tick.
+    It is also in the theme editor's Animation row.
+  - **How apps open:** From the icon (the default, as before), Zoom, Subtle scale, Fade, Slide up,
+    Phone's own, or None. At Reduced motion apps fade in, and at Minimal they appear at once,
+    unless you chose None or Phone's own.
+  - **Animation speed:** Relaxed, Normal or Brisk, for the launcher's own animations (springs slow
+    down or speed up to match).
+  - **Folders open from the icon:** a folder grows out of the icon you tapped, over the dimmed
+    home screen (blurred too when blur is on), and closes back into it. Tap outside it or press
+    Back; Back follows the predictive gesture. Off: the sheet from the bottom, as before.
+  - **Haptics:** the light tick when the Command Center and folders open. Off silences AI
+    Launcher's own vibrations, long-press included.
+  - **Lighter in battery saver** (on by default): while battery saver is on, Enhanced plays as
+    Standard, and haptics, blur and pulsing indicators stop.
+  - Android's "Remove animations" still means Minimal, and the theme editor, the older Reduce
+    motion switch and this page all set the same level.
+- **The Depth drawer:** Settings ▸ App drawer ▸ Drawer style ▸ Opening ▸ Depth. The drawer rises
+  from slightly behind and below while the home screen steps back further.
+- **Back closes the top thing first:** the Command Center, then an open folder, then the drawer.
+- The Feature Hub lists both, and settings search finds "app launch", "haptics", "animation
+  speed", "battery saver" and "command center".
 
 ---
 
@@ -1417,6 +1467,43 @@ build/host/llm_host_harness --model /path/to/model.gguf app/build/prompt-fixture
 
 ## Verification performed
 
+1.26.0 (full version: the Command Center, app launch styles and motion):
+
+- `assembleFullRelease` builds a **22.9 MB APK**, version 1.26.0 (29), signed with the same key,
+  16 KB aligned, with **the same 26 permissions as 1.25.0**. Both versions pass `verify…NoTracking`
+  (225 libraries); the Play version passes `verifyPlayReleasePlayPolicy`. **564 JVM unit tests
+  pass on both versions** (1 JNI host test skipped unless configured). Zero Kotlin compiler
+  warnings. Lint has `OldTargetApi` and the same notices that newer releases exist (Gradle,
+  core-ktx 1.20.0, Coil 3.7.0); no code notices. The database is unchanged (version 10), the new
+  choices live in one stored value that is left out while it is the default, no new network
+  code was added, and `domain/` still has no Android imports.
+- New tests (21):
+  - Motion rules: the defaults keep Standard motion and folders from the icon; a build without
+    the engine moves exactly as 1.25 did; Enhanced only where the engine is; speed and haptics
+    follow the choices; battery saver lightens only when allowed (Enhanced plays as Standard,
+    haptics and continuous effects stop); calmer levels pick calmer launches (Minimal opens apps
+    with no animation, Reduced with a fade) (`MotionRulesTest`).
+  - Motion tokens: Enhanced settles with one small bounce and more depth; speed stretches
+    durations and slows springs; battery saver stops pulsing (`MotionTokensTest`).
+  - The Command Center: favourites are the dock without hidden or repeated apps; recents are
+    latest first and leave out favourites; typing finds apps by name, your own names and typos;
+    the shortcuts open Android's panels and the launcher's editors; the battery line says when it
+    charges (`CommandCenterTest`).
+  - Cards from the icon: a card opens out of the icon and ends in place; without an icon it rises;
+    without movement it only fades; an Enhanced overshoot never turns it inside out; a pulled-down
+    card closes past a quarter of its height or on a fling; each launch style picks Android's
+    animation, falling back when the icon isn't known (`OriginPopupTest`).
+  - Stored settings: the motion choices round-trip; the defaults are not stored, so older
+    versions read nothing new; unknown or unreadable values fall back to the defaults
+    (`SettingsPreferencesTest`).
+- Screenshots: the Command Center in Material You dark, Classic light (typing) and Liquid Glass;
+  a folder opened from its icon in Cyber Tech and Classic light; Settings ▸ Motion found by
+  searching "app launch" (`ThemeScreenshotTest`).
+- Found and fixed while testing: the Liquid Glass Command Center let the home screen show through
+  its shortcuts, so floating cards are now at least 95% opaque; Lint (Play) flagged the clock line
+  reading the phone's language once instead of following changes (`NonObservableLocale`), so it
+  now reads the screen's configuration.
+
 1.25.0 (full version: theme presets, gradients, textures and high contrast):
 
 - `assembleFullRelease` builds a **22.9 MB APK**, version 1.25.0 (28), signed with the same key,
@@ -1970,6 +2057,13 @@ testing track is the easiest way to do this.
   but not behind the chat (it has its own backgrounds) or the top bars, which stay solid. They
   aren't turned down in battery saver yet (phase 8's low-power mode); each is one rectangle
   painted from a cached tile, so their cost is small.
+- **App launch styles (1.26)** are requests: on Android 12 and later some phones play their own
+  opening animation for a launcher that isn't the phone's built-in one, whichever style is chosen.
+  Subtle scale, Fade and Slide up have fixed lengths; the speed setting changes the launcher's own
+  animations, not Android's.
+- **Folders from the icon (1.26)** open out of the icon on home pages, in the dock and in the
+  drawer's Folders tab. Opened another way (minimal mode's word list, the drawer's folder chips,
+  or by the assistant) the card rises into place instead.
 - **targetSdk is 36**, which meets the current Google Play requirement. compileSdk is 37.1, which
   Compose 1.13 requires. Raise targetSdk after testing Android 17 behaviour changes.
 

@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- MOTION_ENGINE: the "Slide up" app launch, rising from the bottom edge. -->
+<set xmlns:android="http://schemas.android.com/apk/res/android"
+    android:interpolator="@android:interpolator/fast_out_slow_in"
+    android:shareInterpolator="true">
+    <translate
+        android:duration="320"
+        android:fromYDelta="100%"
+        android:toYDelta="0" />
+    <alpha
+        android:duration="160"
+        android:fromAlpha="0.4"
+        android:toAlpha="1" />
+</set>

@@ -19,6 +19,9 @@ enum class GestureAction {
 
     /** TECH_UI: the quick controls panel. */
     QUICK_CONTROLS,
+
+    /** COMMAND_CENTER (1.26): the Command Center. */
+    COMMAND_CENTER,
 }
 
 /**

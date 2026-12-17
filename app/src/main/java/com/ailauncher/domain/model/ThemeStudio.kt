@@ -107,9 +107,15 @@ enum class BackgroundStyle(val label: String, val description: String) {
 /** THEME_STUDIO: how much the interface moves. Android's "Remove animations" always means [MINIMAL]. */
 @Serializable
 enum class MotionLevel(val label: String, val description: String) {
+    /** MOTION_ENGINE (1.26): more movement than Standard. Battery saver plays it as Standard. */
+    ENHANCED("Enhanced", "Livelier springs, more depth and light haptics"),
     STANDARD("Standard", "Smooth slides and springs"),
     REDUCED("Reduced", "Short fades instead of slides and bounces"),
     MINIMAL("Minimal", "Changes appear at once"),
+    ;
+
+    /** Less movement than Standard (what the older "Reduce motion" switch means). */
+    val reduced: Boolean get() = ordinal > STANDARD.ordinal
 }
 
 /** THEME_STUDIO: spacing on the home screen, the drawer and in lists; multiplies the spacing tokens. */
@@ -189,10 +195,11 @@ data class ThemeStudio(
      * and TEXTURES' ([textures]) are left out where the feature is off, even if a backup from the
      * full version set them.
      */
-    fun forBuild(presets2: Boolean, textures: Boolean): ThemeStudio {
+    fun forBuild(presets2: Boolean, textures: Boolean, motionEngine: Boolean = true): ThemeStudio {
         var s = this
         if (!presets2) s = s.copy(gradient = 0, contrast = ContrastLevel.STANDARD, type = s.type.takeUnless { it == TypeStyle.BOLD })
         if (!textures) s = s.copy(texture = TextureSettings())
+        if (!motionEngine && s.motion == MotionLevel.ENHANCED) s = s.copy(motion = MotionLevel.STANDARD)
         return s
     }
 
@@ -242,7 +249,7 @@ data class ThemeDraft(
         appTheme = theme,
         themeMode = mode,
         studio = studio.cleaned(),
-        reduceMotion = studio.motion != MotionLevel.STANDARD,
+        reduceMotion = studio.motion.reduced,
         iconShape = iconShape,
         iconStyle = iconStyle,
         iconSizePercent = iconSizePercent.coerceIn(LauncherSettings.MIN_ICON_SIZE, LauncherSettings.MAX_ICON_SIZE),
@@ -258,7 +265,7 @@ data class ThemeDraft(
         fun from(settings: LauncherSettings): ThemeDraft = ThemeDraft(
             theme = settings.appTheme,
             mode = settings.themeMode,
-            studio = settings.studio.let { if (settings.reduceMotion && it.motion == MotionLevel.STANDARD) it.copy(motion = MotionLevel.REDUCED) else it },
+            studio = settings.studio.let { if (settings.reduceMotion && !it.motion.reduced) it.copy(motion = MotionLevel.REDUCED) else it },
             iconShape = settings.iconShape,
             iconStyle = settings.iconStyle,
             iconSizePercent = settings.iconSizePercent,

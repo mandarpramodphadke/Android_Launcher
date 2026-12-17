@@ -35,6 +35,7 @@ import com.ailauncher.BuildConfig
 import com.ailauncher.domain.action.LauncherDestination
 import com.ailauncher.domain.search.LauncherSettingsIndex
 import com.ailauncher.domain.ui.FeatureDestination
+import com.ailauncher.domain.ui.SettingsSection
 import com.ailauncher.presentation.HomePress
 import com.ailauncher.presentation.automation.RoutinesScreen
 import com.ailauncher.presentation.calendars.CalendarsScreen
@@ -84,7 +85,8 @@ import kotlinx.serialization.Serializable
 
 @Serializable data class ChatRoute(val prompt: String? = null)
 
-@Serializable data object SettingsRoute
+/** Settings; [section] opens one section (a SettingsSection name), as the Command Center's clock shortcut does. */
+@Serializable data class SettingsRoute(val section: String? = null)
 
 @Serializable data object PrivacyPolicyRoute
 
@@ -281,7 +283,7 @@ fun LauncherNavHost(
                             folderRequest = folderRequest,
                             onFolderRequestHandled = { folderRequest = null },
                             onOpenChat = { prompt -> navController.navigate(ChatRoute(prompt)) { launchSingleTop = true } },
-                            onOpenSettings = { navController.navigate(SettingsRoute) { launchSingleTop = true } },
+                            onOpenSettings = { navController.navigate(SettingsRoute()) { launchSingleTop = true } },
                             onOpenPlanner = { navController.navigate(PlannerRoute()) { launchSingleTop = true } },
                             onOpenTodos = { navController.navigate(PlannerRoute(PlannerTab.TODOS.name)) { launchSingleTop = true } },
                             onOpenSystemInfo = openSystemInfo,
@@ -299,6 +301,12 @@ fun LauncherNavHost(
                             onOpenFeatureHub = openFeatureHub,
                             onOpenDayRoutine = openDayRoutine,
                             onOpenDrawerStyle = openDrawerStyle,
+                            onOpenThemeStudio = if (BuildConfig.THEME_STUDIO) {
+                                { navController.navigate(ThemeStudioRoute) { launchSingleTop = true } }
+                            } else {
+                                null
+                            },
+                            onOpenClockStyle = { navController.navigate(SettingsRoute(SettingsSection.APPEARANCE.name)) { launchSingleTop = true } },
                             onOpenModelLab = if (BuildConfig.AI_CORE) {
                                 { navController.navigate(ModelLabRoute) { launchSingleTop = true } }
                             } else {
@@ -327,8 +335,10 @@ fun LauncherNavHost(
                 screen<SettingsRoute>(
                     enterTransition = slideFromEnd,
                     popExitTransition = slideToEnd,
-                ) {
+                ) { entry ->
+                    val section = entry.toRoute<SettingsRoute>().section
                     SettingsScreen(
+                        initialSection = SettingsSection.entries.firstOrNull { it.name == section },
                         onBack = { navController.popBackStack() },
                         onOpenModelSetup = { navController.navigate(ModelSetupRoute()) },
                         onOpenPrivacyPolicy = { navController.navigate(PrivacyPolicyRoute) { launchSingleTop = true } },
@@ -436,19 +446,19 @@ fun LauncherNavHost(
                                     SearchDestination.Planner -> PlannerRoute()
                                     SearchDestination.Todos -> PlannerRoute(PlannerTab.TODOS.name)
                                     is SearchDestination.LauncherPage -> when (destination.page) {
-                                        LauncherSettingsIndex.ROUTINES -> RoutinesRoute.takeIf { BuildConfig.SMART_ROUTINES } ?: SettingsRoute
-                                        LauncherSettingsIndex.MODEL_LAB -> ModelLabRoute.takeIf { BuildConfig.AI_CORE } ?: SettingsRoute
+                                        LauncherSettingsIndex.ROUTINES -> RoutinesRoute.takeIf { BuildConfig.SMART_ROUTINES } ?: SettingsRoute()
+                                        LauncherSettingsIndex.MODEL_LAB -> ModelLabRoute.takeIf { BuildConfig.AI_CORE } ?: SettingsRoute()
                                         LauncherSettingsIndex.MODEL -> ModelSetupRoute()
-                                        LauncherSettingsIndex.SYSTEM_INFO -> SystemInfoRoute.takeIf { BuildConfig.SYSTEM_INFO } ?: SettingsRoute
-                                        LauncherSettingsIndex.ANDROID_LAB -> AndroidLabRoute.takeIf { BuildConfig.DEVELOPER_MODE } ?: SettingsRoute
+                                        LauncherSettingsIndex.SYSTEM_INFO -> SystemInfoRoute.takeIf { BuildConfig.SYSTEM_INFO } ?: SettingsRoute()
+                                        LauncherSettingsIndex.ANDROID_LAB -> AndroidLabRoute.takeIf { BuildConfig.DEVELOPER_MODE } ?: SettingsRoute()
                                         LauncherSettingsIndex.PLANNER -> PlannerRoute()
-                                        LauncherSettingsIndex.PROFILE -> ProfileRoute.takeIf { BuildConfig.USER_PROFILE } ?: SettingsRoute
-                                        LauncherSettingsIndex.PRIVACY_DATA -> PrivacyDataRoute.takeIf { BuildConfig.USER_PROFILE } ?: SettingsRoute
-                                        LauncherSettingsIndex.FEATURE_HUB -> FeatureHubRoute.takeIf { BuildConfig.TECH_UI } ?: SettingsRoute
+                                        LauncherSettingsIndex.PROFILE -> ProfileRoute.takeIf { BuildConfig.USER_PROFILE } ?: SettingsRoute()
+                                        LauncherSettingsIndex.PRIVACY_DATA -> PrivacyDataRoute.takeIf { BuildConfig.USER_PROFILE } ?: SettingsRoute()
+                                        LauncherSettingsIndex.FEATURE_HUB -> FeatureHubRoute.takeIf { BuildConfig.TECH_UI } ?: SettingsRoute()
                                         LauncherSettingsIndex.DAY_ROUTINE -> DayRoutineRoute().takeIf { BuildConfig.DAILY_ROUTINE } ?: PlannerRoute()
-                                        LauncherSettingsIndex.THEME_STUDIO -> ThemeStudioRoute.takeIf { BuildConfig.THEME_STUDIO } ?: SettingsRoute
-                                        LauncherSettingsIndex.DRAWER_STYLE -> DrawerStyleRoute.takeIf { BuildConfig.DRAWER_STYLES } ?: SettingsRoute
-                                        else -> SettingsRoute
+                                        LauncherSettingsIndex.THEME_STUDIO -> ThemeStudioRoute.takeIf { BuildConfig.THEME_STUDIO } ?: SettingsRoute()
+                                        LauncherSettingsIndex.DRAWER_STYLE -> DrawerStyleRoute.takeIf { BuildConfig.DRAWER_STYLES } ?: SettingsRoute()
+                                        else -> SettingsRoute()
                                     }
                                 }
                                 navController.navigate(route) { launchSingleTop = true }
@@ -463,7 +473,7 @@ fun LauncherNavHost(
                             onBack = { navController.popBackStack() },
                             onOpen = { destination ->
                                 val route: Any? = when (destination) {
-                                    FeatureDestination.SETTINGS, FeatureDestination.HOME_LAYOUT -> SettingsRoute
+                                    FeatureDestination.SETTINGS, FeatureDestination.HOME_LAYOUT -> SettingsRoute()
                                     FeatureDestination.CHAT -> ChatRoute()
                                     FeatureDestination.PLANNER -> PlannerRoute()
                                     FeatureDestination.CALENDARS -> CalendarsRoute.takeIf { BuildConfig.MORE_CALENDARS }

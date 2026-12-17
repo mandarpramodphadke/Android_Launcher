@@ -324,6 +324,8 @@ data class LauncherSettings(
     val drawerLook: DrawerLook = DrawerLook(),
     /** READABLE_TEXT: the tip on an empty home page; its close button turns it off. */
     val emptyPageTip: Boolean = true,
+    /** MOTION_ENGINE: app launch style, speed, folders from the icon, battery saver. */
+    val motion: MotionSettings = MotionSettings(),
 ) {
     /** TECH_UI: the home screen parts to show. */
     fun visibleHomeParts(): Set<HomePart> = homeParts ?: homeLayout.parts

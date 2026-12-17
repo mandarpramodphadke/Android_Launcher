@@ -33,9 +33,11 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.graphicsLayer
@@ -147,6 +149,23 @@ fun FolderIcon(folder: CustomFolder, apps: List<AppInfo>, size: Dp, modifier: Mo
     }
 }
 
+/**
+ * MOTION_ENGINE (1.26): where the folder that is opening was tapped (root coordinates), so it can
+ * open out of its icon. Provided by the home screen; tiles record their icon's bounds on tap.
+ */
+class FolderOrigin {
+    private var pending: Rect? = null
+
+    fun tapped(bounds: Rect) {
+        pending = bounds.takeUnless { it.isEmpty }
+    }
+
+    /** The bounds recorded by the last tap, once (null when the folder opened another way). */
+    fun take(): Rect? = pending.also { pending = null }
+}
+
+val LocalFolderOrigin = staticCompositionLocalOf<FolderOrigin?> { null }
+
 @Composable
 fun FolderTile(
     folder: CustomFolder,
@@ -164,15 +183,25 @@ fun FolderTile(
     val haptics = LocalHapticFeedback.current
     var held by remember { mutableStateOf(false) }
     val lift by animateFloatAsState(if (held) 1.08f else 1f, motionLift(), label = "folder-lift")
+    val origin = LocalFolderOrigin.current
+    val bounds = remember { IconBounds() }
+    val open: () -> Unit = if (origin == null) {
+        onClick
+    } else {
+        {
+            origin.tapped(bounds.rect)
+            onClick()
+        }
+    }
     val gestures = if (drag != null) {
-        val state = rememberTileGestureState(onTap = onClick, onLongPress = onLongClick, drag = drag, onHeld = { held = it })
+        val state = rememberTileGestureState(onTap = open, onLongPress = onLongClick, drag = drag, onHeld = { held = it })
         Modifier.tileGestures(state, tapLabel = "Open folder ${folder.name}", longPressLabel = "Folder options")
     } else {
         Modifier.combinedClickable(
             role = Role.Button,
             onClickLabel = "Open folder ${folder.name}",
             onLongClickLabel = "Folder options",
-            onClick = onClick,
+            onClick = open,
             onLongClick = {
                 haptics.performHapticFeedback(HapticFeedbackType.LongPress)
                 onLongClick()
@@ -190,7 +219,7 @@ fun FolderTile(
             .padding(vertical = 6.dp, horizontal = 2.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        FolderIcon(folder, apps, iconSize * LocalLauncherStyle.current.iconScale)
+        FolderIcon(folder, apps, iconSize * LocalLauncherStyle.current.iconScale, if (origin != null) Modifier.trackBounds(bounds) else Modifier)
         if (showLabel) {
             Spacer(Modifier.height(4.dp))
             TileLabel(folder.name, labelColor, labelShadow)

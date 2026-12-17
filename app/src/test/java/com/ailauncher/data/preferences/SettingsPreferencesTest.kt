@@ -28,8 +28,11 @@ import com.ailauncher.domain.model.HomeTextColor
 import com.ailauncher.domain.model.IconShape
 import com.ailauncher.domain.model.IconStyle
 import com.ailauncher.domain.model.LabelSize
+import com.ailauncher.domain.model.LaunchStyle
 import com.ailauncher.domain.model.LauncherSettings
 import com.ailauncher.domain.model.MotionLevel
+import com.ailauncher.domain.model.MotionSettings
+import com.ailauncher.domain.model.MotionSpeed
 import com.ailauncher.domain.model.ResponseLength
 import com.ailauncher.domain.model.SpokenReplies
 import com.ailauncher.domain.model.Texture
@@ -227,6 +230,22 @@ class SettingsPreferencesTest {
         assertThat(odd.contrast).isEqualTo(ContrastLevel.STANDARD)
         assertThat(odd.texture.texture).isEqualTo(Texture.NONE)
         assertThat(odd.texture.opacity).isEqualTo(TextureSettings.MAX_OPACITY)
+    }
+
+    @Test
+    fun roundTripsTheMotionOf126() {
+        val motion = MotionSettings(launch = LaunchStyle.SLIDE_UP, speed = MotionSpeed.BRISK, foldersFromIcon = false, lighterInBatterySaver = false)
+        val settings = LauncherSettings(motion = motion, hapticFeedback = false, studio = ThemeStudio(motion = MotionLevel.ENHANCED))
+        val prefs = mutablePreferencesOf().apply { writeLauncherSettings(settings) }
+        assertThat(prefs.toLauncherSettings()).isEqualTo(settings)
+        // The defaults are not stored, so an older version reads nothing new.
+        val plain = mutablePreferencesOf().apply { writeLauncherSettings(LauncherSettings()) }
+        assertThat(plain.asMap().keys.map { it.name }).doesNotContain("motion_settings")
+        // Unknown or unreadable: the defaults, never a crash.
+        assertThat(decodeMotion("""{"launch":"TELEPORT","speed":"BRISK","sparkle":1}""")).isEqualTo(MotionSettings(speed = MotionSpeed.BRISK))
+        assertThat(decodeMotion("not json")).isEqualTo(MotionSettings())
+        assertThat(decodeMotion(null)).isEqualTo(MotionSettings())
+        assertThat(decodeMotion(encodeMotion(motion))).isEqualTo(motion)
     }
 
     @Test

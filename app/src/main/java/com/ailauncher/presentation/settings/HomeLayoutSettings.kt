@@ -51,7 +51,7 @@ internal fun LazyListScope.homeLayoutSettings(settings: LauncherSettings, onUpda
         }
     }
     item(key = "reduce-motion") {
-        SwitchSetting("Reduce motion", "Fewer animations on the home screen (also when Android's animations are off)", settings.reduceMotion || (BuildConfig.THEME_STUDIO && settings.studio.motion != MotionLevel.STANDARD)) { on ->
+        SwitchSetting("Reduce motion", "Fewer animations on the home screen (also when Android's animations are off)", settings.reduceMotion || (BuildConfig.THEME_STUDIO && settings.studio.motion.reduced)) { on ->
             onUpdate { it.copy(reduceMotion = on, studio = if (BuildConfig.THEME_STUDIO) it.studio.copy(motion = if (on) MotionLevel.REDUCED else MotionLevel.STANDARD) else it.studio) }
         }
     }

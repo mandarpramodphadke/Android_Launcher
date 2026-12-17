@@ -1,10 +1,14 @@
 package com.ailauncher.presentation.theme
 
+import android.content.BroadcastReceiver
 import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
 import android.database.ContentObserver
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import android.os.PowerManager
 import android.provider.Settings
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.ColorScheme
@@ -22,7 +26,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.hapticfeedback.HapticFeedback
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.core.content.ContextCompat
 import com.ailauncher.BuildConfig
 import com.ailauncher.domain.model.AppCategory
 import com.ailauncher.domain.model.AppTheme
@@ -36,10 +44,12 @@ import com.ailauncher.domain.model.IconShape
 import com.ailauncher.domain.model.IconStyle
 import com.ailauncher.domain.model.LauncherSettings
 import com.ailauncher.domain.model.MotionLevel
+import com.ailauncher.domain.model.MotionRules
 import com.ailauncher.domain.model.ThemeLook
 import com.ailauncher.domain.model.ThemeMode
 import com.ailauncher.domain.model.ThemeStudio
 import com.ailauncher.domain.model.TypeStyle
+import com.ailauncher.domain.util.bestEffort
 import kotlin.math.min
 
 /** Launcher-specific styling that Material's ColorScheme has no slot for. */
@@ -159,13 +169,16 @@ fun AiLauncherTheme(settings: LauncherSettings, content: @Composable () -> Unit)
         null
     }
     val studioOn = BuildConfig.THEME_STUDIO
-    val studio = if (studioOn) settings.studio.forBuild(BuildConfig.THEME_PRESETS_2, BuildConfig.TEXTURES) else ThemeStudio()
+    val studio = if (studioOn) settings.studio.forBuild(BuildConfig.THEME_PRESETS_2, BuildConfig.TEXTURES, BuildConfig.MOTION_ENGINE) else ThemeStudio()
     val base = LauncherColorSchemes.forTheme(theme, dark, dynamic)
     val scheme = if (studioOn) studioScheme(base, theme, dark, studio) else base
     val look = if (studioOn) studio.resolve(theme) else legacyLook(theme)
     // Android's "Remove animations" (animator duration scale 0) counts as reduce motion too.
     val systemReducedMotion = rememberAnimationsRemoved(context, live = BuildConfig.MOTION_SYSTEM)
-    val motion = motionLevel(settings, systemReducedMotion)
+    // MOTION_ENGINE: speed, haptics and launch style, lighter while battery saver is on.
+    val powerSave = rememberPowerSave(context, live = BuildConfig.MOTION_ENGINE)
+    val plan = MotionRules.plan(motionLevel(settings, systemReducedMotion), settings.motion, settings.hapticFeedback, powerSave, BuildConfig.MOTION_ENGINE)
+    val motion = plan.level
     val glass = studioOn && theme == AppTheme.LIQUID_GLASS
     val style = LauncherStyle(
         theme = theme,
@@ -175,8 +188,8 @@ fun AiLauncherTheme(settings: LauncherSettings, content: @Composable () -> Unit)
         homeTextColor = settings.homeTextColor,
         homeTextShade = settings.homeTextShade,
         categoryColors = LauncherColorSchemes.categoryColors(theme, dark),
-    ).withLooks(settings).copy(
-        reduceMotion = motion != MotionLevel.STANDARD,
+    ).withLooks(settings).let { if (plan.continuousEffects) it else it.copy(blur = false) }.copy(
+        reduceMotion = motion.reduced,
         glass = glass,
         panelOpacity = studio.surfaceOpacity?.div(100f) ?: if (glass) StudioColors.defaultGlassVeil(base, studio.contrast.ratio) else null,
         panelFloor = if (studioOn) StudioColors.minVeil(base.surface, scheme.onSurface, studio.contrast.ratio) else 0f,
@@ -187,8 +200,10 @@ fun AiLauncherTheme(settings: LauncherSettings, content: @Composable () -> Unit)
         // translucent surface would otherwise fall back to black, even in dark themes.
         CompositionLocalProvider(
             LocalLauncherStyle provides style,
-            LocalTokens provides DesignTokens.of(look, motion),
+            LocalTokens provides DesignTokens.of(look, MotionTokens.of(plan)),
             LocalContentColor provides scheme.onSurface,
+            // MOTION_ENGINE: the Haptics switch silences the launcher's own vibrations too.
+            LocalHapticFeedback provides if (BuildConfig.MOTION_ENGINE && !settings.hapticFeedback) NoHaptics else LocalHapticFeedback.current,
             content = content,
         )
     }
@@ -249,4 +264,35 @@ private fun rememberAnimationsRemoved(context: Context, live: Boolean): Boolean 
         }
     }
     return removed
+}
+
+/** MOTION_ENGINE: no vibration at all, for the Haptics switch. */
+private object NoHaptics : HapticFeedback {
+    override fun performHapticFeedback(hapticFeedbackType: HapticFeedbackType) = Unit
+}
+
+/**
+ * MOTION_ENGINE: whether battery saver is on, followed while the launcher runs ([live]); false
+ * without the feature, so nothing listens.
+ */
+@Composable
+private fun rememberPowerSave(context: Context, live: Boolean): Boolean {
+    val power = remember(context) { context.getSystemService(PowerManager::class.java) }
+    fun read(): Boolean = live && runCatching { power?.isPowerSaveMode == true }.getOrDefault(false)
+    var saving by remember(context) { mutableStateOf(read()) }
+    if (live) {
+        DisposableEffect(context) {
+            val receiver = object : BroadcastReceiver() {
+                override fun onReceive(context: Context, intent: Intent) {
+                    saving = read()
+                }
+            }
+            val registered = runCatching {
+                ContextCompat.registerReceiver(context, receiver, IntentFilter(PowerManager.ACTION_POWER_SAVE_MODE_CHANGED), ContextCompat.RECEIVER_NOT_EXPORTED)
+            }.isSuccess
+            saving = read()
+            onDispose { if (registered) bestEffort { context.unregisterReceiver(receiver) } }
+        }
+    }
+    return saving
 }

@@ -66,6 +66,7 @@ import com.ailauncher.domain.model.HomeItem
 import com.ailauncher.domain.model.LauncherWidgetKind
 import com.ailauncher.domain.model.WidgetGroup
 import com.ailauncher.domain.search.FuzzyMatcher
+import com.ailauncher.presentation.command.CommandCenterIcon
 import com.ailauncher.presentation.components.AppListItem
 import com.ailauncher.presentation.components.FolderIcon
 import com.ailauncher.presentation.components.LauncherTextField
@@ -88,9 +89,12 @@ fun HomeMenuSheet(
     onFeatureHub: (() -> Unit)? = null,
     /** DAILY_ROUTINE: the daily routine (null when this build doesn't have it). */
     onDayRoutine: (() -> Unit)? = null,
+    /** COMMAND_CENTER: the Command Center (null when this build doesn't have it). */
+    onCommandCenter: (() -> Unit)? = null,
 ) {
     ModalBottomSheet(onDismissRequest = onDismiss) {
         Column(Modifier.navigationBarsPadding()) {
+            onCommandCenter?.let { open -> MenuRow(CommandCenterIcon, "Command Center") { onDismiss(); open() } }
             onQuickControls?.let { open -> MenuRow(Icons.Rounded.Tune, "Quick controls") { onDismiss(); open() } }
             MenuRow(Icons.Rounded.Widgets, "Widgets") { onDismiss(); onWidgets() }
             MenuRow(Icons.Rounded.ViewCarousel, "Home pages") { onDismiss(); onPages() }

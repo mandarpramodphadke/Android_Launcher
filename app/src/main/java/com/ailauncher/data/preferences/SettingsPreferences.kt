@@ -16,6 +16,7 @@ import com.ailauncher.domain.model.DrawerLook
 import com.ailauncher.domain.model.GestureAction
 import com.ailauncher.domain.model.HomePart
 import com.ailauncher.domain.model.LauncherSettings
+import com.ailauncher.domain.model.MotionSettings
 import com.ailauncher.domain.model.ModelConfig
 import com.ailauncher.domain.model.ThemeStudio
 import kotlinx.serialization.json.Json
@@ -102,6 +103,9 @@ internal object SettingsKeys {
 
     /** DRAWER_STYLES: the [DrawerLook] as JSON; absent means the look of [DRAWER_LAYOUT] and [GRID_COLUMNS]. */
     val DRAWER_LOOK = stringPreferencesKey("drawer_look")
+
+    /** MOTION_ENGINE: the [MotionSettings] as JSON; absent means the defaults. */
+    val MOTION = stringPreferencesKey("motion_settings")
 
     val CONTEXT_SIZE = intPreferencesKey("model_context_size")
     val THREADS = intPreferencesKey("model_threads")
@@ -206,6 +210,7 @@ internal fun Preferences.toLauncherSettings(): LauncherSettings {
             enumOrDefault(this[SettingsKeys.DRAWER_LAYOUT], defaults.drawerLayout),
             (this[SettingsKeys.GRID_COLUMNS] ?: defaults.gridColumns).coerceIn(4, 5),
         ),
+        motion = decodeMotion(this[SettingsKeys.MOTION]),
     )
 }
 
@@ -228,6 +233,11 @@ internal fun readDrawerLook(text: String?, layout: DrawerLayout, columns: Int): 
     decodeDrawerLook(text)?.takeIf { it.inStepWith(layout, columns) } ?: DrawerLook.legacy(layout, columns)
 
 internal fun encodeDrawerLook(look: DrawerLook): String = studioJson.encodeToString(DrawerLook.serializer(), look)
+
+internal fun decodeMotion(text: String?): MotionSettings =
+    text?.let { runCatching { studioJson.decodeFromString(MotionSettings.serializer(), it) }.getOrNull() } ?: MotionSettings()
+
+internal fun encodeMotion(motion: MotionSettings): String = studioJson.encodeToString(MotionSettings.serializer(), motion)
 
 internal fun MutablePreferences.writeLauncherSettings(s: LauncherSettings) {
     this[SettingsKeys.ONBOARDING_COMPLETED] = s.onboardingCompleted
@@ -308,6 +318,7 @@ internal fun MutablePreferences.writeLauncherSettings(s: LauncherSettings) {
     if (parts != null) this[SettingsKeys.HOME_PARTS] = parts.mapTo(HashSet()) { it.name } else remove(SettingsKeys.HOME_PARTS)
     this[SettingsKeys.REDUCE_MOTION] = s.reduceMotion
     if (s.studio.isDefault) remove(SettingsKeys.THEME_STUDIO) else this[SettingsKeys.THEME_STUDIO] = encodeStudio(s.studio.cleaned())
+    if (s.motion.isDefault) remove(SettingsKeys.MOTION) else this[SettingsKeys.MOTION] = encodeMotion(s.motion)
     val look = s.drawerLook.cleaned()
     val columns = s.gridColumns.coerceIn(4, 5)
     if (look == DrawerLook.legacy(s.drawerLayout, columns) || !look.inStepWith(s.drawerLayout, columns)) {

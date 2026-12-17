@@ -160,6 +160,8 @@ fun SettingsScreen(
     /** SETTINGS_SECTIONS: System info and the daily routine (null when this build doesn't have them). */
     onOpenSystemInfo: (() -> Unit)? = null,
     onOpenDayRoutine: (() -> Unit)? = null,
+    /** SETTINGS_SECTIONS: the section to open first (null: the list of sections). */
+    initialSection: SettingsSection? = null,
     viewModel: SettingsViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -390,6 +392,9 @@ fun SettingsScreen(
                 },
             )
         }
+    }
+    if (BuildConfig.MOTION_ENGINE) {
+        blocks.add("motion") { motionSettings(state.settings, onUpdate = viewModel::updateSettings) }
     }
     if (BuildConfig.DOCK_AND_GRID && !state.settings.minimalMode) {
         blocks.add("dock_grid") { dockAndGridSettings(state.settings, onUpdate = viewModel::updateSettings) }
@@ -814,7 +819,7 @@ fun SettingsScreen(
     }
 
     // SETTINGS_SECTIONS: the open section (null: the list of sections) and the search words.
-    var sectionName by rememberSaveable { mutableStateOf<String?>(null) }
+    var sectionName by rememberSaveable { mutableStateOf(initialSection?.takeIf { BuildConfig.SETTINGS_SECTIONS }?.name) }
     val section = sectionName?.let { name -> SettingsSection.entries.firstOrNull { it.name == name } }
     val query = rememberTextFieldState()
     val searching = BuildConfig.SETTINGS_SECTIONS && section == null && query.text.isNotBlank()

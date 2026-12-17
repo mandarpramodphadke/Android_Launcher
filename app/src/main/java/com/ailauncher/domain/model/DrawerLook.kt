@@ -43,6 +43,9 @@ enum class DrawerLabelWeight(val label: String) {
 enum class DrawerOpening(val label: String) {
     SLIDE("Slide up"),
     FADE("Fade in"),
+
+    /** MOTION_ENGINE (1.26): the drawer comes forward as the home screen steps back. */
+    DEPTH("Depth"),
 }
 
 /**

@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- MOTION_ENGINE: the home screen stays in place under an app that is opening. -->
+<alpha xmlns:android="http://schemas.android.com/apk/res/android"
+    android:duration="320"
+    android:fromAlpha="1"
+    android:toAlpha="1" />

@@ -12,8 +12,9 @@ import com.google.common.truth.Truth.assertWithMessage
 import org.junit.Test
 
 /**
- * MOTION_SYSTEM: the three motion levels. Nothing bounces at any level, Reduced fades instead of
- * moving, and Minimal (also chosen by Android's "Remove animations") changes things at once.
+ * MOTION_SYSTEM: the motion levels. Only Enhanced (MOTION_ENGINE, 1.26) settles with a slight
+ * bounce, Reduced fades instead of moving, and Minimal (also chosen by Android's "Remove
+ * animations") changes things at once.
  */
 class MotionTokensTest {
 
@@ -61,10 +62,44 @@ class MotionTokensTest {
 
     @Test
     fun calmerLevelsAreNeverSlower() {
-        val (standard, reduced, minimal) = MotionLevel.entries.map(::MotionTokens)
+        val (standard, reduced, minimal) = listOf(MotionLevel.STANDARD, MotionLevel.REDUCED, MotionLevel.MINIMAL).map { MotionTokens(it) }
         for (pick in listOf(MotionTokens::short, MotionTokens::medium, MotionTokens::long)) {
             assertThat(pick(reduced)).isAtMost(pick(standard))
             assertThat(pick(minimal)).isEqualTo(0)
         }
+    }
+
+    @Test
+    fun enhancedSettlesWithASmallBounceAndMoreDepth() {
+        val enhanced = MotionTokens(MotionLevel.ENHANCED)
+        val spec = enhanced.spatial<Float>()
+        assertThat(spec).isInstanceOf(SpringSpec::class.java)
+        val damping = (spec as SpringSpec<*>).dampingRatio
+        assertThat(damping).isLessThan(Spring.DampingRatioNoBouncy)
+        assertThat(damping).isAtLeast(0.7f)
+        assertThat(enhanced.movement).isTrue()
+        assertThat(enhanced.depthScale).isLessThan(MotionTokens(MotionLevel.STANDARD).depthScale)
+        assertThat(MotionTokens(MotionLevel.REDUCED).depthScale).isEqualTo(1f)
+        assertThat(enhanced.medium).isEqualTo(MotionTokens(MotionLevel.STANDARD).medium)
+    }
+
+    @Test
+    fun speedStretchesDurationsAndSlowsSprings() {
+        val normal = MotionTokens(MotionLevel.STANDARD)
+        val relaxed = MotionTokens(MotionLevel.STANDARD, speed = 1.3f)
+        val brisk = MotionTokens(MotionLevel.STANDARD, speed = 0.75f)
+        assertThat(relaxed.medium).isGreaterThan(normal.medium)
+        assertThat(brisk.medium).isLessThan(normal.medium)
+        val stiffness = { tokens: MotionTokens -> (tokens.spatial<Float>() as SpringSpec<*>).stiffness }
+        assertThat(stiffness(relaxed)).isLessThan(stiffness(normal))
+        assertThat(stiffness(brisk)).isGreaterThan(stiffness(normal))
+        // Minimal stays instant at any speed.
+        assertThat(MotionTokens(MotionLevel.MINIMAL, speed = 1.3f).long).isEqualTo(0)
+    }
+
+    @Test
+    fun batterySaverStopsPulsing() {
+        assertThat(MotionTokens(MotionLevel.STANDARD, continuous = false).pulses).isFalse()
+        assertThat(MotionTokens(MotionLevel.STANDARD, continuous = true).pulses).isTrue()
     }
 }

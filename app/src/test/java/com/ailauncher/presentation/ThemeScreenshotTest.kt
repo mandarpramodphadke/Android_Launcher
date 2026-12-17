@@ -72,6 +72,7 @@ import com.ailauncher.domain.model.ChatMessage
 import com.ailauncher.domain.model.ChatRole
 import com.ailauncher.domain.model.ClockFace
 import com.ailauncher.domain.model.ClockFont
+import com.ailauncher.domain.model.CommandCenter
 import com.ailauncher.domain.model.ContactMatch
 import com.ailauncher.domain.model.ContrastLevel
 import com.ailauncher.domain.model.CornerStyle
@@ -101,12 +102,16 @@ import com.ailauncher.domain.model.IconShape
 import com.ailauncher.domain.model.IconStyle
 import com.ailauncher.domain.model.InferenceMode
 import com.ailauncher.domain.model.LabelSize
+import com.ailauncher.domain.model.LaunchStyle
 import com.ailauncher.domain.model.LauncherSettings
 import com.ailauncher.domain.model.LauncherWidgetConfig
 import com.ailauncher.domain.model.LauncherWidgetKind
 import com.ailauncher.domain.model.LiveSystemStatus
 import com.ailauncher.domain.model.MessageStatus
 import com.ailauncher.domain.model.ModelRuntimeInfo
+import com.ailauncher.domain.model.MotionLevel
+import com.ailauncher.domain.model.MotionSettings
+import com.ailauncher.domain.model.MotionSpeed
 import com.ailauncher.domain.model.PlannerBlock
 import com.ailauncher.domain.model.ResponseLength
 import com.ailauncher.domain.model.SensorReading
@@ -153,6 +158,8 @@ import com.ailauncher.presentation.chat.ChatMessageList
 import com.ailauncher.presentation.chat.ChatMessageUi
 import com.ailauncher.presentation.chat.ChatUiState
 import com.ailauncher.presentation.chat.ToolCardCallbacks
+import com.ailauncher.presentation.command.CommandCenterInfo
+import com.ailauncher.presentation.command.CommandCenterPanel
 import com.ailauncher.presentation.components.EngineStatusChip
 import com.ailauncher.presentation.dayroutine.DayRoutineActions
 import com.ailauncher.presentation.dayroutine.DayRoutineContent
@@ -163,6 +170,8 @@ import com.ailauncher.presentation.drawer.DrawerCallbacks
 import com.ailauncher.presentation.drawer.DrawerContent
 import com.ailauncher.presentation.drawer.DrawerUiState
 import com.ailauncher.presentation.folders.FolderEditorContent
+import com.ailauncher.presentation.folders.FolderPresentation
+import com.ailauncher.presentation.folders.FolderSheet
 import com.ailauncher.presentation.home.Glance
 import com.ailauncher.presentation.home.HomeCallbacks
 import com.ailauncher.presentation.home.HomeContent
@@ -208,6 +217,7 @@ import com.ailauncher.presentation.settings.ThemeStudioUiState
 import com.ailauncher.presentation.settings.WidgetsHelp
 import com.ailauncher.presentation.settings.digestOnSubtitle
 import com.ailauncher.presentation.settings.looksSettings
+import com.ailauncher.presentation.settings.motionSettings
 import com.ailauncher.presentation.settings.notificationControlSettings
 import com.ailauncher.presentation.settings.refreshLabel
 import com.ailauncher.presentation.settings.searchResults
@@ -688,6 +698,23 @@ class ThemeScreenshotTest {
                     Chat(settings(AppTheme.CYBER_TECH), DailyAssistantFixture.phoneSlow, regenerableId = DailyAssistantFixture.REGENERABLE_ID)
                 })
             }
+            // 1.26 (full version): the Command Center, folders out of their icon, the motion settings.
+            if (BuildConfig.COMMAND_CENTER) {
+                add(Shot("command-center-material-you-dark") { CommandCenterScene(settings(AppTheme.MATERIAL_YOU, ThemeMode.DARK), DarkWallpaper, WallpaperTint.Light) })
+                add(Shot("command-center-typing-classic-light") { CommandCenterScene(settings(AppTheme.CLASSIC, ThemeMode.LIGHT), LightWallpaper, WallpaperTint.Dark, query = "ma") })
+                add(Shot("command-center-liquid-glass") { CommandCenterScene(settings(AppTheme.LIQUID_GLASS, ThemeMode.DARK), DarkWallpaper, WallpaperTint.Light) })
+            }
+            if (BuildConfig.MOTION_ENGINE) {
+                add(Shot("folder-from-icon-cyber-tech") { FolderPopupScene(settings(AppTheme.CYBER_TECH), DarkWallpaper, WallpaperTint.Light) })
+                add(Shot("folder-from-icon-classic-light") { FolderPopupScene(settings(AppTheme.CLASSIC, ThemeMode.LIGHT), LightWallpaper, WallpaperTint.Dark) })
+                add(Shot("settings-motion-material-you-dark") {
+                    val chosen = settings(AppTheme.MATERIAL_YOU, ThemeMode.DARK)
+                    SettingsSections(
+                        chosen.copy(studio = chosen.studio.copy(motion = MotionLevel.ENHANCED), motion = MotionSettings(launch = LaunchStyle.ZOOM, speed = MotionSpeed.BRISK)),
+                        query = "app launch",
+                    )
+                })
+            }
             add(Shot("settings-theme-picker-light") { Picker(settings(AppTheme.COLORFUL, ThemeMode.LIGHT)) })
             add(Shot("settings-theme-picker-dark") { Picker(settings(AppTheme.NEON, ThemeMode.DARK)) })
         }
@@ -761,6 +788,60 @@ class ThemeScreenshotTest {
                     callbacks = HomeCallbacks(dragEnabled = true, onHideEmptyPageTip = if (tipCloses) ({}) else null),
                     nowPlaying = nowPlaying,
                     instant = instant,
+                )
+            }
+        }
+    }
+
+    /** COMMAND_CENTER: the panel over the home screen ([query]: something typed). */
+    @Composable
+    private fun CommandCenterScene(settings: LauncherSettings, wallpaper: Brush, tint: WallpaperTint, query: String = "") {
+        Box(Modifier.fillMaxSize()) {
+            Home(settings, wallpaper, tint)
+            AiLauncherTheme(settings) {
+                val favourites = CommandCenter.favourites(Apps.filter { it.isInDock }.sortedBy { it.dockPosition })
+                val opened = Apps.filter { !it.isInDock }.take(4).mapIndexed { i, app -> app.copy(lastLaunchedAt = 100L - i) }
+                CommandCenterPanel(
+                    info = CommandCenterInfo(
+                        now = Now,
+                        use24Hour = false,
+                        battery = CommandCenter.batteryText(BatteryGlance(82, charging = false)),
+                        charging = false,
+                        favourites = favourites,
+                        recents = CommandCenter.recents(opened, favourites),
+                        apps = Apps,
+                        shortcuts = CommandCenter.shortcuts(themeEditor = true),
+                    ),
+                    onLaunch = { _, _ -> },
+                    onAsk = {},
+                    onShortcut = {},
+                    onDismissed = {},
+                    query = rememberTextFieldState(query),
+                )
+            }
+        }
+    }
+
+    /** MOTION_ENGINE: the Work folder opened out of its icon (bottom left of the home grid) over the dimmed home screen. */
+    @Composable
+    private fun FolderPopupScene(settings: LauncherSettings, wallpaper: Brush, tint: WallpaperTint) {
+        Box(Modifier.fillMaxSize()) {
+            Home(settings, wallpaper, tint)
+            AiLauncherTheme(settings) {
+                val byPackage = Apps.associateBy { it.packageName }
+                FolderSheet(
+                    folder = WorkFolder,
+                    apps = WorkFolder.packageNames.mapNotNull { byPackage[it] },
+                    columns = 4,
+                    onLaunch = {},
+                    onEditDetails = {},
+                    onEditApps = {},
+                    onRemoveApp = {},
+                    onAddToHome = {},
+                    onToggleDock = {},
+                    onDelete = {},
+                    onDismiss = {},
+                    presentation = FolderPresentation.FromIcon(androidx.compose.ui.geometry.Rect(60f, 1300f, 160f, 1400f)),
                 )
             }
         }
@@ -1136,6 +1217,7 @@ class ThemeScreenshotTest {
             }
             blocks.add("overheat_warnings") { item { OverheatSwitch(settings.overheatWarnings) {} } }
             blocks.add("looks") { looksSettings(settings, emptyList(), onUpdate = {}, onFindIconPacks = {}) }
+            blocks.add("motion") { motionSettings(settings) {} }
             blocks.add("widgets_help") { item { WidgetsHelp() } }
             val field = rememberTextFieldState(query)
             Scaffold(topBar = { TopAppBar(title = { Text(section?.title ?: "Settings") }) }) { padding ->

@@ -90,7 +90,9 @@ import com.ailauncher.BuildConfig
 import com.ailauncher.domain.clipboard.ClipAction
 import com.ailauncher.domain.clipboard.ClipboardAnalyzer
 import com.ailauncher.domain.model.AppInfo
+import com.ailauncher.domain.model.CommandCenter
 import com.ailauncher.domain.model.CustomFolder
+import com.ailauncher.domain.model.DockEntry
 import com.ailauncher.domain.model.DrawerOpening
 import com.ailauncher.domain.model.GestureAction
 import com.ailauncher.domain.model.HomeGesture
@@ -105,8 +107,13 @@ import com.ailauncher.domain.usecase.TodoWidgets
 import com.ailauncher.domain.util.bestEffort
 import com.ailauncher.presentation.HomePress
 import com.ailauncher.presentation.chat.AiChatScreen
+import com.ailauncher.presentation.command.CommandCenterInfo
+import com.ailauncher.presentation.command.CommandCenterPanel
+import com.ailauncher.presentation.command.CommandCenterViewModel
 import com.ailauncher.presentation.components.AppActionsSheet
+import com.ailauncher.presentation.components.FolderOrigin
 import com.ailauncher.presentation.components.HomeGridMetrics
+import com.ailauncher.presentation.components.LocalFolderOrigin
 import com.ailauncher.presentation.components.LocalNavAnimatedVisibilityScope
 import com.ailauncher.presentation.components.SpecialAccess
 import com.ailauncher.presentation.components.SystemBarIcons
@@ -120,6 +127,7 @@ import com.ailauncher.presentation.drawer.PrivateSpaceSheet
 import com.ailauncher.presentation.drawer.authenticatePrivateSpace
 import com.ailauncher.presentation.drawer.drawerAlpha
 import com.ailauncher.presentation.folders.FolderEditorSheet
+import com.ailauncher.presentation.folders.FolderPresentation
 import com.ailauncher.presentation.folders.FolderSheet
 import com.ailauncher.presentation.folders.FoldersViewModel
 import com.ailauncher.presentation.planner.PlannerTab
@@ -197,6 +205,9 @@ fun LauncherHomeScreen(
     onOpenDayRoutine: (() -> Unit)? = null,
     /** DRAWER_STYLES: the drawer style page ("More options" in the drawer's style menu). */
     onOpenDrawerStyle: (() -> Unit)? = null,
+    /** COMMAND_CENTER: the theme editor (null when this build doesn't have it) and the clock's style settings. */
+    onOpenThemeStudio: (() -> Unit)? = null,
+    onOpenClockStyle: () -> Unit = onOpenSettings,
     viewModel: HomeViewModel = hiltViewModel(),
     drawerViewModel: AppDrawerViewModel = hiltViewModel(),
     foldersViewModel: FoldersViewModel = hiltViewModel(),
@@ -253,6 +264,13 @@ fun LauncherHomeScreen(
     var folderEdit by remember { mutableStateOf<FolderEdit?>(null) }
     var showHomeMenu by remember { mutableStateOf(false) }
     var showQuickControls by remember { mutableStateOf(false) }
+    // COMMAND_CENTER: the floating panel; MOTION_ENGINE: folders open out of the tapped icon.
+    var showCommandCenter by rememberSaveable { mutableStateOf(false) }
+    val folderPopups = BuildConfig.MOTION_ENGINE && LauncherTheme.tokens.motion.foldersFromIcon
+    val folderOrigin = remember { FolderOrigin() }
+    // MOTION_ENGINE: the Depth drawer comes forward in place while home steps back further.
+    val drawerDepth = BuildConfig.MOTION_ENGINE && BuildConfig.DRAWER_STYLES && !style.minimal && drawerUi.look.opening == DrawerOpening.DEPTH
+    var openFolderFrom by remember { mutableStateOf<androidx.compose.ui.geometry.Rect?>(null) }
     var showWidgetPicker by remember { mutableStateOf(false) }
     var showPages by remember { mutableStateOf(false) }
     var showLockSetup by remember { mutableStateOf(false) }
@@ -435,6 +453,10 @@ fun LauncherHomeScreen(
             GestureAction.SYSTEM_INFO -> openSystemInfo?.invoke() ?: openChat(null)
             GestureAction.PLANNER -> onOpenPlanner()
             GestureAction.QUICK_CONTROLS -> if (BuildConfig.TECH_UI) showQuickControls = true
+            GestureAction.COMMAND_CENTER -> if (BuildConfig.COMMAND_CENTER) {
+                focusManager.clearFocus()
+                showCommandCenter = true
+            }
         }
     }
     val currentRunGesture by rememberUpdatedState(runGesture)
@@ -591,14 +613,17 @@ fun LauncherHomeScreen(
     )
 
     // Blur the home screen behind sheets and menus (full version: BLUR_EFFECTS, Android 12+).
-    val sheetOpen = sheetApp != null || folderMenu != null || openFolderId != null || folderEdit != null || showHomeMenu || showWidgetPicker || showPages
+    val sheetOpen = sheetApp != null || folderMenu != null || openFolderId != null || folderEdit != null || showHomeMenu || showWidgetPicker || showPages || showCommandCenter
     val sheetBlur by animateFloatAsState(if (style.blur && sheetOpen) 1f else 0f, motion?.standard() ?: spring(), label = "sheet-blur")
     WallpaperParallax(enabled = style.wallpaperParallax && !style.minimal, pagerState = pagerState)
 
     val callbacks = HomeCallbacks(
         onLaunch = { app, bounds -> viewModel.launch(launchFactory(app, bounds)) },
         onAppLongPress = { app, item -> sheetApp = AppSheetTarget(app, item) },
-        onOpenFolder = { folder -> openFolderId = folder.id },
+        onOpenFolder = { folder ->
+            openFolderFrom = folderOrigin.take()
+            openFolderId = folder.id
+        },
         onFolderLongPress = { folder, item -> folderMenu = FolderMenuTarget(folder, item) },
         onWidgetLongPress = { item -> editingWidgetId = item.id },
         onResizeWidget = viewModel::resizeItem,
@@ -696,7 +721,10 @@ fun LauncherHomeScreen(
         onOpenSettings = onOpenSettings,
         onSelectTab = drawerViewModel::setTab,
         onOrganize = { drawerViewModel.organizeWithAi() },
-        onOpenFolder = { folder -> openFolderId = folder.id },
+        onOpenFolder = { folder ->
+            openFolderFrom = folderOrigin.take()
+            openFolderId = folder.id
+        },
         onCreateFolder = { folderEdit = FolderEdit() },
         onOpenPlanner = onOpenPlanner,
         onOpenPrivateSpace = ::openPrivateSpace,
@@ -705,233 +733,318 @@ fun LauncherHomeScreen(
         onCustomizeDrawer = onOpenDrawerStyle,
     )
 
-    Box(
-        Modifier
-            .fillMaxSize()
-            .onSizeChanged { size ->
-                panels.updateWidth(size.width.toFloat())
-                val height = size.height.toFloat()
-                if (height > 0f && height != drawerHeight) {
-                    drawerHeight = height
-                    drawer.updateAnchors(
-                        DraggableAnchors {
-                            DrawerValue.Closed at height
-                            DrawerValue.Open at 0f
-                        },
-                        drawer.targetValue,
-                    )
-                }
-            },
-    ) {
-        // THEME_PRESETS_2 / TEXTURES: the gradient and texture over the wallpaper, under everything.
-        val scheme = MaterialTheme.colorScheme
-        val homeBackdrop = remember(scheme, style.studio, tint.darkText) { Backdrops.home(scheme, style.studio, lightText = !tint.darkText) }
-        ThemeBackdrop(homeBackdrop, Modifier.fillMaxSize())
-
-        // ------------------------------------------------------------------ home layer
+    CompositionLocalProvider(LocalFolderOrigin provides if (folderPopups) folderOrigin else null) {
         Box(
             Modifier
                 .fillMaxSize()
-                .graphicsLayer {
-                    // Recede behind the drawer, and dim/scale out just before the screen locks.
-                    val lock = lockFade.value
-                    val scale = (1f - 0.05f * drawerProgress) * (1f - 0.06f * lock)
-                    scaleX = scale
-                    scaleY = scale
-                    alpha = (1f - 0.6f * drawerProgress) * (1f - 0.85f * lock)
-                    if (style.blur) {
-                        val amount = maxOf(drawerProgress, sheetBlur)
-                        renderEffect = homeBlur(amount * HOME_BLUR_RADIUS.toPx())
+                .onSizeChanged { size ->
+                    panels.updateWidth(size.width.toFloat())
+                    val height = size.height.toFloat()
+                    if (height > 0f && height != drawerHeight) {
+                        drawerHeight = height
+                        drawer.updateAnchors(
+                            DraggableAnchors {
+                                DrawerValue.Closed at height
+                                DrawerValue.Open at 0f
+                            },
+                            drawer.targetValue,
+                        )
                     }
-                    // A panel sliding in pushes home a little to the side (parallax) and fades it,
-                    // so a see-through chat (wallpaper background) shows only the wallpaper.
-                    if (panelsEnabled) {
-                        translationX = panels.offset.coerceAtLeast(-panels.width) * PANEL_PARALLAX
-                        alpha *= 1f - panels.chatProgress
-                    }
-                }
-                // Attached for the whole session in builds with the feature (see twoFingerSwipeDown).
-                .then(
-                    if (BuildConfig.CUSTOM_GESTURES) {
-                        Modifier.twoFingerSwipeDown(
-                            enabled = { currentEditing == null && !(panelsEnabled && panels.showingPanel) },
-                            tracker = multiTouch,
-                        ) { currentRunGesture(HomeGesture.TWO_FINGER_SWIPE_DOWN) }
-                    } else {
-                        Modifier
-                    },
-                )
-                .pointerInput(Unit) {
-                    detectTapGestures(
-                        onTap = {
-                            focusManager.clearFocus()
-                            if (currentEditing != null) editingWidgetId = null
-                        },
-                        onDoubleTap = { currentDoubleTap() },
-                        onLongPress = { if (currentEditing == null) showHomeMenu = true },
-                    )
-                }
-                .draggable(
-                    state = homeDrag,
-                    orientation = Orientation.Vertical,
-                    enabled = editingWidgetId == null && !(panelsEnabled && panels.showingPanel),
-                    onDragStarted = {
-                        homePull[0] = 0f
-                        // Grabbing the drawer mid-animation takes over from the spring.
-                        drawer.anchoredDrag(MutatePriority.UserInput) { }
-                    },
-                    onDragStopped = { velocity ->
-                        val pulledDown = homePull[0] > 0f && (homePull[0] > swipeDownDistance || velocity > flingVelocity)
-                        when {
-                            !pulledDown || currentDrawerOffset() < drawerHeight - 0.5f -> settleDrawer(velocity)
-                            !BuildConfig.CUSTOM_GESTURES -> viewModel.onSwipeDown()
-                            // A two-finger swipe has its own action (below), not swipe down's.
-                            !multiTouch.active -> currentRunGesture(HomeGesture.SWIPE_DOWN)
-                        }
-                    },
-                ),
-        ) {
-            HomeContent(
-                state = if (dashboard == null && dayRoutine == null) {
-                    state
-                } else {
-                    state.copy(widgetData = state.widgetData.copy(system = dashboard?.system, ai = dashboard?.ai, routine = dayRoutine))
                 },
-                tint = tint,
-                style = style,
-                pagerState = pagerState,
-                queryState = viewModel.queryState,
-                clip = clip,
-                widgetHost = viewModel.widgetHost,
-                editingWidgetId = editingWidgetId,
-                callbacks = callbacks,
-                entrance = entrance,
-                pagerNestedScroll = if (panelsEnabled) panels.pagerConnection else null,
-                nowPlaying = nowPlaying,
-                instant = instant,
-                extras = extras,
-                // Minimal mode has no pager: a sideways drag anywhere pulls the assistant in.
-                panelDrag = if (panelsEnabled && style.minimal) {
-                    Modifier.draggable(
-                        state = panelDrag,
-                        orientation = Orientation.Horizontal,
-                        onDragStarted = { panels.grab() },
-                        onDragStopped = { velocity -> panels.settle(velocity) },
-                    )
-                } else {
-                    Modifier
-                },
-            )
-        }
-
-        // ---------------------------------------------------------------- drawer layer
-        if (drawerVisible) {
-            Box(
-                Modifier
-                    .fillMaxSize()
-                    .graphicsLayer { alpha = drawerProgress }
-                    .background(Color.Black.copy(alpha = 0.45f)),
-            )
-        }
-        // DRAWER_STYLES (1.22): "Fade in" keeps the drawer in place and fades it with the finger.
-        val drawerFades = BuildConfig.DRAWER_STYLES && !style.minimal && drawerUi.look.opening == DrawerOpening.FADE
-        Box(
-            Modifier
-                .fillMaxSize()
-                .layout { measurable, constraints ->
-                    val placeable = measurable.measure(constraints)
-                    layout(placeable.width, placeable.height) {
-                        // Until the anchors exist (first frame) the drawer waits below the screen.
-                        val offset = drawer.offset.takeUnless { it.isNaN() || drawerHeight <= 0f } ?: placeable.height.toFloat()
-                        // Fading: in place while any of it shows, below the screen otherwise (so it never takes a touch).
-                        val y = if (drawerFades) (if (offset < placeable.height - 0.5f) 0f else placeable.height.toFloat()) else offset
-                        placeable.place(0, y.roundToInt())
-                    }
-                }
-                .graphicsLayer { alpha = if (drawerFades) drawerProgress else 1f },
         ) {
-            // A strip of drawer colour below the bottom edge, revealed when the spring overshoots.
-            Box(
-                Modifier
-                    .align(Alignment.BottomCenter)
-                    .offset(y = 120.dp)
-                    .fillMaxWidth()
-                    .height(120.dp)
-                    .background(MaterialTheme.colorScheme.surface.copy(alpha = drawerAlpha(drawerUi.look))),
-            )
-            DrawerContent(
-                state = drawerUi,
-                queryState = drawerViewModel.queryState,
-                searchFocus = drawerSearchFocus,
-                minimal = style.minimal,
-                callbacks = drawerCallbacks,
-                modifier = Modifier.draggable(
-                    state = drawerDrag,
-                    orientation = Orientation.Vertical,
-                    onDragStarted = { drawer.anchoredDrag(MutatePriority.UserInput) { } },
-                    onDragStopped = { velocity -> settleDrawer(velocity) },
-                ),
-                handleModifier = Modifier.clickable(onClickLabel = "Close app drawer") { closeDrawer() },
-                listModifier = Modifier.nestedScroll(drawerScroll),
-            )
-        }
+            // THEME_PRESETS_2 / TEXTURES: the gradient and texture over the wallpaper, under everything.
+            val scheme = MaterialTheme.colorScheme
+            val homeBackdrop = remember(scheme, style.studio, tint.darkText) { Backdrops.home(scheme, style.studio, lightText = !tint.darkText) }
+            ThemeBackdrop(homeBackdrop, Modifier.fillMaxSize())
 
-        // -------------------------------------------------------------- panel layer
-        if (panelsEnabled && panels.showingPanel) {
-            // A shadow that deepens while the panel moves and is gone once it has settled.
+            // ------------------------------------------------------------------ home layer
             Box(
                 Modifier
                     .fillMaxSize()
                     .graphicsLayer {
-                        val p = panels.chatProgress
-                        alpha = 4f * p * (1f - p)
+                        // Recede behind the drawer, and dim/scale out just before the screen locks.
+                        val lock = lockFade.value
+                        val scale = (1f - (if (drawerDepth) DEPTH_HOME_RECEDE else 0.05f) * drawerProgress) * (1f - 0.06f * lock)
+                        scaleX = scale
+                        scaleY = scale
+                        alpha = (1f - 0.6f * drawerProgress) * (1f - 0.85f * lock)
+                        if (style.blur) {
+                            val amount = maxOf(drawerProgress, sheetBlur)
+                            renderEffect = homeBlur(amount * HOME_BLUR_RADIUS.toPx())
+                        }
+                        // A panel sliding in pushes home a little to the side (parallax) and fades it,
+                        // so a see-through chat (wallpaper background) shows only the wallpaper.
+                        if (panelsEnabled) {
+                            translationX = panels.offset.coerceAtLeast(-panels.width) * PANEL_PARALLAX
+                            alpha *= 1f - panels.chatProgress
+                        }
                     }
-                    .background(Color.Black.copy(alpha = 0.35f)),
-            )
-            val panelGesture = Modifier.draggable(
-                state = panelDrag,
-                orientation = Orientation.Horizontal,
-                onDragStarted = { panels.grab() },
-                onDragStopped = { velocity -> panels.settle(velocity) },
-            )
-            CompositionLocalProvider(LocalNavAnimatedVisibilityScope provides null) {
+                    // Attached for the whole session in builds with the feature (see twoFingerSwipeDown).
+                    .then(
+                        if (BuildConfig.CUSTOM_GESTURES) {
+                            Modifier.twoFingerSwipeDown(
+                                enabled = { currentEditing == null && !(panelsEnabled && panels.showingPanel) },
+                                tracker = multiTouch,
+                            ) { currentRunGesture(HomeGesture.TWO_FINGER_SWIPE_DOWN) }
+                        } else {
+                            Modifier
+                        },
+                    )
+                    .pointerInput(Unit) {
+                        detectTapGestures(
+                            onTap = {
+                                focusManager.clearFocus()
+                                if (currentEditing != null) editingWidgetId = null
+                            },
+                            onDoubleTap = { currentDoubleTap() },
+                            onLongPress = { if (currentEditing == null) showHomeMenu = true },
+                        )
+                    }
+                    .draggable(
+                        state = homeDrag,
+                        orientation = Orientation.Vertical,
+                        enabled = editingWidgetId == null && !(panelsEnabled && panels.showingPanel),
+                        onDragStarted = {
+                            homePull[0] = 0f
+                            // Grabbing the drawer mid-animation takes over from the spring.
+                            drawer.anchoredDrag(MutatePriority.UserInput) { }
+                        },
+                        onDragStopped = { velocity ->
+                            val pulledDown = homePull[0] > 0f && (homePull[0] > swipeDownDistance || velocity > flingVelocity)
+                            when {
+                                !pulledDown || currentDrawerOffset() < drawerHeight - 0.5f -> settleDrawer(velocity)
+                                !BuildConfig.CUSTOM_GESTURES -> viewModel.onSwipeDown()
+                                // A two-finger swipe has its own action (below), not swipe down's.
+                                !multiTouch.active -> currentRunGesture(HomeGesture.SWIPE_DOWN)
+                            }
+                        },
+                    ),
+            ) {
+                HomeContent(
+                    state = if (dashboard == null && dayRoutine == null) {
+                        state
+                    } else {
+                        state.copy(widgetData = state.widgetData.copy(system = dashboard?.system, ai = dashboard?.ai, routine = dayRoutine))
+                    },
+                    tint = tint,
+                    style = style,
+                    pagerState = pagerState,
+                    queryState = viewModel.queryState,
+                    clip = clip,
+                    widgetHost = viewModel.widgetHost,
+                    editingWidgetId = editingWidgetId,
+                    callbacks = callbacks,
+                    entrance = entrance,
+                    pagerNestedScroll = if (panelsEnabled) panels.pagerConnection else null,
+                    nowPlaying = nowPlaying,
+                    instant = instant,
+                    extras = extras,
+                    // Minimal mode has no pager: a sideways drag anywhere pulls the assistant in.
+                    panelDrag = if (panelsEnabled && style.minimal) {
+                        Modifier.draggable(
+                            state = panelDrag,
+                            orientation = Orientation.Horizontal,
+                            onDragStarted = { panels.grab() },
+                            onDragStopped = { velocity -> panels.settle(velocity) },
+                        )
+                    } else {
+                        Modifier
+                    },
+                )
+            }
+
+            // ---------------------------------------------------------------- drawer layer
+            if (drawerVisible) {
                 Box(
                     Modifier
                         .fillMaxSize()
-                        .graphicsLayer { translationX = panels.width + panels.offset }
-                        .then(panelGesture),
-                ) {
-                    AiChatScreen(
-                        onBack = { scope.launch { panels.animateTo(HomePanel.HOME) } },
-                        onOpenModelSetup = onOpenModelSetup,
-                        onOpenPlanner = onOpenPlannerTab,
-                        onOpenSystemInfo = openSystemInfo,
-                        pendingPrompt = pendingPrompt,
-                        onPromptConsumed = { pendingPrompt = null },
-                        asPanel = true,
+                        .graphicsLayer { alpha = drawerProgress }
+                        .background(Color.Black.copy(alpha = 0.45f)),
+                )
+            }
+            // DRAWER_STYLES (1.22): "Fade in" keeps the drawer in place and fades it with the finger.
+            val drawerFades = BuildConfig.DRAWER_STYLES && !style.minimal && drawerUi.look.opening == DrawerOpening.FADE
+            val drawerInPlace = drawerFades || drawerDepth
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    .layout { measurable, constraints ->
+                        val placeable = measurable.measure(constraints)
+                        layout(placeable.width, placeable.height) {
+                            // Until the anchors exist (first frame) the drawer waits below the screen.
+                            val offset = drawer.offset.takeUnless { it.isNaN() || drawerHeight <= 0f } ?: placeable.height.toFloat()
+                            // Fading: in place while any of it shows, below the screen otherwise (so it never takes a touch).
+                            val y = if (drawerInPlace) (if (offset < placeable.height - 0.5f) 0f else placeable.height.toFloat()) else offset
+                            placeable.place(0, y.roundToInt())
+                        }
+                    }
+                    .graphicsLayer {
+                        alpha = if (drawerInPlace) drawerProgress else 1f
+                        if (drawerDepth) {
+                            // Rises from slightly behind and below, settling at full size.
+                            val scale = DEPTH_DRAWER_START + (1f - DEPTH_DRAWER_START) * drawerProgress
+                            scaleX = scale
+                            scaleY = scale
+                            translationY = (1f - drawerProgress) * DEPTH_DRAWER_RISE.toPx()
+                        }
+                    },
+            ) {
+                // A strip of drawer colour below the bottom edge, revealed when the spring overshoots.
+                Box(
+                    Modifier
+                        .align(Alignment.BottomCenter)
+                        .offset(y = 120.dp)
+                        .fillMaxWidth()
+                        .height(120.dp)
+                        .background(MaterialTheme.colorScheme.surface.copy(alpha = drawerAlpha(drawerUi.look))),
+                )
+                DrawerContent(
+                    state = drawerUi,
+                    queryState = drawerViewModel.queryState,
+                    searchFocus = drawerSearchFocus,
+                    minimal = style.minimal,
+                    callbacks = drawerCallbacks,
+                    modifier = Modifier.draggable(
+                        state = drawerDrag,
+                        orientation = Orientation.Vertical,
+                        onDragStarted = { drawer.anchoredDrag(MutatePriority.UserInput) { } },
+                        onDragStopped = { velocity -> settleDrawer(velocity) },
+                    ),
+                    handleModifier = Modifier.clickable(onClickLabel = "Close app drawer") { closeDrawer() },
+                    listModifier = Modifier.nestedScroll(drawerScroll),
+                )
+            }
+
+            // ---------------------------------------------------------------- folder layer
+            // A sheet (its own window), or MOTION_ENGINE's card out of the icon, over home and the drawer.
+            openFolderId?.let { id ->
+                // A folder that was just deleted (or hasn't loaded yet) simply shows nothing.
+                val folder = state.folders[id] ?: folderList.firstOrNull { it.id == id }
+                if (folder != null) {
+                    // Also on returning from the Usage access screen, so the hint and the apps update.
+                    LifecycleResumeEffect(folder.id) {
+                        foldersViewModel.onFolderOpened(folder)
+                        onPauseOrDispose { }
+                    }
+                    FolderSheet(
+                        folder = folder,
+                        apps = state.appsOf(folder),
+                        columns = state.settings.homeGridColumns,
+                        onLaunch = { request ->
+                            openFolderId = null
+                            viewModel.launch(request)
+                        },
+                        onEditDetails = { folderEdit = FolderEdit(folder) },
+                        onEditApps = { folderEdit = FolderEdit(folder) },
+                        onRemoveApp = { app -> foldersViewModel.removeApp(folder, app.packageName) },
+                        onAddToHome = { foldersViewModel.addToHome(folder) },
+                        onToggleDock = { foldersViewModel.toggleDock(folder) },
+                        onDelete = {
+                            openFolderId = null
+                            foldersViewModel.delete(folder)
+                        },
+                        onDismiss = { openFolderId = null },
+                        onOpenTool = ::openTool,
+                        onSmartAppLongPress = { app ->
+                            openFolderId = null
+                            sheetApp = AppSheetTarget(app, null)
+                        },
+                        onMakeEditable = { foldersViewModel.makeEditable(folder) },
+                        usageAccessMissing = folder.rule?.usesAppUsage == true && !hasUsageAccess,
+                        onAllowUsageAccess = { SpecialAccess.open(context, SpecialAccess.usageAccessIntent(context), Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS)) },
+                        presentation = if (folderPopups) FolderPresentation.FromIcon(openFolderFrom) else FolderPresentation.Sheet,
                     )
                 }
-                if (panels.systemVisible) {
+            }
+
+            // -------------------------------------------------------------- panel layer
+            if (panelsEnabled && panels.showingPanel) {
+                // A shadow that deepens while the panel moves and is gone once it has settled.
+                Box(
+                    Modifier
+                        .fillMaxSize()
+                        .graphicsLayer {
+                            val p = panels.chatProgress
+                            alpha = 4f * p * (1f - p)
+                        }
+                        .background(Color.Black.copy(alpha = 0.35f)),
+                )
+                val panelGesture = Modifier.draggable(
+                    state = panelDrag,
+                    orientation = Orientation.Horizontal,
+                    onDragStarted = { panels.grab() },
+                    onDragStopped = { velocity -> panels.settle(velocity) },
+                )
+                CompositionLocalProvider(LocalNavAnimatedVisibilityScope provides null) {
                     Box(
                         Modifier
                             .fillMaxSize()
-                            .graphicsLayer { translationX = 2 * panels.width + panels.offset }
+                            .graphicsLayer { translationX = panels.width + panels.offset }
                             .then(panelGesture),
                     ) {
-                        SystemInfoScreen(onBack = { scope.launch { panels.animateTo(HomePanel.CHAT) } }, asPanel = true)
+                        AiChatScreen(
+                            onBack = { scope.launch { panels.animateTo(HomePanel.HOME) } },
+                            onOpenModelSetup = onOpenModelSetup,
+                            onOpenPlanner = onOpenPlannerTab,
+                            onOpenSystemInfo = openSystemInfo,
+                            pendingPrompt = pendingPrompt,
+                            onPromptConsumed = { pendingPrompt = null },
+                            asPanel = true,
+                        )
+                    }
+                    if (panels.systemVisible) {
+                        Box(
+                            Modifier
+                                .fillMaxSize()
+                                .graphicsLayer { translationX = 2 * panels.width + panels.offset }
+                                .then(panelGesture),
+                        ) {
+                            SystemInfoScreen(onBack = { scope.launch { panels.animateTo(HomePanel.CHAT) } }, asPanel = true)
+                        }
                     }
                 }
             }
-        }
 
-        // Pre-lock dim.
-        Box(
-            Modifier
-                .fillMaxSize()
-                .graphicsLayer { alpha = lockFade.value }
-                .background(Color.Black.copy(alpha = 0.6f)),
-        )
-        SnackbarHost(snackbar, Modifier.align(Alignment.TopCenter).statusBarsPadding())
+            // ------------------------------------------------------- command center layer
+            if (BuildConfig.COMMAND_CENTER && showCommandCenter) {
+                val commandCenter: CommandCenterViewModel = hiltViewModel()
+                val battery by commandCenter.battery.collectAsStateWithLifecycle()
+                val favourites = remember(state.dock) { CommandCenter.favourites(state.dock.filterIsInstance<DockEntry.App>().map { it.app }) }
+                val recents = remember(state.apps, favourites) { CommandCenter.recents(state.apps.values, favourites) }
+                CommandCenterPanel(
+                    info = CommandCenterInfo(
+                        now = state.now,
+                        use24Hour = state.use24Hour,
+                        battery = CommandCenter.batteryText(battery),
+                        charging = battery?.charging == true,
+                        favourites = favourites,
+                        recents = recents,
+                        apps = state.apps.values,
+                        shortcuts = CommandCenter.shortcuts(themeEditor = onOpenThemeStudio != null),
+                    ),
+                    onLaunch = { app, bounds -> viewModel.launch(launchFactory(app, bounds)) },
+                    onAsk = submitQuery,
+                    onShortcut = { shortcut ->
+                        when (shortcut) {
+                            CommandCenter.Shortcut.WALLPAPER -> openWallpaperChooser(context)
+                            CommandCenter.Shortcut.CLOCK -> onOpenClockStyle()
+                            CommandCenter.Shortcut.THEME -> onOpenThemeStudio?.invoke()
+                            else -> if (!commandCenter.open(shortcut)) showMessage("This phone has no ${shortcut.label} page")
+                        }
+                    },
+                    onDismissed = { showCommandCenter = false },
+                )
+            }
+
+            // Pre-lock dim.
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    .graphicsLayer { alpha = lockFade.value }
+                    .background(Color.Black.copy(alpha = 0.6f)),
+            )
+            SnackbarHost(snackbar, Modifier.align(Alignment.TopCenter).statusBarsPadding())
+        }
     }
 
     // ------------------------------------------------------------------------ sheets
@@ -959,45 +1072,6 @@ fun LauncherHomeScreen(
             onDelete = { foldersViewModel.delete(target.folder) },
             onDismiss = { folderMenu = null },
         )
-    }
-
-    openFolderId?.let { id ->
-        // A folder that was just deleted (or hasn't loaded yet) simply shows nothing.
-        val folder = state.folders[id] ?: folderList.firstOrNull { it.id == id }
-        if (folder != null) {
-            // Also on returning from the Usage access screen, so the hint and the apps update.
-            LifecycleResumeEffect(folder.id) {
-                foldersViewModel.onFolderOpened(folder)
-                onPauseOrDispose { }
-            }
-            FolderSheet(
-                folder = folder,
-                apps = state.appsOf(folder),
-                columns = state.settings.homeGridColumns,
-                onLaunch = { request ->
-                    openFolderId = null
-                    viewModel.launch(request)
-                },
-                onEditDetails = { folderEdit = FolderEdit(folder) },
-                onEditApps = { folderEdit = FolderEdit(folder) },
-                onRemoveApp = { app -> foldersViewModel.removeApp(folder, app.packageName) },
-                onAddToHome = { foldersViewModel.addToHome(folder) },
-                onToggleDock = { foldersViewModel.toggleDock(folder) },
-                onDelete = {
-                    openFolderId = null
-                    foldersViewModel.delete(folder)
-                },
-                onDismiss = { openFolderId = null },
-                onOpenTool = ::openTool,
-                onSmartAppLongPress = { app ->
-                    openFolderId = null
-                    sheetApp = AppSheetTarget(app, null)
-                },
-                onMakeEditable = { foldersViewModel.makeEditable(folder) },
-                usageAccessMissing = folder.rule?.usesAppUsage == true && !hasUsageAccess,
-                onAllowUsageAccess = { SpecialAccess.open(context, SpecialAccess.usageAccessIntent(context), Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS)) },
-            )
-        }
     }
 
     folderEdit?.let { edit ->
@@ -1086,13 +1160,7 @@ fun LauncherHomeScreen(
 
     if (showHomeMenu) {
         HomeMenuSheet(
-            onWallpaper = {
-                bestEffort {
-                    context.startActivity(
-                        Intent.createChooser(Intent(Intent.ACTION_SET_WALLPAPER), "Choose wallpaper").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
-                    )
-                }
-            },
+            onWallpaper = { openWallpaperChooser(context) },
             onWidgets = { showWidgetPicker = true },
             onPages = { showPages = true },
             onNewFolder = { folderEdit = FolderEdit(placeOnHome = true) },
@@ -1103,6 +1171,7 @@ fun LauncherHomeScreen(
             onQuickControls = if (BuildConfig.TECH_UI) ({ showQuickControls = true }) else null,
             onFeatureHub = onOpenFeatureHub,
             onDayRoutine = onOpenDayRoutine,
+            onCommandCenter = if (BuildConfig.COMMAND_CENTER) ({ showCommandCenter = true }) else null,
         )
     }
 
@@ -1220,5 +1289,17 @@ private fun WidgetListDialog(lists: List<String>, selected: String?, onPick: (St
 /** How far home moves for each pixel a panel slides in. */
 private const val PANEL_PARALLAX = 0.25f
 
+/** MOTION_ENGINE's Depth drawer: how far home steps back, and where the drawer starts. */
+private const val DEPTH_HOME_RECEDE = 0.1f
+private const val DEPTH_DRAWER_START = 0.9f
+private val DEPTH_DRAWER_RISE = 48.dp
+
 /** CUSTOM_GESTURES: the drawer opens before its search field can take the keyboard. */
 private const val SEARCH_FOCUS_DELAY_MILLIS = 250L
+
+/** Android's wallpaper pickers (the launcher never changes the wallpaper itself). */
+private fun openWallpaperChooser(context: android.content.Context) {
+    bestEffort {
+        context.startActivity(Intent.createChooser(Intent(Intent.ACTION_SET_WALLPAPER), "Choose wallpaper").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+    }
+}

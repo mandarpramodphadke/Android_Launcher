@@ -390,7 +390,8 @@ private fun ThemeControls(draft: ThemeDraft, actions: ThemeStudioActions, firstC
             ChoiceRow(
                 "Animation",
                 studio.motion.description + ". Android's \"Remove animations\" always means Minimal.",
-                MotionLevel.entries.map { it to it.label },
+                // MOTION_ENGINE adds Enhanced.
+                MotionLevel.entries.filter { BuildConfig.MOTION_ENGINE || it != MotionLevel.ENHANCED }.map { it to it.label },
                 studio.motion,
             ) { m -> setStudio { it.copy(motion = m) } }
         }

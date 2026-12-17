@@ -58,6 +58,7 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
+import com.ailauncher.BuildConfig
 import com.ailauncher.domain.model.DrawerLabelWeight
 import com.ailauncher.domain.model.DrawerLook
 import com.ailauncher.domain.model.DrawerOpening
@@ -217,8 +218,13 @@ internal fun DrawerStyleContent(settings: LauncherSettings, drawer: DrawerUiStat
                     item(key = "opening") {
                         ChoiceRow(
                             title = "Opening",
-                            subtitle = "Slide up follows your finger; fade in stays in place. Both follow the motion level in the theme editor.",
-                            options = DrawerOpening.entries.map { it to it.label },
+                            subtitle = if (BuildConfig.MOTION_ENGINE) {
+                                "Slide up follows your finger; fade in stays in place; depth rises from behind while home steps back. All follow the motion level."
+                            } else {
+                                "Slide up follows your finger; fade in stays in place. Both follow the motion level in the theme editor."
+                            },
+                            // MOTION_ENGINE adds Depth.
+                            options = DrawerOpening.entries.filter { BuildConfig.MOTION_ENGINE || it != DrawerOpening.DEPTH }.map { it to it.label },
                             selected = look.opening,
                             onSelect = { opening -> actions.edit { it.copy(opening = opening) } },
                         )

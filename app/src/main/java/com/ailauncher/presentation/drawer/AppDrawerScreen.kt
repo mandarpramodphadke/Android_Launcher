@@ -106,8 +106,11 @@ import com.ailauncher.domain.model.DrawerTab
 import com.ailauncher.presentation.components.AppGridTile
 import com.ailauncher.presentation.components.AppListRow
 import com.ailauncher.presentation.components.FolderIcon
+import com.ailauncher.presentation.components.IconBounds
 import com.ailauncher.presentation.components.LauncherTextField
+import com.ailauncher.presentation.components.LocalFolderOrigin
 import com.ailauncher.presentation.components.LocalLabelWeight
+import com.ailauncher.presentation.components.trackBounds
 import com.ailauncher.presentation.theme.LocalLauncherStyle
 import com.ailauncher.presentation.theme.motionFadeIn
 import com.ailauncher.presentation.theme.motionFadeOut
@@ -557,13 +560,18 @@ private fun FoldersContent(state: DrawerUiState, callbacks: DrawerCallbacks) {
         }
         items(state.folders, key = { "folder-${it.id}" }) { folder ->
             val apps = state.appsOf(folder)
+            val origin = LocalFolderOrigin.current
+            val bounds = remember { IconBounds() }
             Card(
-                onClick = { callbacks.onOpenFolder(folder) },
+                onClick = {
+                    origin?.tapped(bounds.rect)
+                    callbacks.onOpenFolder(folder)
+                },
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                    FolderIcon(folder, apps, 52.dp)
+                    FolderIcon(folder, apps, 52.dp, if (origin != null) Modifier.trackBounds(bounds) else Modifier)
                     Spacer(Modifier.width(14.dp))
                     Column(Modifier.weight(1f)) {
                         Text(folder.name, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)

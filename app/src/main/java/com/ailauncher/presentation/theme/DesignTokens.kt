@@ -37,9 +37,12 @@ import com.ailauncher.BuildConfig
 import com.ailauncher.domain.model.CardStyle
 import com.ailauncher.domain.model.CornerStyle
 import com.ailauncher.domain.model.Density
+import com.ailauncher.domain.model.LaunchStyle
 import com.ailauncher.domain.model.MotionLevel
+import com.ailauncher.domain.model.MotionPlan
 import com.ailauncher.domain.model.ThemeLook
 import com.ailauncher.domain.model.TypeStyle
+import kotlin.math.roundToInt
 
 /*
  * THEME_STUDIO (1.18): the design tokens. Screens take spacing, corners, motion and card treatment
@@ -85,41 +88,66 @@ data class Radii(
     }
 }
 
-/** Durations and curves for each [MotionLevel]; Minimal is instant. */
+/**
+ * Durations and curves for each [MotionLevel]; Minimal is instant. MOTION_ENGINE (1.26) adds
+ * Enhanced (springs with a slight settle and more depth), a [speed] factor, haptics, the app launch
+ * style, and [continuous] effects that battery saver can turn off (see MotionRules).
+ */
 @Immutable
-data class MotionTokens(val level: MotionLevel = MotionLevel.STANDARD) {
-    val short: Int get() = when (level) { MotionLevel.STANDARD -> 120; MotionLevel.REDUCED -> 90; MotionLevel.MINIMAL -> 0 }
-    val medium: Int get() = when (level) { MotionLevel.STANDARD -> 220; MotionLevel.REDUCED -> 140; MotionLevel.MINIMAL -> 0 }
-    val long: Int get() = when (level) { MotionLevel.STANDARD -> 360; MotionLevel.REDUCED -> 200; MotionLevel.MINIMAL -> 0 }
+data class MotionTokens(
+    val level: MotionLevel = MotionLevel.STANDARD,
+    /** Multiplies durations; springs slow down to match. */
+    val speed: Float = 1f,
+    /** A light tick when something opens or snaps into place. */
+    val haptics: Boolean = false,
+    /** Blur, pulsing indicators and other effects that keep drawing. */
+    val continuous: Boolean = true,
+    val launch: LaunchStyle = LaunchStyle.FROM_ICON,
+    /** Folders open out of their icon instead of as a sheet. */
+    val foldersFromIcon: Boolean = false,
+) {
+    val short: Int get() = scaled(when (level) { MotionLevel.ENHANCED, MotionLevel.STANDARD -> 120; MotionLevel.REDUCED -> 90; MotionLevel.MINIMAL -> 0 })
+    val medium: Int get() = scaled(when (level) { MotionLevel.ENHANCED, MotionLevel.STANDARD -> 220; MotionLevel.REDUCED -> 140; MotionLevel.MINIMAL -> 0 })
+    val long: Int get() = scaled(when (level) { MotionLevel.ENHANCED -> 400; MotionLevel.STANDARD -> 360; MotionLevel.REDUCED -> 200; MotionLevel.MINIMAL -> 0 })
 
-    /** Slides, scale and springs only at Standard; the other levels fade or cut. */
-    val movement: Boolean get() = level == MotionLevel.STANDARD
+    private fun scaled(millis: Int): Int = (millis * speed).roundToInt()
+
+    /** Slides, scale and springs only at Enhanced and Standard; the other levels fade or cut. */
+    val movement: Boolean get() = !level.reduced
+
+    /** How far the home screen steps back behind a screen or panel (1 = not at all). */
+    val depthScale: Float get() = when (level) { MotionLevel.ENHANCED -> 0.92f; MotionLevel.STANDARD -> HOME_SCALE; else -> 1f }
 
     fun <T> standard(): FiniteAnimationSpec<T> = if (medium == 0) snap() else tween(medium, easing = FastOutSlowInEasing)
     fun <T> quick(): FiniteAnimationSpec<T> = if (short == 0) snap() else tween(short, easing = FastOutSlowInEasing)
 
-    /** A gentle spring at Standard, a short tween otherwise (never a bounce). */
+    /** Springs slow down with [speed] the way durations stretch (stiffness goes with 1/time²). */
+    private val stiffness: Float get() = Spring.StiffnessMediumLow / (speed * speed)
+
+    /** A gentle spring at Standard (a slight settle at Enhanced), a short tween otherwise. */
     fun <T> settle(): FiniteAnimationSpec<T> = when (level) {
-        MotionLevel.STANDARD -> spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMediumLow)
+        MotionLevel.ENHANCED -> spring(dampingRatio = ENHANCED_DAMPING, stiffness = stiffness)
+        MotionLevel.STANDARD -> spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = stiffness)
         MotionLevel.REDUCED -> tween(short)
         MotionLevel.MINIMAL -> snap()
     }
 
-    // MOTION_SYSTEM (1.22): the motion language for transitions. No level bounces.
+    // MOTION_SYSTEM (1.22): the motion language for transitions. Only Enhanced settles with a slight bounce.
 
     /** Something moving or resizing into place (drawer, panels, app launch, a card opening). */
     fun <T> spatial(visibilityThreshold: T? = null): FiniteAnimationSpec<T> = when (level) {
-        MotionLevel.STANDARD -> spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMediumLow, visibilityThreshold = visibilityThreshold)
+        MotionLevel.ENHANCED -> spring(dampingRatio = ENHANCED_DAMPING, stiffness = stiffness, visibilityThreshold = visibilityThreshold)
+        MotionLevel.STANDARD -> spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = stiffness, visibilityThreshold = visibilityThreshold)
         MotionLevel.REDUCED -> tween(medium, easing = FastOutSlowInEasing)
         MotionLevel.MINIMAL -> snap()
     }
 
-    /** A loading indicator may pulse, except at Minimal, where it stays still. */
-    val pulses: Boolean get() = level != MotionLevel.MINIMAL
+    /** A loading indicator may pulse, except at Minimal and while battery saver lightens effects. */
+    val pulses: Boolean get() = level != MotionLevel.MINIMAL && continuous
 
-    /** A screen opening: from the end edge ([slide]) or fading at Standard, fading at Reduced, at once at Minimal. */
+    /** A screen opening: from the end edge ([slide]) or fading while moving, fading at Reduced, at once at Minimal. */
     fun screenEnter(slide: Boolean): EnterTransition = when (level) {
-        MotionLevel.STANDARD ->
+        MotionLevel.ENHANCED, MotionLevel.STANDARD ->
             if (slide) slideInHorizontally(spatial(IntOffset.VisibilityThreshold)) { it } + fadeIn(tween(medium)) else fadeIn(tween(medium))
         MotionLevel.REDUCED -> fadeIn(tween(short))
         MotionLevel.MINIMAL -> EnterTransition.None
@@ -127,7 +155,7 @@ data class MotionTokens(val level: MotionLevel = MotionLevel.STANDARD) {
 
     /** A screen closing: back to the end edge ([slide]) or fading. */
     fun screenExit(slide: Boolean): ExitTransition = when (level) {
-        MotionLevel.STANDARD ->
+        MotionLevel.ENHANCED, MotionLevel.STANDARD ->
             if (slide) slideOutHorizontally(spatial(IntOffset.VisibilityThreshold)) { it } + fadeOut(tween(medium)) else fadeOut(tween(short))
         MotionLevel.REDUCED -> fadeOut(tween(short))
         MotionLevel.MINIMAL -> ExitTransition.None
@@ -135,14 +163,14 @@ data class MotionTokens(val level: MotionLevel = MotionLevel.STANDARD) {
 
     /** The home screen stepping back a little while another screen opens over it. */
     fun homeExit(): ExitTransition = when (level) {
-        MotionLevel.STANDARD -> fadeOut(tween(medium)) + scaleOut(spatial(), targetScale = HOME_SCALE)
+        MotionLevel.ENHANCED, MotionLevel.STANDARD -> fadeOut(tween(medium)) + scaleOut(spatial(), targetScale = depthScale)
         MotionLevel.REDUCED -> fadeOut(tween(short))
         MotionLevel.MINIMAL -> ExitTransition.None
     }
 
     /** ... and coming forward again. */
     fun homeEnter(): EnterTransition = when (level) {
-        MotionLevel.STANDARD -> fadeIn(tween(medium)) + scaleIn(spatial(), initialScale = HOME_SCALE)
+        MotionLevel.ENHANCED, MotionLevel.STANDARD -> fadeIn(tween(medium)) + scaleIn(spatial(), initialScale = depthScale)
         MotionLevel.REDUCED -> fadeIn(tween(short))
         MotionLevel.MINIMAL -> EnterTransition.None
     }
@@ -152,15 +180,15 @@ data class MotionTokens(val level: MotionLevel = MotionLevel.STANDARD) {
 
     fun exitFade(): ExitTransition = if (level == MotionLevel.MINIMAL) ExitTransition.None else fadeOut(tween(short))
 
-    /** A panel unfolding (a card's details, a menu): it grows at Standard, fades at Reduced. */
+    /** A panel unfolding (a card's details, a menu): it grows while moving, fades at Reduced. */
     fun unfold(): EnterTransition = when (level) {
-        MotionLevel.STANDARD -> fadeIn(tween(short)) + expandVertically(spatial(IntSize.VisibilityThreshold))
+        MotionLevel.ENHANCED, MotionLevel.STANDARD -> fadeIn(tween(short)) + expandVertically(spatial(IntSize.VisibilityThreshold))
         MotionLevel.REDUCED -> fadeIn(tween(short))
         MotionLevel.MINIMAL -> EnterTransition.None
     }
 
     fun fold(): ExitTransition = when (level) {
-        MotionLevel.STANDARD -> fadeOut(tween(short)) + shrinkVertically(spatial(IntSize.VisibilityThreshold))
+        MotionLevel.ENHANCED, MotionLevel.STANDARD -> fadeOut(tween(short)) + shrinkVertically(spatial(IntSize.VisibilityThreshold))
         MotionLevel.REDUCED -> fadeOut(tween(short))
         MotionLevel.MINIMAL -> ExitTransition.None
     }
@@ -168,8 +196,14 @@ data class MotionTokens(val level: MotionLevel = MotionLevel.STANDARD) {
     /** A card or list changing size. */
     fun resize(): FiniteAnimationSpec<IntSize> = spatial(IntSize.VisibilityThreshold)
 
-    private companion object {
-        const val HOME_SCALE = 0.96f
+    companion object {
+        private const val HOME_SCALE = 0.96f
+
+        /** Enhanced springs settle with one small overshoot. */
+        const val ENHANCED_DAMPING = 0.8f
+
+        fun of(plan: MotionPlan): MotionTokens =
+            MotionTokens(plan.level, plan.speed, plan.haptics, plan.continuousEffects, plan.launch, plan.foldersFromIcon)
     }
 }
 
@@ -195,10 +229,12 @@ data class DesignTokens(
     val hairline: Dp = 1.dp,
 ) {
     companion object {
-        fun of(look: ThemeLook, motion: MotionLevel): DesignTokens = DesignTokens(
+        fun of(look: ThemeLook, motion: MotionLevel): DesignTokens = of(look, MotionTokens(motion))
+
+        fun of(look: ThemeLook, motion: MotionTokens): DesignTokens = DesignTokens(
             spacing = Spacing.scaled(look.density.scale),
             radii = Radii.scaled(look.corners.scale),
-            motion = MotionTokens(motion),
+            motion = motion,
             cards = look.cards,
             type = look.type,
             density = look.density,
