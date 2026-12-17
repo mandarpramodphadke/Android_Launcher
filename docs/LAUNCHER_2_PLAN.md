@@ -1,0 +1,85 @@
+# AI Launcher 2.0, second brief (December 2026): audit and plan
+
+The owner's second "AI Launcher 2.0" brief asks for an action-first assistant, an AI Command
+Center, new themes and textures, a motion engine, Clock, Battery and Lock Screen studios, a
+Personalization Studio and a final quality pass. Much of it already exists from the first 2.0
+brief (1.9 to 1.22, see [OVERHAUL_PROGRESS.md](OVERHAUL_PROGRESS.md)). This page records what is
+there, what is missing, what Android doesn't allow, and the order of work. Everything new goes to
+the full app first, behind a flag, as before.
+
+## 1. Baseline (1.23.0)
+
+| | |
+|---|---|
+| Stack | Kotlin, Jetpack Compose (Material 3), Hilt, Room (database version 10), DataStore, WorkManager, llama.cpp through JNI (Qwen3, CPU or Vulkan) |
+| SDK | minSdk 29, targetSdk 36, compileSdk 37 |
+| Layers | `domain/` pure Kotlin (no `android.*`), `data/` Android, `presentation/` Compose |
+| Flavors | `full` (`com.ailauncher`) and `play` (`io.github.mandarpramodphadke.aura`); 36 feature flags, none graduated yet |
+| Tests | 489 JVM tests per flavor, screenshot suite, lint clean apart from `OldTargetApi` |
+| Privacy | no accounts, analytics, crash reporting or ads; no cloud AI; data out of Android's cloud backup; release builds fail on tracking libraries |
+
+## 2. The brief against the code
+
+**Keep** means it exists and is kept as it is; **extend** means it exists and the brief adds to it;
+**new** means it doesn't exist yet.
+
+| Brief | Status | What exists | What the brief adds |
+|---|---|---|---|
+| 2.1 Three layers | keep, extend | Deterministic `QuickCommandParser` before the model; typo-tolerant `FuzzyMatcher`; on-device Qwen3 only when needed; no cloud | Layer 2 as its own step: an app resolver that explains its ranking |
+| 2.2 Pipeline | extend | `ChatAgent`: quick command or model, `ToolRouter` validation, confirmation cards, `ActionExecutor`, result verification and structured errors (1.12) | A `CommandPlanner` (several steps in one request) and an action registry with each action's rules |
+| 2.3 Language and discovery | extend | Typos, aliases, Unicode names, "Did you mean" when unsure | Multi-step requests ("find Spotify, add it to favourites and put it in my Music folder"), "it" follow-ups, launcher actions by voice or text (favourites, folders, accent, theme, drawer, icons, names), ranking by match first, then favourites, recency and frequency, with the reasons shown |
+| 2.4 Context and memory | keep | Memory with view, edit, delete, export, import and an off switch (1.12); context from time, routine, calendar and usage (1.13, 1.16, 1.21) with their own switches and permissions | Recent searches already optional (1.13). Nothing new |
+| 2.5 Action registry | extend | Confirmation for changes, verification, timeouts, de-duplication (1.12); Settings panels for Wi-Fi, Bluetooth and others | One registry naming parameters, confirmation, success check and failure for every action, the new launcher actions included |
+| 3 Command Center | new | Quick controls panel (1.15), command bar, dock, gestures | One panel by gesture: command bar, favourite and recent apps, clock, battery, Settings shortcuts and the launcher's editors, drag down to close |
+| 4.1 Colours and themes | extend | 14 themes, theme editor with presets, accents, background, card, corner, type and density choices (1.18); wallpaper colours (Material You, Liquid Glass) | Seven presets (Midnight Neon, Aurora, Solar Pop, Cyber Violet, Frosted Glass, Creative Minimal, Fresh Mint), named accent swatches, gradient strength, contrast |
+| 4.2 Textures | new | None | Eleven textures (grain, noise, frosted, mesh, grid, dots, paper, brushed metal, fabric, carbon, waves) with opacity, scale and tint, drawn from small cached tiles |
+| 4.3 Home, drawer, studio | extend | Grid, rows, icon size and shape, labels, dock styles, home layouts and parts (1.8, 1.15, 1.19); six drawer styles (1.19, 1.22); profiles (1.14) | Favourites-first, recent and search-first drawer modes; page scroll effects; a Personalization Studio hub with undo and reset |
+| 5 Motion | extend | Standard, Reduced and Minimal levels applied everywhere, Android's Remove animations followed (1.18, 1.22); clip-reveal app launch; finger-following drawer and panels; predictive back switched on | An Enhanced level; app launch styles (zoom, fade, slide up, from the icon, subtle, none); folders that open from their icon; effects paused in battery saver |
+| 6.1 Clock Studio | extend | Classic, Stacked, Analog, Words and Slim faces, six fonts, battery under the clock (1.7); Clock widget (1.20) | Flip clock and more digital and analog faces; seconds, alignment, size, accent, background, shadow and a second time zone; live preview |
+| 6.2 Battery Studio | extend | Battery widget and readings (1.10, 1.20) | Ring, bar, vertical, minimal and compact styles, thresholds, thickness, colours, a charging pulse |
+| 6.3 Lock Screen Studio | new | "Choose wallpaper" opens Android's picker | Pick a picture, position it, add a tint or texture, preview with the clock and notification areas, apply to home, lock or both |
+| 6.4 Widget library | keep | Clock, Battery, Ask AI, Up next, to-do, routine, system and AI widgets with an editor (1.16 to 1.20); Android widgets | Nothing new beyond the studios' styles |
+| 7 Privacy, export | keep, extend | JSON, XML and Markdown profiles, encrypted backups, no network use beyond the three listed in CLAUDE.md | New settings added to profiles |
+| 7 Performance | extend | Compose stability work, bounded caches, motion levels (1.22) | A low-power visual mode, textures and effects off in battery saver |
+
+## 3. What Android doesn't allow
+
+- **The lock screen itself.** An app can set the lock-screen *wallpaper* (WallpaperManager,
+  `FLAG_LOCK`) but can't draw a clock, widgets or anything else on the system lock screen. The
+  studio edits the wallpaper and previews where the phone's own clock and notifications will sit.
+  The launcher never imitates a lock screen and never touches PIN, pattern, password,
+  fingerprint or emergency calls.
+- **The status bar** can't be changed, battery icon included.
+- **Wi-Fi and Bluetooth** can't be switched by apps since Android 10; the launcher opens their
+  Settings panels (as it does today).
+- **App launch animations.** Android 12 and later animate a launch from the icon with their own
+  launcher transition, which only system launchers can drive. The launcher asks for its chosen
+  style through `ActivityOptions`; some phones use their own animation regardless.
+- **Overlays.** The Command Center lives in the launcher's own window. No "display over other
+  apps" permission and no accessibility service.
+- **Battery health and charge cycles** are shown only where Android reports them (cycle count from
+  Android 14); nothing is estimated.
+
+## 4. Conflicts with earlier decisions
+
+- **Glow.** "Midnight Neon: subtle glow" meets the owner's 1.23 request to remove glowing text,
+  because it was unreadable. Glow is used only on outlines and surfaces, never on text.
+- **Two columns in the app drawer.** The brief's example asks for two; the drawer allows 3 to 6.
+  1.24 allows 2 for the grid styles.
+
+## 5. Plan
+
+One version per phase, each tested, with screenshots and a signed full APK, then committed.
+
+| Phase | Version | Flag(s) | Content |
+|---|---|---|---|
+| 1 | (this page) | none | Audit and plan |
+| 2 | 1.24 | `AI_ACTIONS` | Command planner, app resolver with reasons, action registry, launcher actions, follow-ups, two-column drawer |
+| 3 | 1.25 | `THEME_PRESETS_2`, `TEXTURES` | Seven presets, accent swatches, gradient strength, contrast, textures |
+| 4 | 1.26 | `COMMAND_CENTER`, `LAUNCH_STYLES` | Command Center, app launch styles, folders from the icon, Enhanced motion, battery saver |
+| 5 | 1.27 | `CLOCK_STUDIO`, `BATTERY_STUDIO` | Clock and Battery studios |
+| 6 | 1.28 | `WALLPAPER_STUDIO` | Wallpaper and lock-screen wallpaper editor (`SET_WALLPAPER` in the full manifest only) |
+| 7 | 1.29 | `PERSONALIZATION_STUDIO` | The hub, undo and reset, profiles carrying the new settings |
+| 8 | 1.30 | none | Low-power visual mode, performance, accessibility, compatibility, release checks |
+
+Each phase ends with a short report in the README's "What's new" and "Verification performed".
