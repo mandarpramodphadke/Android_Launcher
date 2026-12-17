@@ -12,6 +12,9 @@ object FuzzyMatcher {
 
     const val NO_MATCH = 0
 
+    /** The exact name (after [normalize]). */
+    const val EXACT = 1000
+
     /** Minimum score for `launch_app` to act without asking the user to pick. */
     const val CONFIDENT_MATCH = 600
 
@@ -30,7 +33,7 @@ object FuzzyMatcher {
     /** Scores a normalized [query] against a normalized [candidate]. */
     fun score(query: String, candidate: String): Int {
         if (query.isEmpty() || candidate.isEmpty()) return NO_MATCH
-        if (candidate == query) return 1000
+        if (candidate == query) return EXACT
         if (candidate.startsWith(query)) return 900 - (candidate.length - query.length).coerceAtMost(100)
 
         val words = candidate.split(' ')

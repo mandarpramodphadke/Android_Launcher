@@ -165,6 +165,11 @@ data class AssistantFeatures(
      * timeline, work-mode and device cards, and regenerating the last answer.
      */
     val dailyAssistant: Boolean = false,
+    /**
+     * AI_ACTIONS (1.24): launcher actions in chat (find an app, favourites, folders, looks, Android
+     * settings screens), several steps in one request, and "it" for the app just mentioned.
+     */
+    val actions: Boolean = false,
 )
 
 /** When the assistant reads its replies aloud (SPOKEN_REPLIES). */

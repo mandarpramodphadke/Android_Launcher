@@ -72,6 +72,17 @@ class ToolRouter(private val now: () -> ZonedDateTime = { ZonedDateTime.now() })
             // DAILY_ASSISTANT: quick commands; routed so a confirmed or replayed call runs the same way.
             ToolNames.PLAN_NEXT_STEP, "next_step", "what_next" -> valid(ToolCommand.PlanNextStep)
             ToolNames.PREPARE_WORK_MODE, "work_mode", "start_work_mode" -> valid(ToolCommand.PrepareWorkMode)
+            // AI_ACTIONS: quick commands and plans; routed so a confirmed or replayed call runs the same way.
+            ToolNames.FIND_APP -> valid(ToolCommand.FindApp(requireText(call.arguments, "query")))
+            ToolNames.PIN_APP -> valid(ToolCommand.PinApp(requireText(call.arguments, "appName"), call.arguments.firstString("pin")?.lowercase(Locale.ROOT) != "false"))
+            ToolNames.ADD_APP_TO_FOLDER ->
+                valid(ToolCommand.AddAppToFolder(requireText(call.arguments, "appName"), requireText(call.arguments, "folderName")))
+            ToolNames.CHANGE_LOOK -> valid(changeLook(call.arguments))
+            ToolNames.OPEN_SETTINGS_SCREEN -> valid(
+                ToolCommand.OpenSettingsScreen(
+                    SettingsScreen.fromWire(call.arguments.firstString("screen")) ?: throw IllegalArgumentException("Unknown settings screen"),
+                ),
+            )
             ToolNames.MANAGE_MEMORY, "memory", "remember", "save_memory", "add_memory", "list_memories", "recall", "forget", "forget_memory", "delete_memory" ->
                 memory(call.arguments, call.name)
             ToolNames.LIST_UNUSED_APPS, "unused_apps", "list_inactive_apps", "find_unused_apps", "get_unused_apps" ->
@@ -95,6 +106,15 @@ class ToolRouter(private val now: () -> ZonedDateTime = { ZonedDateTime.now() })
     }
 
     // ---------------------------------------------------------------------------------------- //
+
+    private fun requireText(args: JsonObject, key: String): String =
+        args.firstString(key)?.trim()?.takeIf { it.isNotEmpty() } ?: throw IllegalArgumentException("Missing $key")
+
+    /** AI_ACTIONS: the option and a value made canonical, or the reason it can't be used. */
+    private fun changeLook(args: JsonObject): ToolCommand.ChangeLook {
+        val option = LookOption.fromWire(args.firstString("option")) ?: throw IllegalArgumentException("Unknown look option")
+        return ToolCommand.ChangeLook(option, LookValues.normalize(option, requireText(args, "value")))
+    }
 
     /** manage_memory, or an alias whose name says the action ("forget", "list_memories"). */
     private fun memory(args: JsonObject, name: String): ToolRouting {
@@ -504,6 +524,11 @@ class ToolRouter(private val now: () -> ZonedDateTime = { ZonedDateTime.now() })
         is ToolCommand.ManageTodo -> todoSummary(command)
         is ToolCommand.ManagePlanner -> plannerSummary(command)
         is ToolCommand.SummarizeNotifications -> command.appName?.let { "Read notifications from $it" } ?: "Read today's notifications"
+        is ToolCommand.FindApp -> "Find ${command.query}"
+        is ToolCommand.PinApp -> if (command.pin) "Add ${command.appName} to favourites" else "Remove ${command.appName} from favourites"
+        is ToolCommand.AddAppToFolder -> "Put ${command.appName} in the ${command.folderName} folder"
+        is ToolCommand.ChangeLook -> LookValues.describe(command.option, command.value)
+        is ToolCommand.OpenSettingsScreen -> "Open ${command.screen.label} settings"
         is ToolCommand.ContactAction -> listOfNotNull(
             "${command.action.verb} ${command.contactName}",
             command.message?.let { "\u201c${it.take(60)}${if (it.length > 60) "…" else ""}\u201d" },
@@ -578,6 +603,20 @@ class ToolRouter(private val now: () -> ZonedDateTime = { ZonedDateTime.now() })
                 put("contactName", command.contactName)
                 command.message?.let { put("message", it) }
             }
+            is ToolCommand.FindApp -> put("query", command.query)
+            is ToolCommand.PinApp -> {
+                put("appName", command.appName)
+                put("pin", command.pin)
+            }
+            is ToolCommand.AddAppToFolder -> {
+                put("appName", command.appName)
+                put("folderName", command.folderName)
+            }
+            is ToolCommand.ChangeLook -> {
+                put("option", command.option.wireName)
+                put("value", command.value)
+            }
+            is ToolCommand.OpenSettingsScreen -> put("screen", command.screen.wireName)
         }
     }
 

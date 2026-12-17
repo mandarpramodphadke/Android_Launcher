@@ -224,6 +224,7 @@ import com.ailauncher.presentation.theme.AiLauncherTheme
 import com.ailauncher.presentation.theme.LocalLauncherStyle
 import com.ailauncher.presentation.theme.WallpaperTint
 import com.google.common.truth.Truth.assertWithMessage
+import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.add
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
@@ -647,6 +648,9 @@ class ThemeScreenshotTest {
                 add(Shot("dashboard-thermal-hot-insights-amoled") {
                     Dashboard(settings(AppTheme.AMOLED), DashboardPage.THERMAL, live = SystemFixture.hotLive)
                 })
+            }
+            if (BuildConfig.AI_ACTIONS) {
+                add(Shot("chat-action-plan-material-you-dark") { Chat(settings(AppTheme.MATERIAL_YOU, ThemeMode.DARK), ActionPlanConversation) })
             }
             if (BuildConfig.DAILY_ASSISTANT) {
                 add(Shot("chat-daily-next-step-material-you") { Chat(settings(AppTheme.MATERIAL_YOU, ThemeMode.DARK), DailyAssistantFixture.nextStep) })
@@ -1500,6 +1504,55 @@ class ThemeScreenshotTest {
                     ),
                 ),
                 tps = 11.4f,
+            ),
+        )
+
+        private fun step(id: String, name: String, summary: String, result: String, display: JsonObject? = null) = ToolInvocation(
+            id = id,
+            name = name,
+            arguments = buildJsonObject { },
+            status = ToolStatus.SUCCEEDED,
+            summary = summary,
+            resultMessage = result,
+            displayData = display,
+        )
+
+        private fun undo(request: String) = buildJsonObject {
+            put("kind", "undo")
+            put("undo", request)
+        }
+
+        /** AI_ACTIONS (1.24): two requests of several steps, answered on the phone. */
+        val ActionPlanConversation = listOf(
+            message(1, ChatRole.USER, "Find Spotify, add it to favorites, and put it in my Music folder"),
+            message(
+                2,
+                ChatRole.ASSISTANT,
+                "Done: all 3 steps.",
+                listOf(
+                    step(
+                        "p1", ToolNames.FIND_APP, "Find Spotify", "Best match: Spotify, and 1 more",
+                        buildJsonObject {
+                            put("kind", "app_matches")
+                            putJsonArray("apps") {
+                                add(buildJsonObject { put("componentKey", "com.spotify.music/.Main"); put("packageName", "com.spotify.music"); put("label", "Spotify"); put("reasons", "exact name · opened 42 times · used today") })
+                                add(buildJsonObject { put("componentKey", "com.spotify.lite/.Main"); put("packageName", "com.spotify.lite"); put("label", "Spotify Lite"); put("reasons", "name starts with it") })
+                            }
+                        },
+                    ),
+                    step("p2", ToolNames.PIN_APP, "Add Spotify to favourites", "Added Spotify to your favourites (the dock).", undo("remove Spotify from favourites")),
+                    step("p3", ToolNames.ADD_APP_TO_FOLDER, "Put Spotify in the Music folder", "Made a Music folder with Spotify in it. It's in the drawer's Folders tab."),
+                ),
+            ),
+            message(3, ChatRole.USER, "Change accent color to blue and switch drawer to 2 columns"),
+            message(
+                4,
+                ChatRole.ASSISTANT,
+                "Done: both steps.",
+                listOf(
+                    step("p4", ToolNames.CHANGE_LOOK, "Accent colour: Electric Blue", "The accent colour is now Electric Blue.", undo("reset the accent colour")),
+                    step("p5", ToolNames.CHANGE_LOOK, "App drawer: 2 columns", "The app drawer now has 2 columns.", undo("set the drawer to 4 columns")),
+                ),
             ),
         )
 

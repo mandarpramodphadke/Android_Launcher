@@ -83,3 +83,14 @@ One version per phase, each tested, with screenshots and a signed full APK, then
 | 8 | 1.30 | none | Low-power visual mode, performance, accessibility, compatibility, release checks |
 
 Each phase ends with a short report in the README's "What's new" and "Verification performed".
+
+### Progress
+
+- Phase 1 (audit and plan): done, this page.
+- Phase 2 (1.24, `AI_ACTIONS`): done. `CommandPlanner` (clauses, "it", at most five steps, free
+  text only last), `LauncherActionParser`, `AppResolver` (words first, use breaks ties, reasons,
+  "which one?"), `ActionRegistry` (one spec per tool; decides what runs at once), `LookChanges`
+  (checked, with an Undo request), `LauncherActionExecutor` (dock, folders, looks, Android settings
+  screens). The drawer allows 2 columns. Not done from the brief's phase 2: a separate "local
+  intelligence" layer that learns from use (the ranking uses the existing launch counts) and
+  memory controls beyond 1.12's (they already cover view, edit, expiry and export).

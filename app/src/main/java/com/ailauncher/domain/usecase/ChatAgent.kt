@@ -4,9 +4,10 @@ import com.ailauncher.di.ApplicationScope
 import com.ailauncher.domain.action.ActionExecutor
 import com.ailauncher.domain.action.ActionResult
 import com.ailauncher.domain.action.ToolChecks
+import com.ailauncher.domain.ai.ActionRegistry
+import com.ailauncher.domain.ai.CommandPlanner
 import com.ailauncher.domain.ai.DeviceSetting
 import com.ailauncher.domain.ai.LlmEngine
-import com.ailauncher.domain.ai.MemoryAction
 import com.ailauncher.domain.ai.ModelOutputParser
 import com.ailauncher.domain.ai.ModelProfiles
 import com.ailauncher.domain.ai.ParsedOutput
@@ -44,10 +45,13 @@ import com.ailauncher.domain.model.SpokenReplies
 import com.ailauncher.domain.model.StopReason
 import com.ailauncher.domain.model.ToolInvocation
 import com.ailauncher.domain.model.ToolStatus
+import com.ailauncher.domain.repository.AppRepository
 import com.ailauncher.domain.repository.ChatRepository
 import com.ailauncher.domain.repository.FolderRepository
 import com.ailauncher.domain.repository.MemoryRepository
 import com.ailauncher.domain.repository.SettingsRepository
+import com.ailauncher.domain.search.AppResolver
+import com.ailauncher.domain.search.FuzzyMatcher
 import com.ailauncher.domain.speech.SpeechOutput
 import com.ailauncher.domain.speech.SpeechText
 import kotlinx.coroutines.CancellationException
@@ -81,6 +85,7 @@ import javax.inject.Singleton
  *
  * ```
  * user text ──► QuickCommandParser ──match──► tool card (no LLM)
+ *     │          (AI_ACTIONS: CommandPlanner ──steps──► one card per step, run in order)
  *     │
  *     └─► Qwen3 (ChatML + tools) ──stream──► ModelOutputParser ──► answer / thinking / <tool_call>
  *                                                                    │
@@ -104,6 +109,8 @@ class ChatAgent @Inject constructor(
     private val memoryRepository: MemoryRepository? = null,
     /** SPOKEN_REPLIES; null in tests that don't need it. */
     private val speech: SpeechOutput? = null,
+    /** AI_ACTIONS: the installed apps, for "find Spotify"; null in tests that don't need it. */
+    private val appRepository: AppRepository? = null,
 ) {
     /** In-memory view of the reply being streamed; persisted to Room once complete. */
     data class StreamingReply(val messageId: Long, val output: ParsedOutput)
@@ -115,6 +122,13 @@ class ChatAgent @Inject constructor(
         troubleshooting = features.aiCore,
         dailyAssistant = features.dailyAssistant,
     )
+
+    /** AI_ACTIONS: requests the phone plans into steps itself. */
+    private val planner = CommandPlanner(quickCommands)
+
+    /** AI_ACTIONS: the app the conversation last named, for "open it" in the next message. */
+    @Volatile
+    private var lastApp: String? = null
 
     /** Memory switched on in this build and in Settings; then [memories] is what the model sees. */
     @Volatile
@@ -190,8 +204,12 @@ class ChatAgent @Inject constructor(
                 try {
                     chatRepository.insert(newMessage(conversationId, ChatRole.USER, trimmed, mode))
                     // With memory switched off in Settings, "remember …" goes to the model like any other text.
-                    val quick = quickCommands.parse(trimmed)?.takeUnless { it is ToolCommand.ManageMemory && !memoryOn }
-                    if (quick != null) handleQuickCommand(conversationId, quick, mode) else runAgentLoop(conversationId, mode)
+                    val steps = quickSteps(trimmed)?.takeUnless { list -> list.any { it is ToolCommand.ManageMemory && !memoryOn } }
+                    when {
+                        steps == null -> runAgentLoop(conversationId, mode)
+                        steps.size == 1 -> handleQuickCommand(conversationId, steps.single(), mode)
+                        else -> handlePlan(conversationId, steps, mode)
+                    }
                     if (features.spokenReplies) readAloud(conversationId, spoken)
                 } finally {
                     _streaming.value = null
@@ -261,10 +279,65 @@ class ChatAgent @Inject constructor(
 
     fun clearConversation(conversationId: String = ChatRepository.DEFAULT_CONVERSATION) {
         stop()
+        lastApp = null
         scope.launch { mutex.withLock { chatRepository.clear(conversationId) } }
     }
 
     // ------------------------------------------------------------------------------------------ //
+
+    /** The steps the phone runs itself for [text], or null for the model. */
+    private suspend fun quickSteps(text: String): List<ToolCommand>? {
+        if (!features.actions) return quickCommands.parse(text)?.let(::listOf)
+        val apps = appRepository?.apps?.first().orEmpty()
+        val now = System.currentTimeMillis()
+        val context = CommandPlanner.Context(lastApp) { words ->
+            AppResolver.rank(words, apps, now, limit = 1).firstOrNull()?.let { it.textScore >= FuzzyMatcher.CONFIDENT_MATCH } == true
+        }
+        return planner.plan(text, context)
+    }
+
+    /**
+     * AI_ACTIONS: several steps in one reply, one card each, run in order. A step that fails stops
+     * the rest (they are marked skipped). When any step asks first, every step that changes
+     * something asks, so nothing runs ahead of a step that is still waiting.
+     */
+    private suspend fun handlePlan(conversationId: String, steps: List<ToolCommand>, mode: InferenceMode) {
+        val settings = settingsRepository.launcherSettings.first()
+        val drafted = steps.map { invocationFor(it, toolRouter.canonicalArguments(it), toolRouter.summarize(it), settings) }
+        val asks = drafted.any { it.status == ToolStatus.AWAITING_CONFIRMATION }
+        val invocations = drafted.mapIndexed { index, invocation ->
+            if (asks && !steps[index].isReadOnly) invocation.copy(status = ToolStatus.AWAITING_CONFIRMATION) else invocation
+        }
+        val id = chatRepository.insert(newMessage(conversationId, ChatRole.ASSISTANT, "", mode).copy(toolCalls = invocations))
+        var failedStep: Int? = null
+        var done = 0
+        for ((index, invocation) in invocations.withIndex()) {
+            if (invocation.status != ToolStatus.RUNNING) continue
+            if (failedStep != null) {
+                chatRepository.updateToolInvocation(
+                    id,
+                    invocation.copy(status = ToolStatus.CANCELLED, resultMessage = "Skipped, because step ${failedStep + 1} didn't work"),
+                )
+                continue
+            }
+            if (runInvocation(id, invocation).status == ToolStatus.SUCCEEDED) done++ else failedStep = index
+        }
+        val summary = when {
+            failedStep != null -> "Step ${failedStep + 1} of ${steps.size} didn't work, so I stopped there."
+            asks -> "Tap Confirm on each waiting step to go ahead."
+            steps.size == 2 -> "Done: both steps."
+            else -> "Done: all ${steps.size} steps."
+        }
+        chatRepository.message(id)?.let { chatRepository.update(it.copy(content = summary)) }
+    }
+
+    /** AI_ACTIONS: remembers the app a step named, so "open it" works in the next message. */
+    private fun rememberApp(done: ToolInvocation) {
+        if (!features.actions || done.status != ToolStatus.SUCCEEDED) return
+        val shown = (done.resultData?.get("app") as? JsonPrimitive)?.contentOrNull
+        val command = (toolRouter.route(RawToolCall(done.name, done.resolved ?: done.arguments)) as? ToolRouting.Valid)?.command ?: return
+        (shown ?: CommandPlanner.appOf(command))?.let { lastApp = it }
+    }
 
     private suspend fun handleQuickCommand(conversationId: String, command: ToolCommand, mode: InferenceMode) {
         val settings = settingsRepository.launcherSettings.first()
@@ -306,7 +379,8 @@ class ChatAgent @Inject constructor(
         if (replies.isEmpty() || replies.last().content.isBlank()) return false
         if (replies.any { it.status == MessageStatus.STREAMING }) return false
         // Quick commands are answered on the phone, not by the model: nothing to write again.
-        if (quickCommands.parse(history[lastUser].content) != null) return false
+        val request = history[lastUser].content
+        if (if (features.actions) planner.understands(request) else quickCommands.parse(request) != null) return false
         return replies.flatMap { it.toolCalls }.none { call ->
             val command = (toolRouter.route(RawToolCall(call.name, call.resolved ?: call.arguments)) as? ToolRouting.Valid)?.command
             call.status == ToolStatus.SUCCEEDED && command?.isReadOnly != true
@@ -517,6 +591,9 @@ class ChatAgent @Inject constructor(
         // The troubleshooting tools exist only where AI_CORE is on, even if the model names one.
         routing is ToolRouting.Valid && routing.command.isTroubleshooting && !features.aiCore ->
             ToolRouting.Invalid(routing.command.toolName, "This version doesn't have that tool", unknownTool = true)
+        // Likewise the launcher actions, which exist only where AI_ACTIONS is on.
+        routing is ToolRouting.Valid && routing.command.isLauncherAction && !features.actions ->
+            ToolRouting.Invalid(routing.command.toolName, "This version doesn't have that tool", unknownTool = true)
         else -> routing
     }
 
@@ -540,6 +617,7 @@ class ChatAgent @Inject constructor(
             displayData = result.display,
         )
         chatRepository.updateToolInvocation(messageId, done)
+        rememberApp(done)
         return done
     }
 
@@ -550,10 +628,8 @@ class ChatAgent @Inject constructor(
         settings: LauncherSettings,
         resolved: JsonObject = toolRouter.canonicalArguments(command),
     ): ToolInvocation {
-        val autoRun = command.isReadOnly ||
-            (command is ToolCommand.LaunchApp && settings.autoConfirmAppLaunch) ||
-            // Saving a memory is what the user just asked for, shown on the card and easy to undo.
-            (command is ToolCommand.ManageMemory && command.action == MemoryAction.SAVE)
+        // Reading tools, saving a memory, opening an app when allowed and the launcher actions run at once.
+        val autoRun = ActionRegistry.autoRuns(command, settings.autoConfirmAppLaunch)
         return ToolInvocation(
             id = newId(),
             name = command.toolName,

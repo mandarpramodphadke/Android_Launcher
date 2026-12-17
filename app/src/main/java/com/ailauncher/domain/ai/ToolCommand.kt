@@ -24,7 +24,15 @@ sealed interface ToolCommand {
      * DAILY_ASSISTANT: the card already answers ("what should I do next?", "prepare work mode"),
      * worked out on the phone, so the model isn't woken to explain it.
      */
-    val answersItself: Boolean get() = this == PlanNextStep || this == PrepareWorkMode
+    val answersItself: Boolean get() = this == PlanNextStep || this == PrepareWorkMode || this is FindApp
+
+    /**
+     * AI_ACTIONS (1.24): launcher actions the phone plans and runs itself ("add Spotify to my
+     * favourites", "switch the drawer to 2 columns"). Quick commands only: they are not declared to
+     * the model, so its prompt and KV cache are unchanged.
+     */
+    val isLauncherAction: Boolean
+        get() = this is FindApp || this is PinApp || this is AddAppToFolder || this is ChangeLook || this is OpenSettingsScreen
 
     data class SetAlarm(
         val hour: Int,
@@ -172,6 +180,77 @@ sealed interface ToolCommand {
     data class ContactAction(val action: ContactActionType, val contactName: String, val message: String?) : ToolCommand {
         override val toolName get() = ToolNames.CONTACT_ACTION
     }
+
+    /** AI_ACTIONS: the installed apps that best match [query], each with why it matched. */
+    data class FindApp(val query: String) : ToolCommand {
+        override val toolName get() = ToolNames.FIND_APP
+        override val isReadOnly get() = true
+    }
+
+    /** AI_ACTIONS: adds an app to the favourites row (the dock), or with [pin] false takes it off. */
+    data class PinApp(val appName: String, val pin: Boolean = true) : ToolCommand {
+        override val toolName get() = ToolNames.PIN_APP
+    }
+
+    /** AI_ACTIONS: puts an app in a folder, making the folder if there is none of that name. */
+    data class AddAppToFolder(val appName: String, val folderName: String) : ToolCommand {
+        override val toolName get() = ToolNames.ADD_APP_TO_FOLDER
+    }
+
+    /** AI_ACTIONS: one look setting; [value] is canonical ([LookValues.normalize]). */
+    data class ChangeLook(val option: LookOption, val value: String) : ToolCommand {
+        override val toolName get() = ToolNames.CHANGE_LOOK
+    }
+
+    /** AI_ACTIONS: opens one of Android's own settings screens (what the launcher may not change itself). */
+    data class OpenSettingsScreen(val screen: SettingsScreen) : ToolCommand {
+        override val toolName get() = ToolNames.OPEN_SETTINGS_SCREEN
+    }
+}
+
+/** AI_ACTIONS: the look settings the assistant can change. */
+enum class LookOption(val wireName: String, val label: String) {
+    ACCENT("accent", "accent colour"),
+    THEME("theme", "theme"),
+    THEME_MODE("theme_mode", "light or dark"),
+    DRAWER_COLUMNS("drawer_columns", "drawer columns"),
+    DRAWER_STYLE("drawer_style", "drawer style"),
+    HOME_COLUMNS("home_columns", "home screen columns"),
+    ICON_SIZE("icon_size", "icon size"),
+    APP_NAMES("app_names", "app names on the home screen"),
+    ;
+
+    companion object {
+        fun fromWire(value: String?): LookOption? = entries.firstOrNull { it.wireName == value?.trim()?.lowercase() }
+    }
+}
+
+/** AI_ACTIONS: Android settings screens the assistant can open (public intents, no permission). */
+enum class SettingsScreen(val wireName: String, val label: String) {
+    WIFI("wifi", "Wi-Fi"),
+    BLUETOOTH("bluetooth", "Bluetooth"),
+    DISPLAY("display", "Display"),
+    BATTERY("battery", "Battery"),
+    SOUND("sound", "Sound"),
+    WALLPAPER("wallpaper", "Wallpaper"),
+    APPS("apps", "Apps"),
+    STORAGE("storage", "Storage"),
+    LOCATION("location", "Location"),
+    ACCESSIBILITY("accessibility", "Accessibility"),
+    DATE_TIME("date_time", "Date and time"),
+    LANGUAGE("language", "Language"),
+    SECURITY("security", "Security"),
+    PRIVACY("privacy", "Privacy"),
+    AIRPLANE("airplane", "Airplane mode"),
+    NFC("nfc", "NFC"),
+    DEFAULT_APPS("default_apps", "Default apps"),
+    ABOUT("about", "About phone"),
+    DEVELOPER("developer", "Developer options"),
+    ;
+
+    companion object {
+        fun fromWire(value: String?): SettingsScreen? = entries.firstOrNull { it.wireName == value?.trim()?.lowercase() }
+    }
 }
 
 enum class TodoAction(val wireName: String) {
@@ -270,6 +349,13 @@ object ToolNames {
     const val GET_MODEL_PERFORMANCE = "get_model_performance"
     const val PLAN_NEXT_STEP = "plan_next_step"
     const val PREPARE_WORK_MODE = "prepare_work_mode"
+
+    // AI_ACTIONS (1.24): quick commands only, never declared to the model.
+    const val FIND_APP = "find_app"
+    const val PIN_APP = "pin_app"
+    const val ADD_APP_TO_FOLDER = "add_app_to_folder"
+    const val CHANGE_LOOK = "change_look"
+    const val OPEN_SETTINGS_SCREEN = "open_settings_screen"
 }
 
 /** AI_CORE: what get_system_health reads. */

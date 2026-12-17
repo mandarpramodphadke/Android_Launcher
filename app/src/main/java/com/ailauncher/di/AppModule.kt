@@ -218,6 +218,7 @@ object AppModule {
         spokenReplies = BuildConfig.SPOKEN_REPLIES,
         aiCore = BuildConfig.AI_CORE,
         dailyAssistant = BuildConfig.DAILY_ASSISTANT,
+        actions = BuildConfig.AI_ACTIONS,
     )
 }
 

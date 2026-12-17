@@ -62,8 +62,8 @@ android {
         applicationId = "com.ailauncher"
         minSdk = libs.versions.minSdk.get().toInt()
         targetSdk = libs.versions.targetSdk.get().toInt()
-        versionCode = 26
-        versionName = "1.23.0"
+        versionCode = 27
+        versionName = "1.24.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables.useSupportLibrary = true
@@ -149,6 +149,8 @@ android {
     // (status labels, trends and expandable details on the dashboard; the AI performance page).
     // 1.23: READABLE_TEXT (crisp shadows instead of glows on wallpaper text, no neon clock glow,
     // a stricter automatic text colour; the empty-page tip on a backing, with a close button).
+    // 1.24: AI_ACTIONS (launcher actions in chat: find an app, favourites, folders, looks and
+    // Android settings screens; several steps in one request; "it" for the app just mentioned).
     flavorDimensions += "distribution"
     productFlavors {
         create("full") {
@@ -190,6 +192,7 @@ android {
             buildConfigField("boolean", "MOTION_SYSTEM", "true")
             buildConfigField("boolean", "DASHBOARD_INSIGHTS", "true")
             buildConfigField("boolean", "READABLE_TEXT", "true")
+            buildConfigField("boolean", "AI_ACTIONS", "true")
         }
         create("play") {
             dimension = "distribution"
@@ -232,6 +235,7 @@ android {
             buildConfigField("boolean", "MOTION_SYSTEM", "false")
             buildConfigField("boolean", "DASHBOARD_INSIGHTS", "false")
             buildConfigField("boolean", "READABLE_TEXT", "false")
+            buildConfigField("boolean", "AI_ACTIONS", "false")
         }
     }
 

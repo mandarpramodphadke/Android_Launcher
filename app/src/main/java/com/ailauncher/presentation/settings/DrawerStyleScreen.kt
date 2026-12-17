@@ -137,8 +137,9 @@ internal fun DrawerStyleContent(settings: LauncherSettings, drawer: DrawerUiStat
                         item(key = "columns") {
                             ChoiceRow(
                                 title = "Columns",
-                                subtitle = null,
-                                options = listOf<Pair<Int?, String>>(null to "Style's (${look.style.defaultColumns})") +
+                                // The count is here, not on the chip, so 2 to 6 fit on one row.
+                                subtitle = "Auto is the style's own: ${look.style.defaultColumns} columns",
+                                options = listOf<Pair<Int?, String>>(null to "Auto") +
                                     (DrawerLook.MIN_COLUMNS..DrawerLook.MAX_COLUMNS).map { it to it.toString() },
                                 selected = look.columns,
                                 onSelect = { columns -> actions.edit { it.copy(columns = columns) } },

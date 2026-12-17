@@ -56,9 +56,16 @@ Google Play doesn't allow, such as all-files access, stay in the full version.
 | 1.21 | "What should I do next?" and "Prepare work mode" worked out on the phone; timeline, work-mode and device cards; Do Not Disturb offered as a confirm card; copy and regenerate; daily suggestions; memory provenance | `DAILY_ASSISTANT` | Full only: waiting for a phone test (the slow-phone phrases and device card need `AI_CORE`, the routine needs `DAILY_ROUTINE`) |
 | 1.22 | Settings in 14 sections with search; motion levels applied to every transition, Android's Remove animations followed live; dashboard status labels, trends, collapsible details and the AI performance page; drawer suggestion count, name weight, opacity and opening | `SETTINGS_SECTIONS`, `MOTION_SYSTEM`, `DASHBOARD_INSIGHTS` (drawer options: `DRAWER_STYLES`) | Full only: waiting for a phone test (motion levels need `THEME_STUDIO` or `TECH_UI` to be chosen; the dashboard needs `SYSTEM_DASHBOARD`) |
 | 1.23 | Crisp shadows instead of glows on wallpaper text (no neon clock glow); stricter automatic text colour; the empty-page tip on a card with a close button and a setting to bring it back | `READABLE_TEXT` | Full only: waiting for a phone test. (The fix that hides the home screen behind the assistant is a bug fix in both versions; Play has no swipe-in assistant yet.) |
+| 1.24 | Requests of several steps; "it" for the app just named; find an app with reasons; favourites, folders, looks (accent, theme, light or dark, drawer and home columns, icons, names) with Undo; Android settings screens; transparent app ranking; one table of actions | `AI_ACTIONS` | Full only: waiting for a phone test (the looks follow `THEME_STUDIO`, `TECH_UI`, `DRAWER_STYLES` and `ICON_CUSTOMIZATION`) |
 
 Policy check for 1.17: no new permission and no new data. Widget styles are stored with each
 widget on the phone (and in exported profiles, as part of the home screen).
+
+Policy check for 1.24: no new permission, no network use and no new data. The actions change the
+launcher's own settings, dock and folders, which the user can already change by hand, and open
+Android's settings screens with public intents (no permission; Android decides what can change).
+Nothing leaves the phone; the app last named is kept in memory only until the chat is cleared or
+the app closes. No AI-generated content: the cards are fixed text.
 
 Policy check for 1.23: no new permission, no network use and no new data. The tip's setting is
 a switch stored with the other home screen settings on the phone (and in exported profiles). The

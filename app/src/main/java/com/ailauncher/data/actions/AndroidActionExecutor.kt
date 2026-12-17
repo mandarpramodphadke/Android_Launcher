@@ -32,6 +32,7 @@ import com.ailauncher.domain.repository.ReminderRepository
 import com.ailauncher.domain.repository.ReminderScheduleResult
 import com.ailauncher.domain.repository.SettingsRepository
 import com.ailauncher.domain.repository.SystemInfoRepository
+import com.ailauncher.domain.search.AppResolver
 import com.ailauncher.domain.search.FuzzyMatcher
 import com.ailauncher.domain.system.ModelAdvice
 import com.ailauncher.domain.system.SystemFormat
@@ -75,6 +76,7 @@ class AndroidActionExecutor @Inject constructor(
     private val appLog: AppLog,
     private val diagnostics: DiagnosticsToolExecutor,
     private val daily: DailyAssistantToolExecutor,
+    private val launcherActions: LauncherActionExecutor,
 ) : ActionExecutor {
 
     /** Runs a tool. The Log Center gets its name, outcome and time, never its arguments. */
@@ -159,6 +161,11 @@ class AndroidActionExecutor @Inject constructor(
         ToolCommand.GetModelPerformance -> diagnostics.modelPerformance()
         ToolCommand.PlanNextStep -> daily.nextStep()
         ToolCommand.PrepareWorkMode -> daily.workMode()
+        is ToolCommand.FindApp -> launcherActions.findApp(command)
+        is ToolCommand.PinApp -> launcherActions.pinApp(command)
+        is ToolCommand.AddAppToFolder -> launcherActions.addToFolder(command)
+        is ToolCommand.ChangeLook -> launcherActions.changeLook(command)
+        is ToolCommand.OpenSettingsScreen -> launcherActions.openSettings(command)
     }
 
     private suspend fun setAlarm(c: ToolCommand.SetAlarm): ActionResult {
@@ -224,9 +231,14 @@ class AndroidActionExecutor @Inject constructor(
         val folder = folderRepository.findByName(c.appName)
         if (folder != null && c.appName.contains("folder", ignoreCase = true)) return openFolder(folder)
         val apps = appRepository.apps.first().filter { !it.isHidden }
-        val ranked = FuzzyMatcher.rank(c.appName, apps) { app -> listOf(app.label, app.systemLabel) + app.aliases }
-        val best = ranked.firstOrNull()
-        if (best == null || best.second < FuzzyMatcher.CONFIDENT_MATCH) {
+        // AI_ACTIONS: the exact name first, then use breaks ties (AppResolver); before, the words alone.
+        val ranked = if (BuildConfig.AI_ACTIONS) {
+            AppResolver.rank(c.appName, apps, System.currentTimeMillis()).map { it.app to it.textScore }
+        } else {
+            FuzzyMatcher.rank(c.appName, apps) { app -> listOf(app.label, app.systemLabel) + app.aliases }
+        }
+        val best = ranked.firstOrNull { it.second >= FuzzyMatcher.CONFIDENT_MATCH }
+        if (best == null) {
             if (folder != null) return openFolder(folder)
             // The launcher's own To-do & Daily Planner screen.
             if (PLANNER_NAME.containsMatchIn(c.appName)) {

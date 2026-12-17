@@ -96,7 +96,8 @@ data class DrawerLook(
         this.layout == layout && (!style.grid || gridColumns.coerceIn(4, 5) == columns.coerceIn(4, 5))
 
     companion object {
-        const val MIN_COLUMNS = 3
+        /** AI_ACTIONS (1.24) lowered it from 3, for "switch the drawer to 2 columns". */
+        const val MIN_COLUMNS = 2
         const val MAX_COLUMNS = 6
         const val DEFAULT_SUGGESTIONS = 5
         const val MIN_SUGGESTIONS = 3

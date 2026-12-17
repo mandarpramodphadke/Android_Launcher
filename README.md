@@ -14,6 +14,7 @@ WorkManager, Navigation Compose and Coil. No account, no Google Play services, n
 
 ## Contents
 
+1. [What's new in 1.24: requests of several steps, and launcher actions in chat](#whats-new-in-124-requests-of-several-steps-and-launcher-actions-in-chat)
 1. [What's new in 1.23: readable home text, the empty-page tip and a clear glass chat](#whats-new-in-123-readable-home-text-the-empty-page-tip-and-a-clear-glass-chat)
 1. [What's new in 1.22: dashboard insights, motion levels and settings search](#whats-new-in-122-dashboard-insights-motion-levels-and-settings-search)
 1. [What's new in 1.21: the daily assistant](#whats-new-in-121-the-daily-assistant)
@@ -47,6 +48,57 @@ WorkManager, Navigation Compose and Coil. No account, no Google Play services, n
 8. [Verification performed](#verification-performed)
 9. [Known limitations](#known-limitations)
 10. [Deliverables map](#deliverables-map)
+
+---
+
+## What's new in 1.24: requests of several steps, and launcher actions in chat
+
+Full version first (flag `AI_ACTIONS`). Phase 2 of the AI Launcher 2.0 brief
+([docs/LAUNCHER_2_PLAN.md](docs/LAUNCHER_2_PLAN.md)). Everything here is worked out on the phone,
+without the AI model and without the network; the model's prompt and tools are unchanged.
+
+- **Several steps in one request.** "Find Spotify, add it to favorites, and put it in my Music
+  folder" or "Change accent color to blue and switch drawer to 2 columns" run as one reply with a
+  card per step, in order. A request is split only when every part is understood, so "open Tom and
+  Jerry" stays one app and a message ("text Mum saying I'm late and call you soon") stays one
+  message. Up to five steps. If a step fails, the rest are skipped and the reply says which step stopped.
+  If a step needs your Confirm (an alarm, a timer, a call), every step that changes something waits
+  for its own Confirm, so nothing runs ahead of it.
+- **"It" means the app just mentioned.** After "find Spotify", "open it" or "add it to my
+  favourites" acts on Spotify, in the same request or the next one. Clearing the chat forgets it.
+- **New launcher actions:**
+  - *Find an app:* "find Spotify", "where is my banking app". A card lists the best matches with
+    why each matched (exact name, starts with it, your name for it, a media app, in your dock,
+    opened 42 times, used today) and an Open button.
+  - *Favourites (the dock):* "add Maps to my favourites", "pin YouTube", "remove Maps from
+    favourites". A full dock says so and names one to remove.
+  - *Folders:* "put Spotify in my Music folder" makes the folder if there is none (it appears in
+    the drawer's Folders tab). Smart folders fill themselves, so they say so.
+  - *Looks:* the accent colour (Electric Blue, Neon Cyan, Violet, Magenta, Coral, Sunset Orange,
+    Amber, Lime, Emerald, Rose, everyday colour words or a code like #2F6BFF), the theme or a
+    preset ("switch to the Liquid Glass theme", "apply the Midnight preset"), dark, light or
+    system mode, drawer columns (now 2 to 6) and style, home screen columns, icon size ("make the
+    icons bigger") and app names on the home screen. Each card says what changed and has an
+    **Undo** button that sends the request that puts it back. A preset changes more than one
+    request can undo, so its card points to Settings ▸ Theme instead.
+  - *Android settings screens:* "open Bluetooth settings", "go to display settings", "change my
+    wallpaper" open Android's own screens (Wi-Fi, Bluetooth, display, battery, sound, wallpaper,
+    apps, storage, location, accessibility, date and time, language, security, privacy, airplane
+    mode, NFC, default apps, about phone, developer options). The launcher never changes what
+    only Android may change.
+- **Transparent app ranking.** "Open …", "find …" and the new actions rank apps the same way:
+  the words first (an exact name or one of your names for the app always wins, however much
+  another app is used), then use breaks ties: a small boost for being in the dock, for how often
+  the app is opened and for being used today, never more than a typo's worth. Two equally good
+  names that use doesn't tell apart ("Notes Pro" and "Notes Lite" for "notes") ask which one
+  instead of guessing.
+- **Checked results.** Each action reads its result back before the card says it worked (the
+  dock, the folder, the setting) and says plainly what it couldn't do: an unknown colour lists
+  the colours it knows, light mode on an always-dark theme says so, a value out of range gives the
+  range.
+- **One table of actions.** Every action the assistant can take, with its parameters, whether it
+  asks first, the permission it needs, how its result is checked and what it says when it fails,
+  is listed in one place (`ActionRegistry`); the chat uses it to decide what runs at once.
 
 ---
 
@@ -1318,6 +1370,37 @@ build/host/llm_host_harness --model /path/to/model.gguf app/build/prompt-fixture
 ---
 
 ## Verification performed
+
+1.24.0 (full version: requests of several steps and launcher actions in chat):
+
+- `assembleFullRelease` builds a **22.8 MB APK**, version 1.24.0 (27), signed with the same key,
+  16 KB aligned, with **the same 26 permissions as 1.23.0**. Both versions pass `verify…NoTracking`
+  (225 libraries); the Play version passes `verifyPlayReleasePlayPolicy`. **518 JVM unit tests
+  pass on both versions** (1 JNI host test skipped unless configured). Zero Kotlin compiler
+  warnings. Lint has `OldTargetApi` and three notices that newer releases exist (Gradle 9.9.4,
+  core-ktx 1.20.0, Coil 3.7.0); no code notices. The database is unchanged (version 10), no new
+  network code was added, and `domain/` still has no Android imports.
+- New tests (29):
+  - Words to actions: favourites, folders (a to-do list stays a to-do list), every look, Android
+    settings screens ("open settings" stays the Settings app), find only for apps
+    (`LauncherActionsTest`).
+  - Plans: the brief's two examples become their steps in order; steps mix with the older quick
+    commands; "open Tom and Jerry" and a message with "and" in it stay one request; at most five
+    steps; "it" is the app of the step before, or of the conversation; without one, the model
+    answers (`LauncherActionsTest`).
+  - Looks: every change's Undo, parsed again, puts the setting back; two columns turn a list
+    drawer into a grid; what can't be done says why; "already so" is said, not redone; presets
+    point to Settings ▸ Theme (`LookChangesTest`).
+  - Ranking: an exact name beats an app used far more; use breaks a tie; two equally good names
+    with no history ask which one; your names for apps, typos and kinds of app; nothing close
+    gives the nearest names (`AppResolverTest`).
+  - The action table: every tool has exactly one entry; the model is told only about its own
+    tools (its prompt is unchanged); what ran at once before 1.24 still does (`ActionRegistryTest`).
+  - In the chat: the brief's example runs every step in order without the model; a failed step
+    skips the rest; when one step asks first, every change waits; "it" in the next message; with
+    the flag off nothing changes (`ActionPlanAgentTest`).
+- Screenshots: a two-request plan with its cards (matches with reasons, Undo buttons) and the
+  drawer style screen with 2 to 6 columns on one row (`ThemeScreenshotTest`).
 
 1.23.0 (full version: readable home text and the empty-page tip; the glass chat fix in both):
 

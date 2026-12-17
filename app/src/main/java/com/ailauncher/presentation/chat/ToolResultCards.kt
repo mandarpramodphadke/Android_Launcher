@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.InsertDriveFile
 import androidx.compose.material.icons.automirrored.rounded.OpenInNew
+import androidx.compose.material.icons.automirrored.rounded.Undo
 import androidx.compose.material.icons.rounded.Audiotrack
 import androidx.compose.material.icons.rounded.Checklist
 import androidx.compose.material.icons.rounded.Delete
@@ -38,6 +39,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
@@ -101,8 +103,33 @@ fun ToolResultExtras(display: JsonObject?, callbacks: ToolCardCallbacks) {
             AssistantCards.TIMELINE -> TimelineCard(display, callbacks)
             AssistantCards.WORK_MODE -> WorkModeCard(display, callbacks)
             AssistantCards.DEVICE -> DeviceCard(display)
+            "app_matches" -> AppMatches(display.array("apps").mapNotNull { json -> unusedApp(json)?.let { it to json.string("reasons").orEmpty() } }, callbacks)
+            "undo" -> display.string("undo")?.let { request -> LinkButton(Icons.AutoMirrored.Rounded.Undo, "Undo") { callbacks.onSend(request) } }
         }
         display.string("needs")?.let { need -> GrantRow(need, onGrant = { callbacks.onGrant(need) }) }
+    }
+}
+
+/** AI_ACTIONS: the apps that match a request, best first, each with why it matched. */
+@Composable
+private fun AppMatches(apps: List<Pair<UnusedAppEntry, String>>, callbacks: ToolCardCallbacks) {
+    if (apps.isEmpty()) return
+    HorizontalDivider()
+    apps.forEach { (app, reasons) ->
+        Row(Modifier.fillMaxWidth().padding(vertical = 2.dp).testTag("app-match"), verticalAlignment = Alignment.CenterVertically) {
+            val icon = remember(app.componentKey) { AppIconData(app.packageName, app.componentKey.substringAfter('/', ""), 0L) }
+            AsyncImage(model = icon, contentDescription = null, modifier = Modifier.size(32.dp))
+            Spacer(Modifier.width(10.dp))
+            Column(Modifier.weight(1f)) {
+                Text(app.label, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                if (reasons.isNotEmpty()) {
+                    Text(reasons, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                }
+            }
+            IconButton(onClick = { callbacks.onOpenApp(app) }, modifier = Modifier.size(40.dp)) {
+                Icon(Icons.AutoMirrored.Rounded.OpenInNew, "Open ${app.label}", Modifier.size(20.dp))
+            }
+        }
     }
 }
 
