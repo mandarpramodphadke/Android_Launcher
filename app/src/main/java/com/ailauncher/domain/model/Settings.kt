@@ -119,19 +119,43 @@ enum class IconStyle {
 @Serializable
 enum class IconShape { SYSTEM, CIRCLE, SQUIRCLE, ROUNDED_SQUARE, TEARDROP }
 
-/** Face of the home screen clock (full version: CLOCK_STYLES). */
+/**
+ * Face of the home screen clock (full version: CLOCK_STYLES). The faces marked [studio] came with
+ * the Clock Studio (CLOCK_STUDIO, 1.27); a build without it draws [CLASSIC] for them. Stored by
+ * name, so the first five keep their names.
+ */
 @Serializable
-enum class ClockFace {
+enum class ClockFace(val family: ClockFamily, val label: String, val studio: Boolean = false) {
     /** Large time with the date below (the original clock). */
-    CLASSIC,
+    CLASSIC(ClockFamily.DIGITAL, "Clean"),
     /** Hours above minutes in big digits. */
-    STACKED,
+    STACKED(ClockFamily.DIGITAL, "Vertical"),
     /** A dial with hands, the date beside it. */
-    ANALOG,
+    ANALOG(ClockFamily.ANALOG, "Classic dial"),
     /** The time in words: "Twenty past four". */
-    WORDS,
+    WORDS(ClockFamily.CREATIVE, "Typography"),
     /** One thin line: time and date. */
-    SLIM,
+    SLIM(ClockFamily.DIGITAL, "Minimal"),
+    /** Heavy, tightly set digits. */
+    BOLD(ClockFamily.DIGITAL, "Bold", studio = true),
+    /** The hours, a rule, then the minutes over the date. */
+    SPLIT(ClockFamily.DIGITAL, "Split", studio = true),
+    /** Four dots and two hands, no ring. */
+    DIAL_MINIMAL(ClockFamily.ANALOG, "Minimal dial", studio = true),
+    /** A rounded square with bars for the hours. */
+    DIAL_GEOMETRIC(ClockFamily.ANALOG, "Geometric", studio = true),
+    /** A hairline ring with a tick for every minute. */
+    DIAL_THIN(ClockFamily.ANALOG, "Thin line", studio = true),
+    /** A dial filled with the accent colour. */
+    DIAL_ACCENT(ClockFamily.ANALOG, "Colour accent", studio = true),
+    /** Two cards whose digits flip over as the minutes change. */
+    FLIP(ClockFamily.FLIP, "Flip", studio = true),
+    /** Digits filled with a gradient of the accent. */
+    GRADIENT(ClockFamily.CREATIVE, "Gradient", studio = true),
+    /** The time inside a ring that fills as the hour goes by. */
+    CIRCULAR(ClockFamily.CREATIVE, "Circular", studio = true),
+    /** Digits that seem to float over the wallpaper, the date on a small glass pill. */
+    FLOATING(ClockFamily.CREATIVE, "Floating", studio = true),
 }
 
 /** Typeface of the home screen clock. */
@@ -326,6 +350,10 @@ data class LauncherSettings(
     val emptyPageTip: Boolean = true,
     /** MOTION_ENGINE: app launch style, speed, folders from the icon, battery saver. */
     val motion: MotionSettings = MotionSettings(),
+    /** CLOCK_STUDIO: the clock's design beyond its face and font (Clock Studio). */
+    val clockDesign: ClockDesign = ClockDesign(),
+    /** BATTERY_STUDIO: how the Battery widget draws the charge (Battery Studio). */
+    val batteryDesign: BatteryDesign = BatteryDesign(),
 ) {
     /** TECH_UI: the home screen parts to show. */
     fun visibleHomeParts(): Set<HomePart> = homeParts ?: homeLayout.parts

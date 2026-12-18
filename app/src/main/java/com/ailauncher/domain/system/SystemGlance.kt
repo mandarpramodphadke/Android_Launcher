@@ -26,6 +26,13 @@ data class SystemGlance(
     val thermalLevel: Int,
     val thermalLabel: String?,
     val powerSaver: Boolean,
+    /** BATTERY_STUDIO (1.27): "USB", "AC charger", "Wireless", "Dock" while plugged in. */
+    val batteryPlugged: String? = null,
+    val batteryVoltageMv: Int? = null,
+    /** Charge cycles, where Android reports them (Android 14 and later, some phones). */
+    val batteryCycles: Int? = null,
+    /** Android's estimate of the time to full while charging (Android 9 and later), else null. */
+    val chargeTimeLeftMillis: Long? = null,
 )
 
 /** One line of the device health widget: what it means and how serious it is. */
@@ -60,6 +67,10 @@ object SystemGlanceRules {
             thermalLevel = live.thermal?.level ?: 0,
             thermalLabel = live.thermal?.status,
             powerSaver = live.thermal?.powerSaver == true,
+            batteryPlugged = battery?.plugged,
+            batteryVoltageMv = battery?.voltageMv,
+            batteryCycles = battery?.cycleCount,
+            chargeTimeLeftMillis = battery?.chargeTimeRemainingMillis,
         )
     }
 

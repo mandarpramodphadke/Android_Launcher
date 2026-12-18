@@ -204,11 +204,12 @@ fun HomeGrid(
                             onDone = onDoneEditing,
                             minSpanX = kind?.minSpanX ?: 1,
                             minSpanY = kind?.minSpanY ?: 1,
-                            onSettings = if (kind == LauncherWidgetKind.TODO_LIST || kind == LauncherWidgetKind.QUICK_ADD) {
+                            onSettings = if (kind == LauncherWidgetKind.TODO_LIST || kind == LauncherWidgetKind.QUICK_ADD || kind == LauncherWidgetKind.APPS) {
                                 { actions.onConfigureWidget(item) }
                             } else {
                                 null
                             },
+                            settingsLabel = if (kind == LauncherWidgetKind.APPS) "Choose which apps" else "Choose a list",
                             onStyle = actions.onStyleWidget?.takeIf { kind != null }?.let { style -> { style(item) } },
                         )
                     }
@@ -262,6 +263,7 @@ private fun WidgetEditOverlay(
     minSpanX: Int = 1,
     minSpanY: Int = 1,
     onSettings: (() -> Unit)? = null,
+    settingsLabel: String = "Choose a list",
     /** WIDGET_STYLES: corners and background (launcher widgets only). */
     onStyle: (() -> Unit)? = null,
 ) {
@@ -286,7 +288,7 @@ private fun WidgetEditOverlay(
             }
             FilledTonalIconButton(onClick = onRemove, modifier = Modifier.size(32.dp)) { Icon(Icons.Rounded.Delete, "Remove widget", Modifier.size(18.dp)) }
             if (onSettings != null) {
-                FilledTonalIconButton(onClick = onSettings, modifier = Modifier.size(32.dp)) { Icon(Icons.Rounded.Tune, "Choose a list", Modifier.size(18.dp)) }
+                FilledTonalIconButton(onClick = onSettings, modifier = Modifier.size(32.dp)) { Icon(Icons.Rounded.Tune, settingsLabel, Modifier.size(18.dp)) }
             }
             if (onStyle != null) {
                 FilledTonalIconButton(onClick = onStyle, modifier = Modifier.size(32.dp)) { Icon(Icons.Rounded.Palette, if (com.ailauncher.BuildConfig.WIDGET_KIT) "Edit widget" else "Widget style", Modifier.size(18.dp)) }

@@ -102,6 +102,15 @@ object SettingsCatalog {
             "looks", SettingsSection.APPEARANCE, "Icon pack, shape and size, clock style, blur",
             listOf("icon pack", "icon shape", "circle", "squircle", "teardrop", "icon size", "app names", "labels", "clock style", "analog", "clock font", "battery by the date", "blur", "wallpaper motion", "parallax"),
         ),
+        // CLOCK_STUDIO and BATTERY_STUDIO (1.27): open the studio.
+        SettingEntry(
+            "clock_studio", SettingsSection.APPEARANCE, "Clock Studio",
+            listOf("clock face", "clock style", "flip clock", "analog", "digital", "seconds", "time zone", "world clock", "clock size", "clock font", "clock colour", "clock color"),
+        ),
+        SettingEntry(
+            "battery_studio", SettingsSection.APPEARANCE, "Battery Studio",
+            listOf("battery widget", "battery ring", "battery bar", "battery percentage", "charging", "low battery"),
+        ),
         // MOTION_ENGINE (1.26)
         SettingEntry(
             "motion", SettingsSection.APPEARANCE, "Motion and app launch",

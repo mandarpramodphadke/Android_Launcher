@@ -40,6 +40,8 @@ enum class LauncherWidgetKind(
     val group: WidgetGroup = WidgetGroup.PRODUCTIVITY,
     /** WIDGET_KIT: a widget that came with the 1.20 widget kit. */
     val kit: Boolean = false,
+    /** WIDGET_LIBRARY: a widget that came with the 1.27 widget library. */
+    val library: Boolean = false,
 ) {
     TODO_LIST("todo_list", "To-do list", "Your open to-dos. Tick them off or add new ones.", 4, 2, 2, 2),
     TODAY("today", "Today", "What's on your plan now and next, and what's due today.", 4, 2, 2, 1),
@@ -58,6 +60,12 @@ enum class LauncherWidgetKind(
     BATTERY("battery", "Battery", "Charge, charging, temperature and battery health, live.", 2, 1, 2, 1, WidgetGroup.SYSTEM, kit = true),
     ASK_AI("ask_ai", "Ask AI", "Ask the assistant something, or tap a suggested question.", 4, 1, 3, 1, WidgetGroup.AI, kit = true),
     UP_NEXT("up_next", "Up next", "Your routine's step, the next plan block, alarm and to-dos in one list.", 4, 2, 2, 1, kit = true),
+
+    // WIDGET_LIBRARY (1.27)
+    DATE("date", "Date", "Today as a calendar page; bigger sizes show the month.", 2, 2, 1, 1, WidgetGroup.DAILY, library = true),
+    APPS("apps", "Apps", "Your favourite, most used or recent apps, one tap away.", 4, 1, 2, 1, WidgetGroup.DAILY, library = true),
+    QUICK_ACTIONS("quick_actions", "Quick actions", "Internet, Bluetooth, sound, display and more: Android's own panels, one tap away.", 4, 1, 2, 1, WidgetGroup.SYSTEM, library = true),
+    SEARCH("search", "Search", "A search bar for apps, contacts, settings, to-dos and files.", 4, 1, 2, 1, WidgetGroup.DAILY, library = true),
     ;
 
     /** TECH_UI: a dashboard widget (reads the phone's live state). */

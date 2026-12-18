@@ -90,6 +90,7 @@ import com.ailauncher.BuildConfig
 import com.ailauncher.domain.clipboard.ClipAction
 import com.ailauncher.domain.clipboard.ClipboardAnalyzer
 import com.ailauncher.domain.model.AppInfo
+import com.ailauncher.domain.model.AppsSource
 import com.ailauncher.domain.model.CommandCenter
 import com.ailauncher.domain.model.CustomFolder
 import com.ailauncher.domain.model.DockEntry
@@ -208,6 +209,8 @@ fun LauncherHomeScreen(
     /** COMMAND_CENTER: the theme editor (null when this build doesn't have it) and the clock's style settings. */
     onOpenThemeStudio: (() -> Unit)? = null,
     onOpenClockStyle: () -> Unit = onOpenSettings,
+    /** CLOCK_STUDIO: long-press on the clock opens the Clock Studio (null when this build doesn't have it). */
+    onOpenClockStudio: (() -> Unit)? = null,
     viewModel: HomeViewModel = hiltViewModel(),
     drawerViewModel: AppDrawerViewModel = hiltViewModel(),
     foldersViewModel: FoldersViewModel = hiltViewModel(),
@@ -228,6 +231,8 @@ fun LauncherHomeScreen(
     val density = LocalDensity.current
     val focusManager = LocalFocusManager.current
     val scope = rememberCoroutineScope()
+    // COMMAND_CENTER and WIDGET_LIBRARY: Android's own settings panels (and the battery line).
+    val quickSettings: CommandCenterViewModel = hiltViewModel()
 
     // ------------------------------------------------------------------------ panels
     // The assistant and System info slide in beside the home pages and follow the finger.
@@ -431,6 +436,25 @@ fun LauncherHomeScreen(
     }
     // CUSTOM_GESTURES: each gesture runs the action chosen in Settings.
     val drawerSearchFocus = remember { FocusRequester() }
+
+    /** The drawer with its search field focused (the Search gesture and the Search widget). */
+    fun openSearch() {
+        openDrawer()
+        scope.launch {
+            delay(SEARCH_FOCUS_DELAY_MILLIS)
+            bestEffort { drawerSearchFocus.requestFocus() }
+        }
+    }
+
+    /** WIDGET_LIBRARY: a Quick actions button opens Android's own panel or settings page. */
+    fun runQuickAction(shortcut: CommandCenter.Shortcut) {
+        when (shortcut) {
+            CommandCenter.Shortcut.WALLPAPER -> openWallpaperChooser(context)
+            CommandCenter.Shortcut.CLOCK -> onOpenClockStyle()
+            CommandCenter.Shortcut.THEME -> onOpenThemeStudio?.invoke()
+            else -> if (!quickSettings.open(shortcut)) showMessage("This phone has no ${shortcut.label} page")
+        }
+    }
     val multiTouch = remember { MultiTouchTracker() }
     val currentSettings by rememberUpdatedState(state.settings)
     val runGesture: (HomeGesture) -> Unit = { gesture ->
@@ -440,13 +464,7 @@ fun LauncherHomeScreen(
             GestureAction.QUICK_SETTINGS -> viewModel.expandQuickSettings()
             GestureAction.LOCK -> lockWithAnimation(viewModel::lockUnavailable)
             GestureAction.ASSISTANT -> openChat(null)
-            GestureAction.SEARCH -> {
-                openDrawer()
-                scope.launch {
-                    delay(SEARCH_FOCUS_DELAY_MILLIS)
-                    bestEffort { drawerSearchFocus.requestFocus() }
-                }
-            }
+            GestureAction.SEARCH -> openSearch()
             GestureAction.APP_DRAWER -> openDrawer()
             GestureAction.OPEN_APP -> viewModel.launchGestureApp(currentSettings.appFor(gesture))
             GestureAction.FLASHLIGHT -> viewModel.toggleFlashlight()
@@ -672,6 +690,7 @@ fun LauncherHomeScreen(
         onAddPage = viewModel::addPage,
         onHideEmptyPageTip = if (BuildConfig.READABLE_TEXT) viewModel::hideEmptyPageTip else null,
         onConfigureWidget = { item -> widgetListTarget = item },
+        onOpenClockStudio = onOpenClockStudio,
         onStyleWidget = if (BuildConfig.WIDGET_STYLES || BuildConfig.WIDGET_KIT) ({ item -> widgetStyleTarget = item }) else null,
         widgets = LauncherWidgetCallbacks(
             onToggleTodo = viewModel::toggleTodo,
@@ -685,6 +704,10 @@ fun LauncherHomeScreen(
             onToggleRoutineStep = viewModel::toggleRoutineStep,
             onOpenClock = viewModel::openClockApp,
             onAsk = openChat,
+            onOpenCalendar = viewModel::openCalendarApp,
+            onLaunchApp = { app, bounds -> viewModel.launch(launchFactory(app, bounds)) },
+            onQuickAction = ::runQuickAction,
+            onOpenSearch = ::openSearch,
         ),
     )
 
@@ -1007,8 +1030,7 @@ fun LauncherHomeScreen(
 
             // ------------------------------------------------------- command center layer
             if (BuildConfig.COMMAND_CENTER && showCommandCenter) {
-                val commandCenter: CommandCenterViewModel = hiltViewModel()
-                val battery by commandCenter.battery.collectAsStateWithLifecycle()
+                val battery by quickSettings.battery.collectAsStateWithLifecycle()
                 val favourites = remember(state.dock) { CommandCenter.favourites(state.dock.filterIsInstance<DockEntry.App>().map { it.app }) }
                 val recents = remember(state.apps, favourites) { CommandCenter.recents(state.apps.values, favourites) }
                 CommandCenterPanel(
@@ -1024,14 +1046,7 @@ fun LauncherHomeScreen(
                     ),
                     onLaunch = { app, bounds -> viewModel.launch(launchFactory(app, bounds)) },
                     onAsk = submitQuery,
-                    onShortcut = { shortcut ->
-                        when (shortcut) {
-                            CommandCenter.Shortcut.WALLPAPER -> openWallpaperChooser(context)
-                            CommandCenter.Shortcut.CLOCK -> onOpenClockStyle()
-                            CommandCenter.Shortcut.THEME -> onOpenThemeStudio?.invoke()
-                            else -> if (!commandCenter.open(shortcut)) showMessage("This phone has no ${shortcut.label} page")
-                        }
-                    },
+                    onShortcut = ::runQuickAction,
                     onDismissed = { showCommandCenter = false },
                 )
             }
@@ -1146,15 +1161,26 @@ fun LauncherHomeScreen(
         if (config == null) {
             widgetListTarget = null
         } else {
-            WidgetListDialog(
-                lists = TodoWidgets.lists(state.widgetData.todos),
-                selected = config.listName,
-                onPick = { list ->
-                    viewModel.setLauncherWidgetList(item, list)
-                    widgetListTarget = null
-                },
-                onDismiss = { widgetListTarget = null },
-            )
+            if (config.kind == LauncherWidgetKind.APPS) {
+                AppsSourceDialog(
+                    selected = AppsSource.fromKey(config.listName),
+                    onPick = { source ->
+                        viewModel.setLauncherWidgetList(item, source.key)
+                        widgetListTarget = null
+                    },
+                    onDismiss = { widgetListTarget = null },
+                )
+            } else {
+                WidgetListDialog(
+                    lists = TodoWidgets.lists(state.widgetData.todos),
+                    selected = config.listName,
+                    onPick = { list ->
+                        viewModel.setLauncherWidgetList(item, list)
+                        widgetListTarget = null
+                    },
+                    onDismiss = { widgetListTarget = null },
+                )
+            }
         }
     }
 
@@ -1191,6 +1217,7 @@ fun LauncherHomeScreen(
             launcherWidgets = LauncherWidgetKind.entries.filter {
                 when {
                     it.kit -> BuildConfig.WIDGET_KIT && (it != LauncherWidgetKind.BATTERY || BuildConfig.TECH_UI)
+                    it.library -> BuildConfig.WIDGET_LIBRARY
                     it == LauncherWidgetKind.DAY_ROUTINE -> BuildConfig.DAILY_ROUTINE
                     it.dashboard -> BuildConfig.TECH_UI
                     else -> BuildConfig.TODO_WIDGETS
@@ -1278,6 +1305,37 @@ private fun WidgetListDialog(lists: List<String>, selected: String?, onPick: (St
                         RadioButton(selected = selected.equals(list, ignoreCase = true), onClick = null)
                         Spacer(Modifier.width(12.dp))
                         Text(list ?: "All lists", style = MaterialTheme.typography.bodyLarge)
+                    }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+    )
+}
+
+/** WIDGET_LIBRARY: where the Apps widget takes its apps from. */
+@Composable
+private fun AppsSourceDialog(selected: AppsSource, onPick: (AppsSource) -> Unit, onDismiss: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Show apps from") },
+        text = {
+            Column {
+                AppsSource.entries.forEach { source ->
+                    Row(
+                        Modifier
+                            .fillMaxWidth()
+                            .clip(MaterialTheme.shapes.medium)
+                            .selectable(selected = source == selected, role = Role.RadioButton) { onPick(source) }
+                            .padding(vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        RadioButton(selected = source == selected, onClick = null)
+                        Spacer(Modifier.width(12.dp))
+                        Column {
+                            Text(source.label, style = MaterialTheme.typography.bodyLarge)
+                            Text(source.description, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
                     }
                 }
             }

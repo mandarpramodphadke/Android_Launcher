@@ -85,6 +85,9 @@ internal fun flagOn(flag: String): Boolean? = when (flag) {
     "COMMAND_CENTER" -> BuildConfig.COMMAND_CENTER
     "MOTION_ENGINE" -> BuildConfig.MOTION_ENGINE
     "DAILY_ASSISTANT" -> BuildConfig.DAILY_ASSISTANT
+    "CLOCK_STUDIO" -> BuildConfig.CLOCK_STUDIO
+    "BATTERY_STUDIO" -> BuildConfig.BATTERY_STUDIO
+    "WIDGET_LIBRARY" -> BuildConfig.WIDGET_LIBRARY
     else -> null
 }
 

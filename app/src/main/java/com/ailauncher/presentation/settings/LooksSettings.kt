@@ -69,7 +69,8 @@ internal fun LazyListScope.looksSettings(
             }
         }
     }
-    if (BuildConfig.CLOCK_STYLES) {
+    // CLOCK_STUDIO (1.27): the face, font and battery by the date moved into the Clock Studio.
+    if (BuildConfig.CLOCK_STYLES && !BuildConfig.CLOCK_STUDIO) {
         item {
             ChoiceSetting(
                 "Clock style",

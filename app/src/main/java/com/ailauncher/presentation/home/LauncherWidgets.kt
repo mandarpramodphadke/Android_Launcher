@@ -21,8 +21,10 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.AddTask
+import androidx.compose.material.icons.rounded.Apps
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.BatteryChargingFull
+import androidx.compose.material.icons.rounded.CalendarMonth
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Checklist
 import androidx.compose.material.icons.rounded.EventRepeat
@@ -30,8 +32,10 @@ import androidx.compose.material.icons.rounded.Memory
 import androidx.compose.material.icons.rounded.MonitorHeart
 import androidx.compose.material.icons.rounded.RadioButtonUnchecked
 import androidx.compose.material.icons.rounded.Schedule
+import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Speed
 import androidx.compose.material.icons.rounded.Today
+import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.Upcoming
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalContentColor
@@ -45,6 +49,7 @@ import androidx.compose.runtime.Stable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -59,6 +64,9 @@ import com.ailauncher.BuildConfig
 import com.ailauncher.domain.dayroutine.DayView
 import com.ailauncher.domain.dayroutine.RoutineStep
 import com.ailauncher.domain.home.WidgetSizing
+import com.ailauncher.domain.model.AppInfo
+import com.ailauncher.domain.model.AppsSource
+import com.ailauncher.domain.model.CommandCenter
 import com.ailauncher.domain.model.LauncherWidgetConfig
 import com.ailauncher.domain.model.LauncherWidgetKind
 import com.ailauncher.domain.model.PlannerBlock
@@ -67,10 +75,12 @@ import com.ailauncher.domain.model.TodoPriority
 import com.ailauncher.domain.model.UpcomingEvent
 import com.ailauncher.domain.model.WidgetBorder
 import com.ailauncher.domain.model.WidgetDensity
+import com.ailauncher.domain.model.WidgetLibrary
 import com.ailauncher.domain.model.WidgetStyle
 import com.ailauncher.domain.system.SystemGlance
 import com.ailauncher.domain.usecase.DueState
 import com.ailauncher.domain.usecase.TodoWidgets
+import com.ailauncher.presentation.theme.LocalLauncherStyle
 import com.ailauncher.presentation.theme.WallpaperTint
 import java.time.Instant
 import java.time.ZonedDateTime
@@ -93,6 +103,8 @@ data class LauncherWidgetData(
     val glance: Glance = Glance(),
     /** WIDGET_KIT: the assistant's name (Ask AI). */
     val assistantName: String = "AI",
+    /** WIDGET_LIBRARY: the launcher's apps (Apps widget; empty when none is placed). */
+    val apps: List<AppInfo> = emptyList(),
 )
 
 /** What the launcher's widgets can do (wired by [LauncherHomeScreen]). */
@@ -113,6 +125,11 @@ class LauncherWidgetCallbacks(
     /** WIDGET_KIT: the clock app (alarms), and the assistant with a question (null: just open it). */
     val onOpenClock: () -> Unit = {},
     val onAsk: (String?) -> Unit = {},
+    /** WIDGET_LIBRARY: the calendar app, an app, one of Android's settings panels, and search. */
+    val onOpenCalendar: () -> Unit = {},
+    val onLaunchApp: (AppInfo, Rect) -> Unit = { _, _ -> },
+    val onQuickAction: (CommandCenter.Shortcut) -> Unit = {},
+    val onOpenSearch: () -> Unit = {},
 )
 
 val LauncherWidgetKind.icon: ImageVector
@@ -128,6 +145,10 @@ val LauncherWidgetKind.icon: ImageVector
         LauncherWidgetKind.BATTERY -> Icons.Rounded.BatteryChargingFull
         LauncherWidgetKind.ASK_AI -> Icons.Rounded.AutoAwesome
         LauncherWidgetKind.UP_NEXT -> Icons.Rounded.Upcoming
+        LauncherWidgetKind.DATE -> Icons.Rounded.CalendarMonth
+        LauncherWidgetKind.APPS -> Icons.Rounded.Apps
+        LauncherWidgetKind.QUICK_ACTIONS -> Icons.Rounded.Tune
+        LauncherWidgetKind.SEARCH -> Icons.Rounded.Search
     }
 
 private val RowHeight = 36.dp
@@ -185,6 +206,10 @@ fun LauncherWidgetView(
         LauncherWidgetKind.DAY_ROUTINE -> callbacks.onOpenRoutine
         LauncherWidgetKind.CLOCK -> callbacks.onOpenClock
         LauncherWidgetKind.ASK_AI -> ({ callbacks.onAsk(null) })
+        LauncherWidgetKind.DATE -> callbacks.onOpenCalendar
+        // The rows of apps and buttons take their own taps; the space between them does nothing.
+        LauncherWidgetKind.APPS, LauncherWidgetKind.QUICK_ACTIONS -> ({})
+        LauncherWidgetKind.SEARCH -> callbacks.onOpenSearch
     }
     Box(modifier.fillMaxSize().padding(style.padding.outerDp.dp), contentAlignment = Alignment.Center) {
         StyledWidgetFrame(
@@ -204,6 +229,9 @@ fun LauncherWidgetView(
                         LauncherWidgetKind.DAY_ROUTINE -> "Open the daily routine"
                         LauncherWidgetKind.CLOCK -> "Open alarms"
                         LauncherWidgetKind.ASK_AI -> "Ask ${data.assistantName}"
+                        LauncherWidgetKind.DATE -> "Open the calendar"
+                        LauncherWidgetKind.APPS, LauncherWidgetKind.QUICK_ACTIONS -> null
+                        LauncherWidgetKind.SEARCH -> "Search"
                     },
                     onLongClickLabel = "Edit widget",
                     onClick = primary,
@@ -235,7 +263,7 @@ fun LauncherWidgetView(
 
 @Composable
 private fun WidgetBody(config: LauncherWidgetConfig, data: LauncherWidgetData, now: ZonedDateTime, use24Hour: Boolean, callbacks: LauncherWidgetCallbacks, onLongPress: () -> Unit) {
-    if (config.kind.kit && !BuildConfig.WIDGET_KIT) {
+    if ((config.kind.kit && !BuildConfig.WIDGET_KIT) || (config.kind.library && !BuildConfig.WIDGET_LIBRARY)) {
         UnavailableWidget(config.kind.label)
         return
     }
@@ -249,7 +277,7 @@ private fun WidgetBody(config: LauncherWidgetConfig, data: LauncherWidgetData, n
         LauncherWidgetKind.DEVICE_HEALTH -> if (minimal) MinimalLine(Icons.Rounded.MonitorHeart, WidgetSummaries.health(data.system)) else DeviceHealthWidget(data.system)
         LauncherWidgetKind.DAY_ROUTINE -> if (minimal) MinimalLine(Icons.Rounded.EventRepeat, WidgetSummaries.routine(data.routine)) else DayRoutineWidget(data.routine, use24Hour, callbacks)
         LauncherWidgetKind.CLOCK -> ClockKitWidget(now, use24Hour, data.upcoming)
-        LauncherWidgetKind.BATTERY -> BatteryWidget(data.system)
+        LauncherWidgetKind.BATTERY -> if (BuildConfig.BATTERY_STUDIO) StudioBatteryWidget(data.system, LocalLauncherStyle.current.batteryDesign) else BatteryWidget(data.system)
         LauncherWidgetKind.ASK_AI -> AskAiWidget(data.assistantName, callbacks.onAsk, onLongPress)
         LauncherWidgetKind.UP_NEXT -> {
             val locale = LocalConfiguration.current.locales[0]
@@ -264,6 +292,10 @@ private fun WidgetBody(config: LauncherWidgetConfig, data: LauncherWidgetData, n
                 }
             })
         }
+        LauncherWidgetKind.DATE -> DateWidget(now)
+        LauncherWidgetKind.APPS -> AppsWidget(AppsSource.fromKey(config.listName), data.apps, callbacks.onLaunchApp, onLongPress)
+        LauncherWidgetKind.QUICK_ACTIONS -> QuickActionsWidget(WidgetLibrary.QUICK_ACTIONS, callbacks.onQuickAction, onLongPress)
+        LauncherWidgetKind.SEARCH -> SearchWidget(callbacks.onOpenSearch, onLongPress)
     }
 }
 
@@ -569,9 +601,10 @@ fun LauncherWidgetPreview(kind: LauncherWidgetKind, modifier: Modifier = Modifie
             val lines = when (kind) {
                 LauncherWidgetKind.TODO_LIST -> 3
                 LauncherWidgetKind.TODAY -> 2
-                LauncherWidgetKind.QUICK_ADD, LauncherWidgetKind.AI_STATUS, LauncherWidgetKind.CLOCK, LauncherWidgetKind.BATTERY, LauncherWidgetKind.ASK_AI -> 1
+                LauncherWidgetKind.QUICK_ADD, LauncherWidgetKind.AI_STATUS, LauncherWidgetKind.CLOCK, LauncherWidgetKind.BATTERY, LauncherWidgetKind.ASK_AI,
+                LauncherWidgetKind.APPS, LauncherWidgetKind.QUICK_ACTIONS, LauncherWidgetKind.SEARCH -> 1
                 LauncherWidgetKind.SYSTEM_STATUS, LauncherWidgetKind.DEVICE_HEALTH, LauncherWidgetKind.DAY_ROUTINE -> 2
-                LauncherWidgetKind.UP_NEXT -> 3
+                LauncherWidgetKind.UP_NEXT, LauncherWidgetKind.DATE -> 3
             }
             repeat(lines) { index ->
                 Box(

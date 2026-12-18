@@ -14,6 +14,7 @@ WorkManager, Navigation Compose and Coil. No account, no Google Play services, n
 
 ## Contents
 
+1. [What's new in 1.27: Clock Studio, Battery Studio and the widget library](#whats-new-in-127-clock-studio-battery-studio-and-the-widget-library)
 1. [What's new in 1.26: the Command Center, app launch styles and motion](#whats-new-in-126-the-command-center-app-launch-styles-and-motion)
 1. [What's new in 1.25: theme presets, gradients, textures and high contrast](#whats-new-in-125-theme-presets-gradients-textures-and-high-contrast)
 1. [What's new in 1.24: requests of several steps, and launcher actions in chat](#whats-new-in-124-requests-of-several-steps-and-launcher-actions-in-chat)
@@ -50,6 +51,59 @@ WorkManager, Navigation Compose and Coil. No account, no Google Play services, n
 8. [Verification performed](#verification-performed)
 9. [Known limitations](#known-limitations)
 10. [Deliverables map](#deliverables-map)
+
+---
+
+## What's new in 1.27: Clock Studio, Battery Studio and the widget library
+
+Full version first (flags `CLOCK_STUDIO`, `BATTERY_STUDIO` and `WIDGET_LIBRARY`). Phase 5 of the
+AI Launcher 2.0 brief ([docs/LAUNCHER_2_PLAN.md](docs/LAUNCHER_2_PLAN.md)). No permission was
+added and nothing uses the network. The battery comes from Android's own battery broadcast, read
+only while a battery widget or the studio is on screen, and nothing changes the status bar or its
+battery icon.
+
+- **Clock Studio** (Settings ▸ Appearance ▸ Clock Studio, long-press the home clock, or the
+  Command Center's Clock style shortcut). One screen with a live preview over your own wallpaper,
+  and Apply, Discard and Reset; leaving with unapplied changes asks first.
+  - **15 faces in four kinds:** Digital (Clean, Bold, Minimal, Split, Vertical), Analog (Classic
+    dial, Minimal dial, Geometric, Thin line, Colour accent), Flip (cards that turn when the minute
+    changes) and Creative (Typography, Gradient, Circular, Floating). The five 1.7 faces keep
+    their names and look.
+  - **Font and weight** (Thin to Bold), **size** (70–140%; a big clock shrinks to fit above your
+    apps, never over them), **position** (left, centre, right), **colour** (automatic, the theme's
+    accent or any swatch), a **background** (none, card, glass or accent) with its opacity and
+    any of the 1.25 textures, and a **shadow** (automatic, none, strong).
+  - **Time format** (the phone's, 12-hour or 24-hour), **seconds**, the **date**, the **day of the
+    week**, the **battery by the date**, and a **second time zone** from a list of 28 cities
+    ("Tokyo 6:41 PM", with "tomorrow" or "yesterday" when the day there differs).
+  - Seconds tick only while the clock is on screen and continuous effects may run (not at
+    Minimal motion, nor in battery saver with "Lighter in battery saver" on); otherwise the clock
+    updates once a minute. The flip cards turn only where motion is allowed. **Flip sound** is off by default; on, it plays
+    Android's own click, and only when the phone's touch sounds are on.
+- **Battery Studio** (Settings ▸ Appearance ▸ Battery Studio, or the studio's Battery tab). It
+  styles every Battery widget:
+  - **Seven styles:** Classic (the 1.20 widget, still the default), Ring, Bar, Percentage,
+    Vertical, Compact and Dashboard (a ring with what Android reports: state, power source,
+    temperature, health, voltage, charge cycles where Android 14 reports them, and Android's own
+    time to full).
+  - **Colour by charge** (green, amber below your low level, red below very low) or one colour;
+    the **low** and **very low** levels; **thickness** and **track** opacity for rings and bars;
+    a subtle **charging glow** that pulses only while charging, under the same rule as seconds.
+  - A **preview-only** level slider and charging switch show the widget at other levels without
+    changing anything. The widget says only what Android reports: nothing is estimated or made up,
+    and it can't change the status-bar battery icon.
+- **The widget library:** four new widgets in the widget picker, resizable and in your theme's
+  colours and widget style:
+  - **Date:** the day and date, a week strip when wide, or the whole month when big. Tap opens
+    your calendar app.
+  - **Apps:** your favourites (the dock), most used or recent apps. Edit mode ▸ Choose which apps.
+  - **Quick actions:** Internet, Bluetooth, Sound, Display, Battery and Wallpaper, which open
+    Android's own panels and pages, as the Command Center's shortcuts do.
+  - **Search:** a search bar that opens the drawer's search.
+  - With the Clock, Battery, AI shortcut, system and to-do widgets, the launcher's own widgets
+    now cover the brief's list. Android's standard app widgets work as before.
+- The Feature Hub lists all three; settings search finds "flip clock", "time zone", "seconds",
+  "battery widget" and more.
 
 ---
 
@@ -1466,6 +1520,44 @@ build/host/llm_host_harness --model /path/to/model.gguf app/build/prompt-fixture
 ---
 
 ## Verification performed
+
+1.27.0 (full version: Clock Studio, Battery Studio and the widget library):
+
+- `assembleFullRelease` builds a **23.1 MB APK**, version 1.27.0 (30), signed with the same key,
+  16 KB aligned, with **the same 26 permissions as 1.26.0**. Both versions pass `verify…NoTracking`
+  (225 libraries); the Play version passes `verifyPlayReleasePlayPolicy`. **585 JVM unit tests
+  pass on both versions** (1 JNI host test skipped unless configured). Zero Kotlin compiler
+  warnings. Lint has `OldTargetApi` and the same notices that newer releases exist; no code
+  notices. The database is unchanged (version 10), the clock and battery choices live in one
+  stored value each that is left out while it is the default, no new network code was added, and
+  `domain/` still has no Android imports.
+- New tests (21):
+  - Clock rules: every kind has faces and the studio offers all 15; the five 1.7 faces keep their
+    stored names, and a build without the studio draws Classic; sizes, opacity and colours stay
+    in range; seconds tick only when shown and while effects may run; the date line follows the
+    date and day switches; the second zone says the city, the time and "tomorrow" or "yesterday"
+    (`ClockDesignTest`).
+  - Battery rules: every style is named and Classic stays the default; thresholds stay in range
+    with very low under low; states follow the thresholds; the glow pulses only while charging and
+    when effects may run; the words say only what Android reports, with no level when none is
+    reported (`BatteryDesignTest`).
+  - The widget library: the new widgets belong to the library and fit their minimum sizes; each
+    Apps source picks its apps in its order without hidden ones, and an empty dock falls back to
+    the most used; the source is read from the widget's option; quick actions are Android's panels
+    and the wallpaper picker; the month starts on the chosen day and covers every day
+    (`WidgetLibraryTest`).
+  - The studio's draft: it starts as the saved settings and writes back only its own fields;
+    applying brings values into range; each tab's Reset keeps the other tab (`ClockStudioDraftTest`).
+  - Stored settings: the clock and battery designs round-trip, and the defaults are not stored
+    (`SettingsPreferencesTest`).
+- Screenshots: the 15 faces in two galleries; Flip on Material You, Geometric on glass with Tokyo
+  (Classic light), Split with seconds and London (Cyber Tech), Circular on a textured card (Liquid
+  Glass); the Clock Studio (Flip, Material You dark) and Battery Studio (Ring, Classic light); every
+  battery style in dark and light; the Date, Apps, Quick actions and Search widgets, with the
+  month and labelled apps in Classic light (`ThemeScreenshotTest`).
+- Found and fixed while testing: Lint flagged the home clock's `modifier` parameter after the
+  optional ones (`ModifierParameter`), so it now comes first; the seconds and the charging glow
+  were guarded so previews and screenshots never animate forever.
 
 1.26.0 (full version: the Command Center, app launch styles and motion):
 

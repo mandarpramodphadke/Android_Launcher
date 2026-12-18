@@ -77,7 +77,7 @@ One version per phase, each tested, with screenshots and a signed full APK, then
 | 2 | 1.24 | `AI_ACTIONS` | Command planner, app resolver with reasons, action registry, launcher actions, follow-ups, two-column drawer |
 | 3 | 1.25 | `THEME_PRESETS_2`, `TEXTURES` | Seven presets, accent swatches, gradient strength, contrast, textures |
 | 4 | 1.26 | `COMMAND_CENTER`, `MOTION_ENGINE` | Command Center, app launch styles, folders from the icon, Enhanced motion, battery saver |
-| 5 | 1.27 | `CLOCK_STUDIO`, `BATTERY_STUDIO` | Clock and Battery studios |
+| 5 | 1.27 | `CLOCK_STUDIO`, `BATTERY_STUDIO`, `WIDGET_LIBRARY` | Clock and Battery studios, widget library |
 | 6 | 1.28 | `WALLPAPER_STUDIO` | Wallpaper and lock-screen wallpaper editor (`SET_WALLPAPER` in the full manifest only) |
 | 7 | 1.29 | `PERSONALIZATION_STUDIO` | The hub, undo and reset, profiles carrying the new settings |
 | 8 | 1.30 | none | Low-power visual mode, performance, accessibility, compatibility, release checks |
@@ -119,3 +119,17 @@ Each phase ends with a short report in the README's "What's new" and "Verificati
   brief's phase 4: "pinch to edit" and "gesture-based folders" (home editing stays on long-press,
   folders on drag and drop); page-slide styles for the home pager; the drawer's own Back is still
   a plain BackHandler (the drawer already follows the finger).
+- Phase 5 (1.27, `CLOCK_STUDIO`, `BATTERY_STUDIO`, `WIDGET_LIBRARY`; the widget library was
+  added to this phase from the brief's section 6.4): done. `ClockDesign` and `BatteryDesign`
+  (domain, stored as one value each and left out while default) hold the studios' choices;
+  `ClockRules`, `ClockZones` and `BatteryRules` decide what is shown (seconds and the charging glow
+  only when `MotionTokens.pulses`, battery states from the user's thresholds, words only from what
+  Android reports). `StudioClock` draws the ten new faces (digital Bold and Split, four analog
+  dials, Flip, Gradient, Circular, Floating) on the home screen and in the Clock widget, and
+  `BatteryStyles` the six new battery styles in every Battery widget. `ClockStudioScreen` is one
+  screen with Clock and Battery tabs over the real wallpaper, editing a `ClockStudioDraft` with
+  Apply, Discard and per-tab Reset. `WidgetLibrary` adds the Date (day, week strip, month), Apps
+  (favourites, most used, recent), Quick actions and Search widgets. Not done from the brief's
+  phase 5: a time-zone search over every zone (a list of 28 cities instead); a mechanical sound of
+  the app's own (the flip uses Android's click); the clock and battery styles are global, not per
+  widget; Android's standard app widgets are unchanged.

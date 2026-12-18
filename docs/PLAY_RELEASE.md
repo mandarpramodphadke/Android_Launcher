@@ -59,9 +59,24 @@ Google Play doesn't allow, such as all-files access, stay in the full version.
 | 1.24 | Requests of several steps; "it" for the app just named; find an app with reasons; favourites, folders, looks (accent, theme, light or dark, drawer and home columns, icons, names) with Undo; Android settings screens; transparent app ranking; one table of actions | `AI_ACTIONS` | Full only: waiting for a phone test (the looks follow `THEME_STUDIO`, `TECH_UI`, `DRAWER_STYLES` and `ICON_CUSTOMIZATION`) |
 | 1.25 | Seven presets (Midnight Neon, Aurora, Solar Pop, Cyber Violet, Frosted Glass, Creative Minimal, Fresh Mint); 13 named accent swatches; gradient strength; high contrast (7 to 1); bold type; eleven textures with opacity, size, softness and colour, over the wallpaper and behind screens; chat requests for contrast and textures | `THEME_PRESETS_2`, `TEXTURES` | Full only: waiting for a phone test (both follow `THEME_STUDIO`) |
 | 1.26 | The Command Center (command bar, favourite and recent apps, time, date and battery, shortcuts to Android's internet, Bluetooth, display, battery and sound pages, wallpaper, clock and theme), opened from the home menu or a gesture, closed by drag, tap outside or predictive Back; Enhanced motion; app launch styles; animation speed; folders that open out of their icon; the Depth drawer; a haptics switch; lighter effects in battery saver | `COMMAND_CENTER`, `MOTION_ENGINE` | Full only: waiting for a phone test (the motion level and Enhanced follow `THEME_STUDIO`; the Depth drawer follows `DRAWER_STYLES`) |
+| 1.27 | Clock Studio (15 faces in four kinds: digital, analog, flip and creative; font, weight, size, position, colour, background with opacity and texture, shadow, 12/24-hour, seconds, date, day, battery line, a second time zone, an optional flip click) and Battery Studio (classic, ring, bar, percentage, vertical, compact and dashboard styles; colour by charge, thresholds, thickness, track, charging glow) on one screen with a live preview; Date, Apps, Quick actions and Search widgets | `CLOCK_STUDIO`, `BATTERY_STUDIO`, `WIDGET_LIBRARY` | Full only: waiting for a phone test |
 
 Policy check for 1.17: no new permission and no new data. Widget styles are stored with each
 widget on the phone (and in exported profiles, as part of the home screen).
+
+Policy check for 1.27: no new permission, no network use and no new data leaving the phone.
+The clock and battery are drawn inside the launcher's own window; nothing changes the status bar
+or its battery icon, and there is no overlay or accessibility service. The battery level, charging
+state and the other readings come from the sticky `ACTION_BATTERY_CHANGED` broadcast and
+`BatteryManager` (no permission), read only while a battery widget or the studio is on screen,
+and the widget shows only what Android reports (no estimated health or cycle counts). The second
+time zone is computed on the phone from Java's time-zone data. The flip click is Android's own
+touch sound (`playSoundEffect`), off by default and silent when touch sounds are off. The Date
+widget opens the calendar app with a public intent (`CalendarContract` time URI, else the calendar
+app category); Quick actions open Android's own panels and settings pages and the wallpaper
+pickers, as the 1.26 shortcuts do; the Apps widget lists apps the launcher already shows. The new
+choices are stored with the other settings on the phone and in exported profiles. No
+AI-generated content.
 
 Policy check for 1.26: no new permission, no network use and no new data. The Command Center and
 the folder cards are drawn inside the launcher's own window: no `SYSTEM_ALERT_WINDOW`, no

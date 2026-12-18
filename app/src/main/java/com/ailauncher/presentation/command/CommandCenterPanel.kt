@@ -279,7 +279,7 @@ private fun ShortcutTile(shortcut: CommandCenter.Shortcut, onClick: () -> Unit, 
     }
 }
 
-private val CommandCenter.Shortcut.icon: ImageVector
+internal val CommandCenter.Shortcut.icon: ImageVector
     get() = when (this) {
         CommandCenter.Shortcut.INTERNET -> Icons.Rounded.Wifi
         CommandCenter.Shortcut.BLUETOOTH -> Icons.Rounded.Bluetooth

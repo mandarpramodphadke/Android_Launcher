@@ -36,6 +36,7 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalConfiguration
@@ -46,8 +47,14 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.ailauncher.BuildConfig
 import com.ailauncher.domain.dayroutine.DayView
+import com.ailauncher.domain.model.ClockFace
+import com.ailauncher.domain.model.ClockFamily
+import com.ailauncher.domain.model.ClockZones
 import com.ailauncher.domain.model.UpcomingEvent
 import com.ailauncher.domain.model.WidgetDensity
 import com.ailauncher.domain.system.SystemFormat
@@ -55,6 +62,8 @@ import com.ailauncher.domain.system.SystemGlance
 import com.ailauncher.domain.system.SystemGlanceRules
 import com.ailauncher.domain.ui.StatusLevel
 import com.ailauncher.presentation.components.StatusColors
+import com.ailauncher.presentation.theme.LauncherTheme
+import com.ailauncher.presentation.theme.LocalLauncherStyle
 import com.ailauncher.presentation.theme.StudioColors
 import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
@@ -189,8 +198,16 @@ internal fun ClockKitWidget(now: ZonedDateTime, use24Hour: Boolean, upcoming: Up
     val amPm = if (use24Hour) null else now.format(DateTimeFormatter.ofPattern("a", locale))
     val date = now.format(DateTimeFormatter.ofPattern(if (spec.expanded) "EEEE d MMMM" else "EEE d MMM", locale))
     val next = agendaItems(null, null, upcoming, 0, 0, now, use24Hour, locale).firstOrNull { it.target == AgendaTarget.CLOCK }
-    val spoken = listOfNotNull("$time${amPm?.let { " $it" } ?: ""}", date, next?.let { "${it.label} ${it.text}" }).joinToString(", ")
+    // CLOCK_STUDIO: the widget follows the studio's analog and flip faces and its second time zone.
+    val studio = LocalLauncherStyle.current.takeIf { BuildConfig.CLOCK_STUDIO }
+    val zone = studio?.clockDesign?.secondZone?.let { ClockZones.line(now, it, use24Hour, locale) }
+    val spoken = listOfNotNull("$time${amPm?.let { " $it" } ?: ""}", date, zone, next?.let { "${it.label} ${it.text}" }).joinToString(", ")
     BoxWithConstraints(Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 6.dp).clearAndSetSemantics { contentDescription = spoken }, contentAlignment = Alignment.CenterStart) {
+        val family = studio?.clockFace?.family
+        if (!spec.minimal && studio != null && (family == ClockFamily.ANALOG || family == ClockFamily.FLIP)) {
+            StudioClockKit(studio.clockFace, now, use24Hour, date, zone, next?.text?.takeIf { !spec.compact }, maxHeight, studio.clockDesign.accent != null)
+            return@BoxWithConstraints
+        }
         if (spec.minimal) {
             Row(verticalAlignment = Alignment.Bottom) {
                 Text(time, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Light, maxLines = 1)
@@ -235,6 +252,9 @@ internal fun ClockKitWidget(now: ZonedDateTime, use24Hour: Boolean, upcoming: Up
                 amPm?.let { Text(" $it", style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(bottom = 4.dp), maxLines = 1) }
             }
             Text(date, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+            if (!spec.compact && zone != null) {
+                Text(zone, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
             if (!spec.compact && next != null) {
                 Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 4.dp)) {
                     if (spec.showIcons) {
@@ -244,6 +264,50 @@ internal fun ClockKitWidget(now: ZonedDateTime, use24Hour: Boolean, upcoming: Up
                     Text(next.text, style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
+        }
+    }
+}
+
+/** CLOCK_STUDIO: the Clock widget with the studio's dial or flip cards, sized to the widget. */
+@Composable
+private fun StudioClockKit(face: ClockFace, now: ZonedDateTime, use24Hour: Boolean, date: String, zone: String?, next: String?, room: Dp, accentCards: Boolean) {
+    val scheme = MaterialTheme.colorScheme
+    val ink = ClockInk(
+        digits = scheme.onSurface,
+        content = scheme.onSurface,
+        secondary = scheme.onSurfaceVariant,
+        accent = scheme.primary,
+        accent2 = scheme.primary,
+        onAccent = scheme.onPrimary,
+        backing = scheme.surfaceContainerHighest,
+        shadow = null,
+        themeBrush = false,
+    )
+    val locale = LocalConfiguration.current.locales[0]
+    val side = (room - 4.dp).coerceIn(40.dp, 128.dp)
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        if (face.family == ClockFamily.FLIP) {
+            val height = side.coerceAtMost(72.dp)
+            val cardSize = Size(height.value * 0.82f, height.value)
+            val digits = TextStyle(fontSize = (height.value * 0.6f).sp, lineHeight = (height.value * 0.6f).sp, fontWeight = FontWeight.Bold, color = if (accentCards) scheme.onPrimary else Color.White)
+            val card = if (accentCards) scheme.primary else FlipCardColor
+            val animate = LauncherTheme.tokens.motion.movement
+            Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                FlipCard(now.format(DateTimeFormatter.ofPattern(if (use24Hour) "HH" else "hh", locale)), cardSize, digits, card, animate, sound = false)
+                FlipCard(now.format(DateTimeFormatter.ofPattern("mm", locale)), cardSize, digits, card, animate, sound = false)
+            }
+        } else {
+            StudioDial(face, now, ink, seconds = false, modifier = Modifier.size(side))
+            Spacer(Modifier.width(4.dp))
+        }
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f)) {
+            if (face.family == ClockFamily.ANALOG) {
+                Text(now.format(DateTimeFormatter.ofPattern(if (use24Hour) "HH:mm" else "h:mm a", locale)), style = MaterialTheme.typography.titleLarge, maxLines = 1)
+            }
+            Text(date, style = MaterialTheme.typography.labelLarge, color = scheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            zone?.let { Text(it, style = MaterialTheme.typography.labelMedium, color = scheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+            next?.let { Text(it, style = MaterialTheme.typography.labelMedium, color = scheme.primary, maxLines = 1, overflow = TextOverflow.Ellipsis) }
         }
     }
 }

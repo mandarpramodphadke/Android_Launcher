@@ -18,7 +18,7 @@ enum class FeatureArea(val title: String) {
 
 /** Where a feature is opened or set up. */
 enum class FeatureDestination {
-    SETTINGS, CHAT, PLANNER, CALENDARS, SEARCH, ROUTINES, MODEL_LAB, SYSTEM_INFO, ANDROID_LAB, PROFILE, PRIVACY_DATA, QUICK_CONTROLS, HOME_LAYOUT, DAY_ROUTINE, THEME_STUDIO, DRAWER_STYLE,
+    SETTINGS, CHAT, PLANNER, CALENDARS, SEARCH, ROUTINES, MODEL_LAB, SYSTEM_INFO, ANDROID_LAB, PROFILE, PRIVACY_DATA, QUICK_CONTROLS, HOME_LAYOUT, DAY_ROUTINE, THEME_STUDIO, DRAWER_STYLE, CLOCK_STUDIO, BATTERY_STUDIO,
 }
 
 data class Feature(
@@ -48,6 +48,21 @@ object FeatureCatalog {
         Feature("smart_folders", FeatureArea.HOME, "Smart folders", "Folders that fill themselves: new apps, most used, unused, a category.", "SMART_FOLDERS", FeatureDestination.SETTINGS),
         Feature("icons", FeatureArea.HOME, "Icon packs and shapes", "Icon packs, icon shapes and sizes, names under icons.", "ICON_CUSTOMIZATION", FeatureDestination.SETTINGS),
         Feature("clock", FeatureArea.HOME, "Clock styles", "Clock faces and fonts, battery next to the date.", "CLOCK_STYLES", FeatureDestination.SETTINGS),
+        Feature(
+            "clock_studio", FeatureArea.HOME, "Clock Studio",
+            "Fifteen clock faces: digital, analog, a flip clock and creative ones; size, weight, position, colour, a card or glass behind it, seconds and a second time zone, previewed over your wallpaper. Long-press the clock to open it.",
+            "CLOCK_STUDIO", FeatureDestination.CLOCK_STUDIO,
+        ),
+        Feature(
+            "battery_studio", FeatureArea.HOME, "Battery Studio",
+            "The Battery widget as a ring, bar, big percentage, upright battery, compact icon or dashboard, with your colours, low levels, thickness and a charging glow.",
+            "BATTERY_STUDIO", FeatureDestination.BATTERY_STUDIO,
+        ),
+        Feature(
+            "widget_library", FeatureArea.HOME, "Widget library",
+            "Date, Apps (favourite, most used or recent), Quick actions and Search widgets, resizable and in your theme (long-press the home screen ▸ Widgets).",
+            "WIDGET_LIBRARY", FeatureDestination.HOME_LAYOUT,
+        ),
         Feature("blur", FeatureArea.HOME, "Blur and parallax", "Blur behind the drawer and menus, wallpaper that moves with the pages.", "BLUR_EFFECTS", FeatureDestination.SETTINGS),
         Feature("dock", FeatureArea.HOME, "Dock and grid", "Dock looks, the command bar in the dock, rows, name size and font.", "DOCK_AND_GRID", FeatureDestination.SETTINGS),
         Feature("command_center", FeatureArea.HOME, "Command Center", "One floating panel: ask Aura or find an app, favourite and recent apps, the time and battery, and shortcuts to internet, Bluetooth, display, battery, sound, wallpaper, clock and theme. Open it from the home menu or a gesture.", "COMMAND_CENTER", FeatureDestination.SETTINGS),

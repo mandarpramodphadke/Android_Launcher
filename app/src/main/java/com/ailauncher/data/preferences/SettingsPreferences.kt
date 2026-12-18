@@ -11,13 +11,15 @@ import androidx.datastore.preferences.core.stringSetPreferencesKey
 import com.ailauncher.domain.ai.CustomSampling
 import com.ailauncher.domain.model.AppTheme
 import com.ailauncher.domain.model.AssistantProfile
+import com.ailauncher.domain.model.BatteryDesign
+import com.ailauncher.domain.model.ClockDesign
 import com.ailauncher.domain.model.DrawerLayout
 import com.ailauncher.domain.model.DrawerLook
 import com.ailauncher.domain.model.GestureAction
 import com.ailauncher.domain.model.HomePart
 import com.ailauncher.domain.model.LauncherSettings
-import com.ailauncher.domain.model.MotionSettings
 import com.ailauncher.domain.model.ModelConfig
+import com.ailauncher.domain.model.MotionSettings
 import com.ailauncher.domain.model.ThemeStudio
 import kotlinx.serialization.json.Json
 
@@ -106,6 +108,12 @@ internal object SettingsKeys {
 
     /** MOTION_ENGINE: the [MotionSettings] as JSON; absent means the defaults. */
     val MOTION = stringPreferencesKey("motion_settings")
+
+    /** CLOCK_STUDIO: the [ClockDesign] as JSON; absent means the defaults. */
+    val CLOCK_DESIGN = stringPreferencesKey("clock_design")
+
+    /** BATTERY_STUDIO: the [BatteryDesign] as JSON; absent means the defaults. */
+    val BATTERY_DESIGN = stringPreferencesKey("battery_design")
 
     val CONTEXT_SIZE = intPreferencesKey("model_context_size")
     val THREADS = intPreferencesKey("model_threads")
@@ -211,6 +219,8 @@ internal fun Preferences.toLauncherSettings(): LauncherSettings {
             (this[SettingsKeys.GRID_COLUMNS] ?: defaults.gridColumns).coerceIn(4, 5),
         ),
         motion = decodeMotion(this[SettingsKeys.MOTION]),
+        clockDesign = decodeClockDesign(this[SettingsKeys.CLOCK_DESIGN]),
+        batteryDesign = decodeBatteryDesign(this[SettingsKeys.BATTERY_DESIGN]),
     )
 }
 
@@ -238,6 +248,16 @@ internal fun decodeMotion(text: String?): MotionSettings =
     text?.let { runCatching { studioJson.decodeFromString(MotionSettings.serializer(), it) }.getOrNull() } ?: MotionSettings()
 
 internal fun encodeMotion(motion: MotionSettings): String = studioJson.encodeToString(MotionSettings.serializer(), motion)
+
+internal fun decodeClockDesign(text: String?): ClockDesign =
+    text?.let { runCatching { studioJson.decodeFromString(ClockDesign.serializer(), it) }.getOrNull() }?.cleaned() ?: ClockDesign()
+
+internal fun encodeClockDesign(design: ClockDesign): String = studioJson.encodeToString(ClockDesign.serializer(), design.cleaned())
+
+internal fun decodeBatteryDesign(text: String?): BatteryDesign =
+    text?.let { runCatching { studioJson.decodeFromString(BatteryDesign.serializer(), it) }.getOrNull() }?.cleaned() ?: BatteryDesign()
+
+internal fun encodeBatteryDesign(design: BatteryDesign): String = studioJson.encodeToString(BatteryDesign.serializer(), design.cleaned())
 
 internal fun MutablePreferences.writeLauncherSettings(s: LauncherSettings) {
     this[SettingsKeys.ONBOARDING_COMPLETED] = s.onboardingCompleted
@@ -319,6 +339,8 @@ internal fun MutablePreferences.writeLauncherSettings(s: LauncherSettings) {
     this[SettingsKeys.REDUCE_MOTION] = s.reduceMotion
     if (s.studio.isDefault) remove(SettingsKeys.THEME_STUDIO) else this[SettingsKeys.THEME_STUDIO] = encodeStudio(s.studio.cleaned())
     if (s.motion.isDefault) remove(SettingsKeys.MOTION) else this[SettingsKeys.MOTION] = encodeMotion(s.motion)
+    if (s.clockDesign.cleaned().isDefault) remove(SettingsKeys.CLOCK_DESIGN) else this[SettingsKeys.CLOCK_DESIGN] = encodeClockDesign(s.clockDesign)
+    if (s.batteryDesign.cleaned().isDefault) remove(SettingsKeys.BATTERY_DESIGN) else this[SettingsKeys.BATTERY_DESIGN] = encodeBatteryDesign(s.batteryDesign)
     val look = s.drawerLook.cleaned()
     val columns = s.gridColumns.coerceIn(4, 5)
     if (look == DrawerLook.legacy(s.drawerLayout, columns) || !look.inStepWith(s.drawerLayout, columns)) {

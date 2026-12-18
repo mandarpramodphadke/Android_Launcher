@@ -62,8 +62,8 @@ android {
         applicationId = "com.ailauncher"
         minSdk = libs.versions.minSdk.get().toInt()
         targetSdk = libs.versions.targetSdk.get().toInt()
-        versionCode = 29
-        versionName = "1.26.0"
+        versionCode = 30
+        versionName = "1.27.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables.useSupportLibrary = true
@@ -156,6 +156,10 @@ android {
     // 1.26: COMMAND_CENTER (one panel with the command bar, favourite and recent apps, clock,
     // battery and shortcuts) and MOTION_ENGINE (Enhanced motion, speed, app launch styles, folders
     // from the icon, the Depth drawer, lighter effects in battery saver).
+    // 1.27: CLOCK_STUDIO (ten more clock faces, flip clock, seconds, second time zone, size,
+    // alignment, accent, card, texture and shadow), BATTERY_STUDIO (ring, bar, percentage,
+    // vertical, compact and dashboard battery styles, thresholds, charging pulse) and
+    // WIDGET_LIBRARY (Date, Apps, Quick actions and Search widgets).
     flavorDimensions += "distribution"
     productFlavors {
         create("full") {
@@ -202,6 +206,9 @@ android {
             buildConfigField("boolean", "TEXTURES", "true")
             buildConfigField("boolean", "COMMAND_CENTER", "true")
             buildConfigField("boolean", "MOTION_ENGINE", "true")
+            buildConfigField("boolean", "CLOCK_STUDIO", "true")
+            buildConfigField("boolean", "BATTERY_STUDIO", "true")
+            buildConfigField("boolean", "WIDGET_LIBRARY", "true")
         }
         create("play") {
             dimension = "distribution"
@@ -249,6 +256,9 @@ android {
             buildConfigField("boolean", "TEXTURES", "false")
             buildConfigField("boolean", "COMMAND_CENTER", "false")
             buildConfigField("boolean", "MOTION_ENGINE", "false")
+            buildConfigField("boolean", "CLOCK_STUDIO", "false")
+            buildConfigField("boolean", "BATTERY_STUDIO", "false")
+            buildConfigField("boolean", "WIDGET_LIBRARY", "false")
         }
     }
 

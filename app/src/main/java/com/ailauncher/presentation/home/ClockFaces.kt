@@ -120,6 +120,10 @@ internal fun StyledClock(now: ZonedDateTime, use24Hour: Boolean, tint: Wallpaper
             )
         }
         ClockFace.CLASSIC -> Unit // drawn by ClockWidget itself
+        // CLOCK_STUDIO's faces are drawn by StudioClock; without the studio they read as Classic.
+        ClockFace.BOLD, ClockFace.SPLIT, ClockFace.DIAL_MINIMAL, ClockFace.DIAL_GEOMETRIC, ClockFace.DIAL_THIN,
+        ClockFace.DIAL_ACCENT, ClockFace.FLIP, ClockFace.GRADIENT, ClockFace.CIRCULAR, ClockFace.FLOATING,
+        -> Unit
     }
 }
 
@@ -159,7 +163,7 @@ private fun DrawScope.hand(center: Offset, angle: Double, length: Float, width: 
 }
 
 /** A point at [radius] from the centre, [angle] radians clockwise from twelve o'clock. */
-private fun polar(angle: Double, radius: Float): Offset = Offset((sin(angle) * radius).toFloat(), (-cos(angle) * radius).toFloat())
+internal fun polar(angle: Double, radius: Float): Offset = Offset((sin(angle) * radius).toFloat(), (-cos(angle) * radius).toFloat())
 
 private val ONES = listOf("", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve", "thirteen", "fourteen", "fifteen", "sixteen", "seventeen", "eighteen", "nineteen")
 private val TENS = listOf("", "", "twenty", "thirty", "forty", "fifty")

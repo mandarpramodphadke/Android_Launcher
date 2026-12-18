@@ -13,7 +13,10 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
@@ -59,10 +62,14 @@ import com.ailauncher.domain.home.DrawerArrangement
 import com.ailauncher.domain.model.AppCategory
 import com.ailauncher.domain.model.AppInfo
 import com.ailauncher.domain.model.AppTheme
+import com.ailauncher.domain.model.AppsSource
 import com.ailauncher.domain.model.AssistantProfile
 import com.ailauncher.domain.model.AssistantTone
 import com.ailauncher.domain.model.BackgroundStyle
+import com.ailauncher.domain.model.BatteryDesign
 import com.ailauncher.domain.model.BatteryGlance
+import com.ailauncher.domain.model.BatteryStyle
+import com.ailauncher.domain.model.BatteryThickness
 import com.ailauncher.domain.model.CalendarFeed
 import com.ailauncher.domain.model.CardStyle
 import com.ailauncher.domain.model.CategorizationProgress
@@ -70,8 +77,14 @@ import com.ailauncher.domain.model.CategorySource
 import com.ailauncher.domain.model.ChatBackground
 import com.ailauncher.domain.model.ChatMessage
 import com.ailauncher.domain.model.ChatRole
+import com.ailauncher.domain.model.ClockAlignment
+import com.ailauncher.domain.model.ClockDesign
 import com.ailauncher.domain.model.ClockFace
+import com.ailauncher.domain.model.ClockFamily
 import com.ailauncher.domain.model.ClockFont
+import com.ailauncher.domain.model.ClockPlate
+import com.ailauncher.domain.model.ClockStudioDraft
+import com.ailauncher.domain.model.ClockWeight
 import com.ailauncher.domain.model.CommandCenter
 import com.ailauncher.domain.model.ContactMatch
 import com.ailauncher.domain.model.ContrastLevel
@@ -177,7 +190,10 @@ import com.ailauncher.presentation.home.HomeCallbacks
 import com.ailauncher.presentation.home.HomeContent
 import com.ailauncher.presentation.home.HomeUiState
 import com.ailauncher.presentation.home.InstantResults
+import com.ailauncher.presentation.home.LauncherWidgetCallbacks
 import com.ailauncher.presentation.home.LauncherWidgetData
+import com.ailauncher.presentation.home.LauncherWidgetView
+import com.ailauncher.presentation.home.StudioClock
 import com.ailauncher.presentation.home.WidgetEditor
 import com.ailauncher.presentation.hub.FeatureHubContent
 import com.ailauncher.presentation.lab.AndroidLabContent
@@ -201,6 +217,9 @@ import com.ailauncher.presentation.search.SearchActions
 import com.ailauncher.presentation.search.SearchContent
 import com.ailauncher.presentation.settings.ActionSetting
 import com.ailauncher.presentation.settings.ChoiceSetting
+import com.ailauncher.presentation.settings.ClockStudioActions
+import com.ailauncher.presentation.settings.ClockStudioContent
+import com.ailauncher.presentation.settings.ClockStudioUiState
 import com.ailauncher.presentation.settings.DrawerStyleActions
 import com.ailauncher.presentation.settings.DrawerStyleContent
 import com.ailauncher.presentation.settings.HomeLayoutChoice
@@ -209,6 +228,7 @@ import com.ailauncher.presentation.settings.OverheatSwitch
 import com.ailauncher.presentation.settings.SectionTitle
 import com.ailauncher.presentation.settings.SettingBlocks
 import com.ailauncher.presentation.settings.SettingsSearchField
+import com.ailauncher.presentation.settings.StudioTab
 import com.ailauncher.presentation.settings.SwitchSetting
 import com.ailauncher.presentation.settings.ThemePicker
 import com.ailauncher.presentation.settings.ThemeStudioActions
@@ -715,6 +735,65 @@ class ThemeScreenshotTest {
                     )
                 })
             }
+            // 1.27 (full version): Clock Studio, Battery Studio and the widget library.
+            if (BuildConfig.CLOCK_STUDIO) {
+                add(Shot("home-clock-flip-material-you") {
+                    Home(settings(AppTheme.MATERIAL_YOU, ThemeMode.DARK).copy(clockFace = ClockFace.FLIP, clockDesign = ClockDesign(alignment = ClockAlignment.CENTER)), DarkWallpaper, WallpaperTint.Light)
+                })
+                add(Shot("home-clock-geometric-glass-classic-light") {
+                    Home(
+                        settings(AppTheme.CLASSIC, ThemeMode.LIGHT).copy(clockFace = ClockFace.DIAL_GEOMETRIC, clockDesign = ClockDesign(plate = ClockPlate.GLASS, secondZone = "Asia/Tokyo")),
+                        LightWallpaper,
+                        WallpaperTint.Dark,
+                    )
+                })
+                add(Shot("home-clock-split-accent-cyber-tech") {
+                    Home(
+                        settings(AppTheme.CYBER_TECH).copy(
+                            clockFace = ClockFace.SPLIT,
+                            clockDesign = ClockDesign(seconds = true, weight = ClockWeight.THIN, size = 120, accent = 0x22D3EE, secondZone = "Europe/London"),
+                        ),
+                        DarkWallpaper,
+                        WallpaperTint.Light,
+                    )
+                })
+                add(Shot("home-clock-circular-card-texture-liquid-glass") {
+                    Home(
+                        settings(AppTheme.LIQUID_GLASS, ThemeMode.DARK).copy(
+                            clockFace = ClockFace.CIRCULAR,
+                            clockDesign = ClockDesign(plate = ClockPlate.SOFT, plateOpacity = 80, texture = Texture.GRAIN, alignment = ClockAlignment.CENTER),
+                        ),
+                        DarkWallpaper,
+                        WallpaperTint.Light,
+                    )
+                })
+                add(Shot("clock-faces-digital-and-flip") {
+                    ClockGallery(settings(AppTheme.MATERIAL_YOU, ThemeMode.DARK), DarkWallpaper, WallpaperTint.Light, ClockFace.entries.filter { it.family == ClockFamily.DIGITAL || it.family == ClockFamily.FLIP })
+                })
+                add(Shot("clock-faces-analog-and-creative") {
+                    ClockGallery(settings(AppTheme.CLASSIC, ThemeMode.LIGHT), LightWallpaper, WallpaperTint.Dark, ClockFace.entries.filter { it.family == ClockFamily.ANALOG || it.family == ClockFamily.CREATIVE })
+                })
+                add(Shot("clock-studio-flip-material-you-dark") {
+                    val chosen = settings(AppTheme.MATERIAL_YOU, ThemeMode.DARK)
+                    StudioScene(chosen, StudioTab.CLOCK, ClockStudioDraft.from(chosen).copy(face = ClockFace.FLIP, clock = ClockDesign(alignment = ClockAlignment.CENTER, plate = ClockPlate.GLASS)))
+                })
+            }
+            if (BuildConfig.BATTERY_STUDIO) {
+                add(Shot("battery-styles-material-you-dark") { BatteryGallery(settings(AppTheme.MATERIAL_YOU, ThemeMode.DARK), DarkWallpaper, WallpaperTint.Light) })
+                add(Shot("battery-styles-classic-light") { BatteryGallery(settings(AppTheme.CLASSIC, ThemeMode.LIGHT), LightWallpaper, WallpaperTint.Dark) })
+                add(Shot("battery-studio-ring-classic-light") {
+                    val chosen = settings(AppTheme.CLASSIC, ThemeMode.LIGHT)
+                    StudioScene(chosen, StudioTab.BATTERY, ClockStudioDraft.from(chosen).copy(battery = BatteryDesign(style = BatteryStyle.RING, thickness = BatteryThickness.THICK)), LightWallpaper, WallpaperTint.Dark)
+                })
+            }
+            if (BuildConfig.WIDGET_LIBRARY) {
+                add(Shot("home-widget-library-material-you") {
+                    Home(settings(AppTheme.MATERIAL_YOU, ThemeMode.DARK), DarkWallpaper, WallpaperTint.Light, page = 1, items = LibraryPageOne, data = LibraryData)
+                })
+                add(Shot("home-widget-library-month-classic-light") {
+                    Home(settings(AppTheme.CLASSIC, ThemeMode.LIGHT), LightWallpaper, WallpaperTint.Dark, page = 1, items = LibraryPageTwo, data = LibraryData)
+                })
+            }
             add(Shot("settings-theme-picker-light") { Picker(settings(AppTheme.COLORFUL, ThemeMode.LIGHT)) })
             add(Shot("settings-theme-picker-dark") { Picker(settings(AppTheme.NEON, ThemeMode.DARK)) })
         }
@@ -790,6 +869,97 @@ class ThemeScreenshotTest {
                     instant = instant,
                 )
             }
+        }
+    }
+
+    /** CLOCK_STUDIO (1.27): [faces] two to a row, each with its name, as the home screen draws them. */
+    @Composable
+    private fun ClockGallery(settings: LauncherSettings, wallpaper: Brush, tint: WallpaperTint, faces: List<ClockFace>) {
+        AiLauncherTheme(settings) {
+            Box(Modifier.fillMaxSize().background(wallpaper)) {
+                Column(Modifier.fillMaxSize().padding(horizontal = 12.dp, vertical = 28.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    faces.chunked(2).forEach { row ->
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            row.forEach { face ->
+                                Column(Modifier.weight(1f)) {
+                                    val style = LocalLauncherStyle.current.copy(
+                                        clockFace = face,
+                                        clockBattery = true,
+                                        clockDesign = ClockDesign(size = 70, secondZone = "Europe/London".takeIf { face == ClockFace.FLOATING }),
+                                    )
+                                    CompositionLocalProvider(LocalLauncherStyle provides style) {
+                                        StudioClock(Now, false, tint, style, BatteryGlance(76, false), onClick = {}, modifier = Modifier.height(140.dp), live = false)
+                                    }
+                                    Text("${face.family.label} · ${face.label}", style = MaterialTheme.typography.labelMedium, color = tint.secondary)
+                                }
+                            }
+                            if (row.size == 1) Spacer(Modifier.weight(1f))
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    /** BATTERY_STUDIO (1.27): every Battery widget style at a few levels, as on the home screen. */
+    @Composable
+    private fun BatteryGallery(settings: LauncherSettings, wallpaper: Brush, tint: WallpaperTint) {
+        AiLauncherTheme(settings) {
+            Box(Modifier.fillMaxSize().background(wallpaper)) {
+                Column(Modifier.fillMaxSize().padding(horizontal = 12.dp, vertical = 28.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    BatteryCase(BatteryStyle.RING, 64, true, 4, 1, tint)
+                    BatteryCase(BatteryStyle.BAR, 18, false, 4, 1, tint)
+                    BatteryCase(BatteryStyle.DASHBOARD, 82, true, 4, 2, tint)
+                    Row {
+                        BatteryCase(BatteryStyle.PERCENT, 100, true, 2, 1, tint)
+                        BatteryCase(BatteryStyle.VERTICAL, 7, false, 2, 1, tint)
+                    }
+                    Row {
+                        BatteryCase(BatteryStyle.ICON, 45, false, 2, 1, tint)
+                        BatteryCase(BatteryStyle.CLASSIC, 45, false, 2, 1, tint)
+                    }
+                }
+            }
+        }
+    }
+
+    @Composable
+    private fun BatteryCase(style: BatteryStyle, level: Int, charging: Boolean, spanX: Int, spanY: Int, tint: WallpaperTint) {
+        val glance = TechFixture.glance.copy(
+            batteryPercent = level,
+            charging = charging,
+            batteryPlugged = if (charging) "USB" else null,
+            batteryVoltageMv = 4_180,
+            chargeTimeLeftMillis = if (charging && level < 100) 85 * 60_000L else null,
+        )
+        val base = LocalLauncherStyle.current
+        CompositionLocalProvider(LocalLauncherStyle provides base.copy(batteryDesign = BatteryDesign(style = style))) {
+            Box(Modifier.size(92.dp * spanX, 96.dp * spanY)) {
+                LauncherWidgetView(
+                    config = LauncherWidgetConfig(LauncherWidgetKind.BATTERY),
+                    data = LauncherWidgetData(system = glance),
+                    now = Now,
+                    use24Hour = false,
+                    callbacks = LauncherWidgetCallbacks(),
+                    onLongPress = {},
+                    tint = tint,
+                )
+            }
+        }
+    }
+
+    /** CLOCK_STUDIO / BATTERY_STUDIO (1.27): the studio over a sample wallpaper, with [draft] previewed. */
+    @Composable
+    private fun StudioScene(settings: LauncherSettings, tab: StudioTab, draft: ClockStudioDraft, wallpaper: Brush = DarkWallpaper, tint: WallpaperTint = WallpaperTint.Light) {
+        AiLauncherTheme(settings) {
+            ClockStudioContent(
+                ui = ClockStudioUiState(settings, draft, BatteryGlance(76, false)),
+                actions = ClockStudioActions(),
+                initialTab = tab,
+                now = Now,
+                previewTint = tint,
+                previewBackground = wallpaper,
+            )
         }
     }
 
@@ -1488,6 +1658,29 @@ class ThemeScreenshotTest {
                 kitWidget(1, LauncherWidgetKind.ASK_AI, 0, 0, 2, 4, 1, glass.copy(textSize = WidgetTextSize.LARGE)),
                 kitWidget(2, LauncherWidgetKind.UP_NEXT, 0, 0, 3, 4, 2, glass.copy(padding = WidgetPadding.ROOMY, showIcons = false)),
             )
+        }
+
+        /** WIDGET_LIBRARY (1.27): Search, Date and Quick actions side by side, favourite apps. */
+        val LibraryPageOne by lazy {
+            listOf(
+                kitWidget(1, LauncherWidgetKind.SEARCH, 1, 0, 0, 4, 1),
+                kitWidget(2, LauncherWidgetKind.DATE, 1, 0, 1, 2, 2),
+                kitWidget(3, LauncherWidgetKind.QUICK_ACTIONS, 1, 2, 1, 2, 2),
+                kitWidget(4, LauncherWidgetKind.APPS, 1, 0, 3, 4, 1),
+            )
+        }
+
+        /** The month, the most used apps with names, and Quick actions in one row. */
+        val LibraryPageTwo by lazy {
+            listOf(
+                kitWidget(1, LauncherWidgetKind.DATE, 1, 0, 0, 4, 2),
+                HomeItem(2, GridPosition(1, 0, 2, 4, 2), HomeItemContent.LauncherWidget(LauncherWidgetConfig(LauncherWidgetKind.APPS, listName = AppsSource.FREQUENT.key))),
+                kitWidget(3, LauncherWidgetKind.QUICK_ACTIONS, 1, 0, 4, 4, 1),
+            )
+        }
+
+        val LibraryData by lazy {
+            KitData.copy(apps = Apps.mapIndexed { index, app -> app.copy(launchCount = 60 - index * 2, lastLaunchedAt = Now.toInstant().toEpochMilli() - index * 60_000L) })
         }
 
         /** [kind] as Minimal and Compact in one row each, and Expanded in three rows. */

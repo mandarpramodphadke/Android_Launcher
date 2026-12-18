@@ -195,7 +195,7 @@ fun ThemeStudioContent(ui: ThemeStudioUiState, actions: ThemeStudioActions, firs
 }
 
 @Composable
-private fun ApplyBar(changed: Boolean, onDiscard: () -> Unit, onApply: () -> Unit) {
+internal fun ApplyBar(changed: Boolean, onDiscard: () -> Unit, onApply: () -> Unit) {
     Surface(color = MaterialTheme.colorScheme.surfaceContainer) {
         Row(
             Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 16.dp, vertical = 10.dp),
@@ -495,7 +495,7 @@ private val swatches: List<Pair<Int, String>> by lazy {
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun AccentChoice(title: String, subtitle: String, value: Int?, onPick: (Int?) -> Unit) {
+internal fun AccentChoice(title: String, subtitle: String, value: Int?, defaultLabel: String = "Theme's", onPick: (Int?) -> Unit) {
     var editing by rememberSaveable { mutableStateOf(false) }
     Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
         Text(title, style = MaterialTheme.typography.titleSmall)
@@ -503,7 +503,7 @@ private fun AccentChoice(title: String, subtitle: String, value: Int?, onPick: (
         val chosen = if (BuildConfig.THEME_PRESETS_2 && value != null) "${AccentPalette.nameOf(value)} · " else ""
         Text(chosen + subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 6.dp)) {
-            FilterChip(selected = value == null, onClick = { onPick(null) }, label = { Text("Theme's") })
+            FilterChip(selected = value == null, onClick = { onPick(null) }, label = { Text(defaultLabel) })
             swatches.forEach { (swatch, name) -> Swatch(swatch, name, value == swatch) { onPick(swatch) } }
             val custom = value?.takeIf { v -> swatches.none { it.first == v } }
             Box(
@@ -633,7 +633,7 @@ private fun TextureChoices(value: TextureSettings, onChange: (TextureSettings) -
 }
 
 @Composable
-private fun TextureTile(texture: Texture, selected: Boolean, onClick: () -> Unit) {
+internal fun TextureTile(texture: Texture, selected: Boolean, onClick: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
     val shape = RoundedCornerShape(12.dp)
     Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.width(64.dp)) {
@@ -660,7 +660,7 @@ private fun TextureTile(texture: Texture, selected: Boolean, onClick: () -> Unit
 }
 
 @Composable
-private fun LabeledSlider(label: String, value: Int, range: IntRange, steps: Int, onChange: (Int) -> Unit) {
+internal fun LabeledSlider(label: String, value: Int, range: IntRange, steps: Int, onChange: (Int) -> Unit) {
     Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)) {
         Text(label, style = MaterialTheme.typography.titleSmall)
         val slider = remember { SliderState(value.toFloat(), steps, range.first.toFloat()..range.last.toFloat()) }

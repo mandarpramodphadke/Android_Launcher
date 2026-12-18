@@ -8,6 +8,7 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import android.provider.AlarmClock
+import android.provider.CalendarContract
 import android.text.format.DateFormat
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.clearText
@@ -301,6 +302,11 @@ class HomeViewModel @Inject constructor(
                 ctx.widgetData.copy(upcoming = ctx.upcoming, glance = ctx.glance, assistantName = settings.assistant.name.ifBlank { "AI" })
             } else {
                 ctx.widgetData
+            }.let { data ->
+                // WIDGET_LIBRARY: the Apps widget picks from the launcher's apps (only when one is placed).
+                val appsWidget = BuildConfig.WIDGET_LIBRARY &&
+                    layout.items.any { (it.content as? HomeItemContent.LauncherWidget)?.config?.kind == LauncherWidgetKind.APPS }
+                if (appsWidget) data.copy(apps = visible) else data
             },
             battery = ctx.battery,
             contextApps = routine?.takeIf { BuildConfig.SMART_ROUTINES && it.untilMillis > now.toInstant().toEpochMilli() }?.let { r ->
@@ -558,6 +564,19 @@ class HomeViewModel @Inject constructor(
     fun openClockApp() {
         bestEffort {
             context.startActivity(Intent(AlarmClock.ACTION_SHOW_ALARMS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        }
+    }
+
+    /** WIDGET_LIBRARY: the Date widget opens the calendar app at today. */
+    fun openCalendarApp() {
+        val today = CalendarContract.CONTENT_URI.buildUpon().appendPath("time").appendPath(System.currentTimeMillis().toString()).build()
+        val opened = runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, today).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }.isSuccess
+        if (!opened) {
+            bestEffort {
+                context.startActivity(
+                    Intent.makeMainSelectorActivity(Intent.ACTION_MAIN, Intent.CATEGORY_APP_CALENDAR).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                )
+            }
         }
     }
 

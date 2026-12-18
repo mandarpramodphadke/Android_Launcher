@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
@@ -153,6 +154,8 @@ class HomeCallbacks(
     /** READABLE_TEXT: the empty-page tip's close button (null: the tip has none). */
     val onHideEmptyPageTip: (() -> Unit)? = null,
     val onConfigureWidget: (HomeItem) -> Unit = {},
+    /** CLOCK_STUDIO: a long press on the clock opens the Clock Studio (null: none). */
+    val onOpenClockStudio: (() -> Unit)? = null,
     /** WIDGET_STYLES: open a launcher widget's style dialog (null when this build doesn't have it). */
     val onStyleWidget: ((HomeItem) -> Unit)? = null,
     val widgets: LauncherWidgetCallbacks = LauncherWidgetCallbacks(),
@@ -317,11 +320,23 @@ private fun HomePage(
             if (page == 0) {
                 Column(Modifier.fillMaxWidth().height(metrics.cellHeight * HEADER_ROWS).padding(horizontal = 8.dp).entrance(entrance.clock)) {
                     Spacer(Modifier.height(12.dp))
-                    ClockWidget(state.now, state.use24Hour, tint, style, onClick = callbacks.onOpenClock, battery = state.battery)
-                    Spacer(Modifier.height(10.dp))
                     // TECH_UI: the layout decides which parts show under the clock.
                     val chips = HomePart.CHIPS in style.homeParts
                     val statusLine = HomePart.STATUS_LINE in style.homeParts
+                    // CLOCK_STUDIO: a big clock shrinks to leave the parts under it their room.
+                    val header = metrics.cellHeight * HEADER_ROWS
+                    val parts = chips || statusLine || HomePart.AGENDA in style.homeParts || HomePart.SYSTEM_READOUT in style.homeParts
+                    ClockWidget(
+                        state.now,
+                        state.use24Hour,
+                        tint,
+                        style,
+                        onClick = callbacks.onOpenClock,
+                        battery = state.battery,
+                        onLongClick = callbacks.onOpenClockStudio,
+                        modifier = Modifier.heightIn(max = if (parts) header * CLOCK_SHARE_WITH_PARTS else header - CLOCK_HEADER_GAPS),
+                    )
+                    Spacer(Modifier.height(10.dp))
                     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         if (chips || statusLine) HeaderChips(state, tint, callbacks, nowPlaying, extras, chips = chips, statusLine = statusLine)
                         // DRAWER_STYLES: the Productivity and Technical layouts' parts.
@@ -490,7 +505,9 @@ private fun MinimalHome(
 ) {
     Column(Modifier.fillMaxSize()) {
         Spacer(Modifier.height(72.dp))
-        Box(Modifier.entrance(entrance.clock)) { ClockWidget(state.now, state.use24Hour, tint, style, onClick = callbacks.onOpenClock, battery = state.battery) }
+        Box(Modifier.entrance(entrance.clock)) {
+            ClockWidget(state.now, state.use24Hour, tint, style, onClick = callbacks.onOpenClock, battery = state.battery, onLongClick = callbacks.onOpenClockStudio)
+        }
         state.upcoming?.let { event ->
             Spacer(Modifier.height(12.dp))
             UpcomingPill(event, state.now, state.use24Hour, tint, plain = true, onClick = callbacks.onOpenClock)
@@ -776,8 +793,15 @@ internal fun ClockWidget(
     tint: WallpaperTint,
     style: LauncherStyle,
     onClick: () -> Unit,
+    modifier: Modifier = Modifier,
     battery: BatteryGlance? = null,
+    /** CLOCK_STUDIO: a long press opens the Clock Studio (null: no long press). */
+    onLongClick: (() -> Unit)? = null,
 ) {
+    if (BuildConfig.CLOCK_STUDIO) {
+        StudioClock(now, use24Hour, tint, style, battery, onClick, modifier, onLongClick)
+        return
+    }
     if (style.clockFace != ClockFace.CLASSIC) {
         StyledClock(now, use24Hour, tint, style, battery?.takeIf { style.clockBattery }, onClick)
         return
@@ -804,8 +828,12 @@ internal fun ClockWidget(
 
 private val NeonCyan = Color(0xFF00E5FF)
 
+/** CLOCK_STUDIO: the share of the header a clock may take when parts sit under it, and the gaps around it. */
+private const val CLOCK_SHARE_WITH_PARTS = 0.66f
+private val CLOCK_HEADER_GAPS = 24.dp
+
 /** The big clock, styled per theme: gradient (Colorful), glow (Neon, before READABLE_TEXT), hairline (Monochrome, minimal). */
-private fun clockTextStyle(tint: WallpaperTint, style: LauncherStyle): TextStyle {
+internal fun clockTextStyle(tint: WallpaperTint, style: LauncherStyle): TextStyle {
     val base = TextStyle(
         // TECH_UI: the Focus layout's larger clock.
         fontSize = when {

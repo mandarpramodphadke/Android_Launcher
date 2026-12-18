@@ -7,10 +7,17 @@ import com.ailauncher.domain.model.AppTheme
 import com.ailauncher.domain.model.AssistantProfile
 import com.ailauncher.domain.model.AssistantTone
 import com.ailauncher.domain.model.BackgroundStyle
+import com.ailauncher.domain.model.BatteryDesign
+import com.ailauncher.domain.model.BatteryStyle
+import com.ailauncher.domain.model.BatteryThickness
 import com.ailauncher.domain.model.CardStyle
 import com.ailauncher.domain.model.ChatBackground
+import com.ailauncher.domain.model.ClockAlignment
+import com.ailauncher.domain.model.ClockDesign
 import com.ailauncher.domain.model.ClockFace
 import com.ailauncher.domain.model.ClockFont
+import com.ailauncher.domain.model.ClockPlate
+import com.ailauncher.domain.model.ClockWeight
 import com.ailauncher.domain.model.ContrastLevel
 import com.ailauncher.domain.model.CornerStyle
 import com.ailauncher.domain.model.Density
@@ -246,6 +253,41 @@ class SettingsPreferencesTest {
         assertThat(decodeMotion("not json")).isEqualTo(MotionSettings())
         assertThat(decodeMotion(null)).isEqualTo(MotionSettings())
         assertThat(decodeMotion(encodeMotion(motion))).isEqualTo(motion)
+    }
+
+    @Test
+    fun roundTripsTheClockAndBatteryStudioOf127() {
+        val clock = ClockDesign(
+            seconds = true,
+            showDay = false,
+            secondZone = "Europe/London",
+            weight = ClockWeight.THIN,
+            size = 120,
+            alignment = ClockAlignment.CENTER,
+            accent = 0x1E88E5,
+            plate = ClockPlate.GLASS,
+            plateOpacity = 40,
+            texture = Texture.GRAIN,
+            flipSound = true,
+        )
+        val battery = BatteryDesign(style = BatteryStyle.RING, colorByLevel = false, accent = 0x43A047, low = 30, critical = 15, thickness = BatteryThickness.THICK, pulse = false)
+        val settings = LauncherSettings(clockFace = ClockFace.FLIP, clockDesign = clock, batteryDesign = battery)
+        val prefs = mutablePreferencesOf().apply { writeLauncherSettings(settings) }
+        assertThat(prefs.toLauncherSettings()).isEqualTo(settings)
+        // The defaults are not stored, so an older version reads nothing new.
+        val plain = mutablePreferencesOf().apply { writeLauncherSettings(LauncherSettings()) }
+        assertThat(plain.asMap().keys.map { it.name }).containsNoneOf("clock_design", "battery_design")
+        // Unknown or unreadable: the defaults, never a crash; values brought into range.
+        assertThat(decodeClockDesign("not json")).isEqualTo(ClockDesign())
+        assertThat(decodeClockDesign(null)).isEqualTo(ClockDesign())
+        val odd = decodeClockDesign("""{"size":999,"plate":"HOLOGRAM","secondZone":"Mars/Olympus","sparkle":1}""")
+        assertThat(odd.size).isEqualTo(ClockDesign.MAX_SIZE)
+        assertThat(odd.plate).isEqualTo(ClockPlate.NONE)
+        assertThat(odd.secondZone).isNull()
+        assertThat(decodeBatteryDesign("""{"style":"LAVA_LAMP","low":90,"critical":95}""")).isEqualTo(BatteryDesign(low = 50, critical = 49))
+        assertThat(decodeBatteryDesign(null)).isEqualTo(BatteryDesign())
+        assertThat(decodeClockDesign(encodeClockDesign(clock))).isEqualTo(clock)
+        assertThat(decodeBatteryDesign(encodeBatteryDesign(battery))).isEqualTo(battery)
     }
 
     @Test

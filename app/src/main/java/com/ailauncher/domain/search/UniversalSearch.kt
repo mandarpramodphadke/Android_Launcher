@@ -188,6 +188,8 @@ object LauncherSettingsIndex {
     const val DAY_ROUTINE = "day_routine"
     const val THEME_STUDIO = "theme_studio"
     const val DRAWER_STYLE = "drawer_style"
+    const val CLOCK_STUDIO = "clock_studio"
+    const val BATTERY_STUDIO = "battery_studio"
 
     val entries = listOf(
         LauncherSettingEntry("Theme and colours", listOf("theme", "dark mode", "light mode", "colours", "colors", "amoled", "material you", "appearance"), SETTINGS),
@@ -211,6 +213,14 @@ object LauncherSettingsIndex {
         LauncherSettingEntry(
             "Drawer style", listOf("drawer", "app drawer", "app list", "grid", "compact", "list", "category cards", "smart drawer", "columns", "sort apps", "most used", "newest", "letter index", "tabs"),
             DRAWER_STYLE,
+        ),
+        LauncherSettingEntry(
+            "Clock Studio", listOf("clock face", "flip clock", "analog clock", "digital clock", "seconds", "time zone", "world clock", "clock size", "clock colour", "clock color"),
+            CLOCK_STUDIO,
+        ),
+        LauncherSettingEntry(
+            "Battery Studio", listOf("battery widget", "battery ring", "battery bar", "battery percentage", "charging animation", "low battery colour"),
+            BATTERY_STUDIO,
         ),
         LauncherSettingEntry("Daily routine", listOf("routine", "daily routine", "habits", "streak", "wake up", "gym", "schedule", "weekdays", "weekends"), DAY_ROUTINE),
         LauncherSettingEntry("Feature Hub", listOf("features", "all features", "what can it do", "help", "quick controls", "dashboard widgets"), FEATURE_HUB),

@@ -34,8 +34,11 @@ import androidx.core.content.ContextCompat
 import com.ailauncher.BuildConfig
 import com.ailauncher.domain.model.AppCategory
 import com.ailauncher.domain.model.AppTheme
+import com.ailauncher.domain.model.BatteryDesign
+import com.ailauncher.domain.model.ClockDesign
 import com.ailauncher.domain.model.ClockFace
 import com.ailauncher.domain.model.ClockFont
+import com.ailauncher.domain.model.ClockRules
 import com.ailauncher.domain.model.DockStyle
 import com.ailauncher.domain.model.HomeLayout
 import com.ailauncher.domain.model.HomePart
@@ -74,6 +77,10 @@ data class LauncherStyle(
     val clockFace: ClockFace = ClockFace.CLASSIC,
     val clockFont: ClockFont = ClockFont.DEFAULT,
     val clockBattery: Boolean = false,
+    /** CLOCK_STUDIO: the clock's design beyond its face and font (the defaults without the studio). */
+    val clockDesign: ClockDesign = ClockDesign(),
+    /** BATTERY_STUDIO (1.27): how the Battery widget draws (Classic without the studio). */
+    val batteryDesign: BatteryDesign = BatteryDesign(),
     /** Blur behind the drawer, folders and menus. */
     val blur: Boolean = false,
     val wallpaperParallax: Boolean = false,
@@ -223,7 +230,9 @@ fun LauncherStyle.withLooks(settings: LauncherSettings): LauncherStyle {
         iconShape = if (icons) settings.iconShape else IconShape.SYSTEM,
         iconScale = if (icons) settings.iconSizePercent.coerceIn(LauncherSettings.MIN_ICON_SIZE, LauncherSettings.MAX_ICON_SIZE) / 100f else 1f,
         homeLabels = !icons || settings.showHomeLabels,
-        clockFace = if (clock) settings.clockFace else ClockFace.CLASSIC,
+        clockFace = if (clock) ClockRules.faceFor(settings.clockFace, BuildConfig.CLOCK_STUDIO) else ClockFace.CLASSIC,
+        clockDesign = ClockRules.designFor(settings.clockDesign, BuildConfig.CLOCK_STUDIO),
+        batteryDesign = if (BuildConfig.BATTERY_STUDIO) settings.batteryDesign else BatteryDesign(),
         clockFont = if (clock) settings.clockFont else ClockFont.DEFAULT,
         clockBattery = clock && settings.clockShowsBattery,
         blur = effects && settings.blurEffects && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S,

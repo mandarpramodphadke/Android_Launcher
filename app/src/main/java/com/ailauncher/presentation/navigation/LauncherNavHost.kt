@@ -66,8 +66,10 @@ import com.ailauncher.presentation.profile.PrivacyDataScreen
 import com.ailauncher.presentation.profile.ProfileScreen
 import com.ailauncher.presentation.search.SearchDestination
 import com.ailauncher.presentation.search.SearchScreen
+import com.ailauncher.presentation.settings.ClockStudioScreen
 import com.ailauncher.presentation.settings.DrawerStyleScreen
 import com.ailauncher.presentation.settings.SettingsScreen
+import com.ailauncher.presentation.settings.StudioTab
 import com.ailauncher.presentation.settings.ThemeStudioScreen
 import com.ailauncher.presentation.system.SystemInfoScreen
 import com.ailauncher.presentation.theme.LauncherTheme
@@ -126,6 +128,9 @@ import kotlinx.serialization.Serializable
 @Serializable data object PrivacyDataRoute
 @Serializable data object ThemeStudioRoute
 @Serializable data object DrawerStyleRoute
+
+/** CLOCK_STUDIO / BATTERY_STUDIO (1.27): the Clock and Battery Studio; [tab] is a [StudioTab] name. */
+@Serializable data class ClockStudioRoute(val tab: String = StudioTab.CLOCK.name)
 
 @Serializable data class SearchRoute(val query: String? = null)
 
@@ -306,7 +311,15 @@ fun LauncherNavHost(
                             } else {
                                 null
                             },
-                            onOpenClockStyle = { navController.navigate(SettingsRoute(SettingsSection.APPEARANCE.name)) { launchSingleTop = true } },
+                            onOpenClockStyle = {
+                                val route: Any = if (BuildConfig.CLOCK_STUDIO) ClockStudioRoute() else SettingsRoute(SettingsSection.APPEARANCE.name)
+                                navController.navigate(route) { launchSingleTop = true }
+                            },
+                            onOpenClockStudio = if (BuildConfig.CLOCK_STUDIO) {
+                                { navController.navigate(ClockStudioRoute()) { launchSingleTop = true } }
+                            } else {
+                                null
+                            },
                             onOpenModelLab = if (BuildConfig.AI_CORE) {
                                 { navController.navigate(ModelLabRoute) { launchSingleTop = true } }
                             } else {
@@ -378,12 +391,27 @@ fun LauncherNavHost(
                         onOpenDrawerStyle = openDrawerStyle,
                         onOpenSystemInfo = openSystemInfo,
                         onOpenDayRoutine = openDayRoutine,
+                        onOpenClockStudio = if (BuildConfig.CLOCK_STUDIO || BuildConfig.BATTERY_STUDIO) {
+                            { tab -> navController.navigate(ClockStudioRoute(tab.name)) { launchSingleTop = true } }
+                        } else {
+                            null
+                        },
                     )
                 }
 
                 if (BuildConfig.DRAWER_STYLES) {
                     screen<DrawerStyleRoute>(enterTransition = slideFromEnd, popExitTransition = slideToEnd) {
                         DrawerStyleScreen(onBack = { navController.popBackStack() })
+                    }
+                }
+
+                if (BuildConfig.CLOCK_STUDIO || BuildConfig.BATTERY_STUDIO) {
+                    // A plain screen, see-through: the preview sits on the real wallpaper.
+                    composable<ClockStudioRoute>(enterTransition = slideFromEnd, popExitTransition = slideToEnd) { entry ->
+                        ClockStudioScreen(
+                            initialTab = StudioTab.fromName(entry.toRoute<ClockStudioRoute>().tab),
+                            onBack = { navController.popBackStack() },
+                        )
                     }
                 }
 
@@ -458,6 +486,8 @@ fun LauncherNavHost(
                                         LauncherSettingsIndex.DAY_ROUTINE -> DayRoutineRoute().takeIf { BuildConfig.DAILY_ROUTINE } ?: PlannerRoute()
                                         LauncherSettingsIndex.THEME_STUDIO -> ThemeStudioRoute.takeIf { BuildConfig.THEME_STUDIO } ?: SettingsRoute()
                                         LauncherSettingsIndex.DRAWER_STYLE -> DrawerStyleRoute.takeIf { BuildConfig.DRAWER_STYLES } ?: SettingsRoute()
+                                        LauncherSettingsIndex.CLOCK_STUDIO -> ClockStudioRoute().takeIf { BuildConfig.CLOCK_STUDIO } ?: SettingsRoute()
+                                        LauncherSettingsIndex.BATTERY_STUDIO -> ClockStudioRoute(StudioTab.BATTERY.name).takeIf { BuildConfig.BATTERY_STUDIO } ?: SettingsRoute()
                                         else -> SettingsRoute()
                                     }
                                 }
@@ -488,6 +518,8 @@ fun LauncherNavHost(
                                     FeatureDestination.DAY_ROUTINE -> DayRoutineRoute().takeIf { BuildConfig.DAILY_ROUTINE }
                                     FeatureDestination.THEME_STUDIO -> ThemeStudioRoute.takeIf { BuildConfig.THEME_STUDIO }
                                     FeatureDestination.DRAWER_STYLE -> DrawerStyleRoute.takeIf { BuildConfig.DRAWER_STYLES }
+                                    FeatureDestination.CLOCK_STUDIO -> ClockStudioRoute().takeIf { BuildConfig.CLOCK_STUDIO }
+                                    FeatureDestination.BATTERY_STUDIO -> ClockStudioRoute(StudioTab.BATTERY.name).takeIf { BuildConfig.BATTERY_STUDIO }
                                 }
                                 route?.let { navController.navigate(it) { launchSingleTop = true } }
                             },
