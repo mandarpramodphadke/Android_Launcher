@@ -133,3 +133,17 @@ Each phase ends with a short report in the README's "What's new" and "Verificati
   phase 5: a time-zone search over every zone (a list of 28 cities instead); a mechanical sound of
   the app's own (the flip uses Android's click); the clock and battery styles are global, not per
   widget; Android's standard app widgets are unchanged.
+- Phase 6 (1.28, `WALLPAPER_STUDIO`): done. `WallpaperEdit` (domain, stored as JSON in the
+  app's no-backup files) holds the framing, adjustments and lock-screen text; `WallpaperFraming`
+  crops and pans, `WallpaperFilters` does brightness, colour, tint, blur, darker corners and the
+  1.25 textures on plain pixel arrays, `WallpaperPalette` finds the main colours and an accent,
+  `WallpaperAreas` and `WallpaperLegibility` name where the phone draws its clock, notifications
+  and shortcuts and check readability there, and `WallpaperSupport` says what this phone allows.
+  `WallpaperRenderer` draws the preview and the final wallpaper with the same steps;
+  `WallpaperRepository` imports from the photo picker, keeps the current wallpaper for Restore
+  when Android allows reading it, and sets home, lock or both with `WallpaperManager`.
+  `WallpaperStudioScreen` has Picture, Adjust, Lock text and Colours pages over a home and lock
+  preview with guides, labelled "Preview only". `SET_WALLPAPER` is in the full manifest only.
+  Not done from the brief's section 6.3: moving or restyling the phone's own lock-screen clock or
+  notifications (Android doesn't let apps); live or video wallpapers; a separate crop for the lock
+  screen (both screens use one framing); parallax (the picture is set at the screen's size).

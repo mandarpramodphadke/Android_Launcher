@@ -60,9 +60,25 @@ Google Play doesn't allow, such as all-files access, stay in the full version.
 | 1.25 | Seven presets (Midnight Neon, Aurora, Solar Pop, Cyber Violet, Frosted Glass, Creative Minimal, Fresh Mint); 13 named accent swatches; gradient strength; high contrast (7 to 1); bold type; eleven textures with opacity, size, softness and colour, over the wallpaper and behind screens; chat requests for contrast and textures | `THEME_PRESETS_2`, `TEXTURES` | Full only: waiting for a phone test (both follow `THEME_STUDIO`) |
 | 1.26 | The Command Center (command bar, favourite and recent apps, time, date and battery, shortcuts to Android's internet, Bluetooth, display, battery and sound pages, wallpaper, clock and theme), opened from the home menu or a gesture, closed by drag, tap outside or predictive Back; Enhanced motion; app launch styles; animation speed; folders that open out of their icon; the Depth drawer; a haptics switch; lighter effects in battery saver | `COMMAND_CENTER`, `MOTION_ENGINE` | Full only: waiting for a phone test (the motion level and Enhanced follow `THEME_STUDIO`; the Depth drawer follows `DRAWER_STYLES`) |
 | 1.27 | Clock Studio (15 faces in four kinds: digital, analog, flip and creative; font, weight, size, position, colour, background with opacity and texture, shadow, 12/24-hour, seconds, date, day, battery line, a second time zone, an optional flip click) and Battery Studio (classic, ring, bar, percentage, vertical, compact and dashboard styles; colour by charge, thresholds, thickness, track, charging glow) on one screen with a live preview; Date, Apps, Quick actions and Search widgets | `CLOCK_STUDIO`, `BATTERY_STUDIO`, `WIDGET_LIBRARY` | Full only: waiting for a phone test |
+| 1.28 | Wallpaper & Lock Screen Studio: a picture from the photo picker, framed by drag, pinch and zoom; brightness, colour, blur, darker corners, tint and textures; lock-screen text drawn into the lock picture; a home and lock preview labelled "Preview only" with guides for the phone's own clock, notifications and shortcuts; the picture's colours as the accent; a readability check; set on home, lock or both after a confirmation, with Restore | `WALLPAPER_STUDIO` | Full only: waiting for a phone test (`SET_WALLPAPER` is in the full manifest only) |
 
 Policy check for 1.17: no new permission and no new data. Widget styles are stored with each
 widget on the phone (and in exported profiles, as part of the home screen).
+
+Policy check for 1.28: one permission in the full version only, `SET_WALLPAPER`, a normal
+(install-time) permission that Play allows for an app that sets wallpapers; it is declared in
+`src/full/AndroidManifest.xml` and moves to the main manifest only when the studio graduates. The
+picture comes from Android's photo picker (no storage or media permission, and only the photo the
+user picks). The studio's copy of it, the edit and the kept wallpapers stay in the app's
+no-backup storage on the phone; nothing uses the network and nothing leaves the phone, so the
+Data safety form is unchanged (photos are processed on the device and never collected or
+shared). The launcher never draws on, replaces or imitates the lock screen: it sets the
+lock-screen picture through `WallpaperManager` after the user confirms, and the preview is
+labelled "Preview only". It doesn't touch the keyguard, PIN, biometrics, emergency calls or the
+status bar, and uses no overlay or accessibility service. Reading the current wallpaper for
+Restore uses only access the user already gave (all-files access in the full version); without
+it, Restore is not offered. Lock-screen text is the user's own words, with a reminder that anyone
+holding the phone can read it; nothing is AI-generated.
 
 Policy check for 1.27: no new permission, no network use and no new data leaving the phone.
 The clock and battery are drawn inside the launcher's own window; nothing changes the status bar

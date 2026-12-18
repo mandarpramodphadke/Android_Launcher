@@ -62,8 +62,8 @@ android {
         applicationId = "com.ailauncher"
         minSdk = libs.versions.minSdk.get().toInt()
         targetSdk = libs.versions.targetSdk.get().toInt()
-        versionCode = 30
-        versionName = "1.27.0"
+        versionCode = 31
+        versionName = "1.28.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables.useSupportLibrary = true
@@ -160,6 +160,8 @@ android {
     // alignment, accent, card, texture and shadow), BATTERY_STUDIO (ring, bar, percentage,
     // vertical, compact and dashboard battery styles, thresholds, charging pulse) and
     // WIDGET_LIBRARY (Date, Apps, Quick actions and Search widgets).
+    // 1.28: WALLPAPER_STUDIO (pick a picture, position and adjust it, add lock-screen text, preview
+    // the home and lock screens, set it on either or both with WallpaperManager, restore the earlier one).
     flavorDimensions += "distribution"
     productFlavors {
         create("full") {
@@ -209,6 +211,7 @@ android {
             buildConfigField("boolean", "CLOCK_STUDIO", "true")
             buildConfigField("boolean", "BATTERY_STUDIO", "true")
             buildConfigField("boolean", "WIDGET_LIBRARY", "true")
+            buildConfigField("boolean", "WALLPAPER_STUDIO", "true")
         }
         create("play") {
             dimension = "distribution"
@@ -259,6 +262,7 @@ android {
             buildConfigField("boolean", "CLOCK_STUDIO", "false")
             buildConfigField("boolean", "BATTERY_STUDIO", "false")
             buildConfigField("boolean", "WIDGET_LIBRARY", "false")
+            buildConfigField("boolean", "WALLPAPER_STUDIO", "false")
         }
     }
 

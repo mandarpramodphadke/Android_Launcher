@@ -88,9 +88,9 @@ README.md describes the app; docs/PLAY_RELEASE.md describes the Play version and
   `THEME_STUDIO` (1.18), `DRAWER_STYLES` (1.19), `WIDGET_KIT` (1.20), `DAILY_ASSISTANT` (1.21),
   `SETTINGS_SECTIONS`, `MOTION_SYSTEM` and `DASHBOARD_INSIGHTS` (1.22), `READABLE_TEXT` (1.23),
   `AI_ACTIONS` (1.24), `THEME_PRESETS_2` and `TEXTURES` (1.25), `COMMAND_CENTER` and
-  `MOTION_ENGINE` (1.26), `CLOCK_STUDIO`, `BATTERY_STUDIO` and `WIDGET_LIBRARY` (1.27);
-  table in docs/PLAY_RELEASE.md. Their policy check passed: no new permission, no device
-  identifiers. The only new network use is downloading a calendar from a link the user added
+  `MOTION_ENGINE` (1.26), `CLOCK_STUDIO`, `BATTERY_STUDIO` and `WIDGET_LIBRARY` (1.27), `WALLPAPER_STUDIO` (1.28);
+  table in docs/PLAY_RELEASE.md. Their policy check passed: no device identifiers, and no new
+  permission except `SET_WALLPAPER` (1.28, normal, in `src/full/AndroidManifest.xml` until it graduates). The only new network use is downloading a calendar from a link the user added
   (described in the privacy policy).
 - Before the first Play submission, set `report.form.url` (Google Form, see docs/report-form.md).
   Until then, AI-reply reports open an email draft, which leaves the app.

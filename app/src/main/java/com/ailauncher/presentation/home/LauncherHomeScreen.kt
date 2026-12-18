@@ -211,6 +211,8 @@ fun LauncherHomeScreen(
     onOpenClockStyle: () -> Unit = onOpenSettings,
     /** CLOCK_STUDIO: long-press on the clock opens the Clock Studio (null when this build doesn't have it). */
     onOpenClockStudio: (() -> Unit)? = null,
+    /** WALLPAPER_STUDIO: the home menu's Wallpaper item and the wallpaper shortcut open the studio. */
+    onOpenWallpaperStudio: (() -> Unit)? = null,
     viewModel: HomeViewModel = hiltViewModel(),
     drawerViewModel: AppDrawerViewModel = hiltViewModel(),
     foldersViewModel: FoldersViewModel = hiltViewModel(),
@@ -446,10 +448,16 @@ fun LauncherHomeScreen(
         }
     }
 
+    /** WALLPAPER_STUDIO: the studio when this build has it, otherwise Android's own wallpaper picker. */
+    fun openWallpaper() {
+        val studio = onOpenWallpaperStudio
+        if (BuildConfig.WALLPAPER_STUDIO && studio != null) studio() else openWallpaperChooser(context)
+    }
+
     /** WIDGET_LIBRARY: a Quick actions button opens Android's own panel or settings page. */
     fun runQuickAction(shortcut: CommandCenter.Shortcut) {
         when (shortcut) {
-            CommandCenter.Shortcut.WALLPAPER -> openWallpaperChooser(context)
+            CommandCenter.Shortcut.WALLPAPER -> openWallpaper()
             CommandCenter.Shortcut.CLOCK -> onOpenClockStyle()
             CommandCenter.Shortcut.THEME -> onOpenThemeStudio?.invoke()
             else -> if (!quickSettings.open(shortcut)) showMessage("This phone has no ${shortcut.label} page")
@@ -1186,7 +1194,7 @@ fun LauncherHomeScreen(
 
     if (showHomeMenu) {
         HomeMenuSheet(
-            onWallpaper = { openWallpaperChooser(context) },
+            onWallpaper = { openWallpaper() },
             onWidgets = { showWidgetPicker = true },
             onPages = { showPages = true },
             onNewFolder = { folderEdit = FolderEdit(placeOnHome = true) },

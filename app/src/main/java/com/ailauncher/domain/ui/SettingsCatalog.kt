@@ -111,6 +111,11 @@ object SettingsCatalog {
             "battery_studio", SettingsSection.APPEARANCE, "Battery Studio",
             listOf("battery widget", "battery ring", "battery bar", "battery percentage", "charging", "low battery"),
         ),
+        // WALLPAPER_STUDIO (1.28): open the studio.
+        SettingEntry(
+            "wallpaper_studio", SettingsSection.APPEARANCE, "Wallpaper Studio",
+            listOf("wallpaper", "lock screen", "lock screen wallpaper", "background picture", "photo", "crop wallpaper", "blur wallpaper", "dim wallpaper", "vignette", "lock screen text", "restore wallpaper"),
+        ),
         // MOTION_ENGINE (1.26)
         SettingEntry(
             "motion", SettingsSection.APPEARANCE, "Motion and app launch",

@@ -159,6 +159,8 @@ fun SettingsScreen(
     onOpenDrawerStyle: (() -> Unit)? = null,
     /** CLOCK_STUDIO / BATTERY_STUDIO: the Clock and Battery Studio, on one of its pages. */
     onOpenClockStudio: ((StudioTab) -> Unit)? = null,
+    /** WALLPAPER_STUDIO (1.28): the Wallpaper Studio (null when this build doesn't have it). */
+    onOpenWallpaperStudio: (() -> Unit)? = null,
     /** SETTINGS_SECTIONS: System info and the daily routine (null when this build doesn't have them). */
     onOpenSystemInfo: (() -> Unit)? = null,
     onOpenDayRoutine: (() -> Unit)? = null,
@@ -413,6 +415,18 @@ fun SettingsScreen(
                         "Battery Studio",
                         "The Battery widget as a ring, bar, percentage, upright battery, compact icon or dashboard, with your colours and low levels",
                     ) { open(StudioTab.BATTERY) }
+                }
+            }
+        }
+    }
+    onOpenWallpaperStudio?.let { open ->
+        if (BuildConfig.WALLPAPER_STUDIO) {
+            blocks.add("wallpaper_studio") {
+                item(key = "wallpaper-studio") {
+                    ActionSetting(
+                        "Wallpaper Studio",
+                        "Pick a photo, place and adjust it, add lock-screen text and set it on the home screen, the lock screen or both",
+                    ) { open() }
                 }
             }
         }
@@ -1188,7 +1202,7 @@ private fun LazyListScope.legacySettings(blocks: SettingBlocks) {
     fun show(vararg ids: String) = ids.forEach { blocks.draw(this, it) }
     show("default_launcher", "feature_hub")
     item { SectionTitle("Appearance") }
-    show("theme", "theme_studio", "theme_backdrop", "theme_mode", "minimal_mode", "icon_style", "home_text", "text_shade", "clock_format", "home_columns", "drawer_columns", "looks", "clock_studio", "battery_studio", "dock_grid")
+    show("theme", "theme_studio", "theme_backdrop", "theme_mode", "minimal_mode", "icon_style", "home_text", "text_shade", "clock_format", "home_columns", "drawer_columns", "looks", "clock_studio", "battery_studio", "wallpaper_studio", "dock_grid")
     item { SectionTitle("Home screen & gestures") }
     show("home_layout", "gestures", "command_bar", "home_extras")
     item { SectionTitle("App drawer") }

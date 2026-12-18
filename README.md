@@ -14,6 +14,7 @@ WorkManager, Navigation Compose and Coil. No account, no Google Play services, n
 
 ## Contents
 
+1. [What's new in 1.28: the Wallpaper & Lock Screen Studio](#whats-new-in-128-the-wallpaper--lock-screen-studio)
 1. [What's new in 1.27: Clock Studio, Battery Studio and the widget library](#whats-new-in-127-clock-studio-battery-studio-and-the-widget-library)
 1. [What's new in 1.26: the Command Center, app launch styles and motion](#whats-new-in-126-the-command-center-app-launch-styles-and-motion)
 1. [What's new in 1.25: theme presets, gradients, textures and high contrast](#whats-new-in-125-theme-presets-gradients-textures-and-high-contrast)
@@ -51,6 +52,62 @@ WorkManager, Navigation Compose and Coil. No account, no Google Play services, n
 8. [Verification performed](#verification-performed)
 9. [Known limitations](#known-limitations)
 10. [Deliverables map](#deliverables-map)
+
+---
+
+## What's new in 1.28: the Wallpaper & Lock Screen Studio
+
+Full version first (flag `WALLPAPER_STUDIO`). Phase 6 of the AI Launcher 2.0 brief
+([docs/LAUNCHER_2_PLAN.md](docs/LAUNCHER_2_PLAN.md)). One permission was added to the full
+version, `SET_WALLPAPER`: a normal permission that Android grants at install, with no prompt. The
+Play version is unchanged. Nothing uses the network, and the launcher never draws on the lock
+screen, replaces it or imitates it: it only sets the lock screen's picture, through Android's own
+`WallpaperManager`, after you confirm.
+
+- **Where:** Settings ▸ Appearance ▸ Wallpaper Studio. The home menu's Wallpaper item (long-press
+  the home screen), the Command Center's Wallpaper shortcut and the Quick actions widget's
+  Wallpaper button open it too. **Phone's picker** (top right) still opens Android's own
+  wallpaper pickers, for live wallpapers and the phone's own collections.
+- **Three things kept apart, and labelled:**
+  - the **system lock screen**: Android draws its clock, notifications, shortcuts and fingerprint
+    area itself, and apps can't move or restyle them;
+  - the **lock-screen wallpaper**: the picture behind them, which the studio can set;
+  - the **in-app preview**: a mock of both screens over your picture, marked "Preview only · your
+    phone draws its own lock screen". **Guides** (dashed, labelled bands) show where the phone
+    draws its clock, notifications and shortcuts, and where the launcher puts its clock, apps and
+    dock, so you can keep faces and details clear of them.
+- **Picture:** chosen with Android's photo picker, so the launcher sees only the photo you pick and
+  needs no storage permission. The studio keeps a smaller copy (enough to fill the screen, at most
+  about 2.5 screens of pixels) in the app's private storage, left out of every backup, so you can
+  come back to it; **Delete the studio's copy** removes it. Drag the preview to move the picture,
+  pinch or use **Zoom** (100–400%) to crop, and **Centre it** to start again.
+- **Adjust:** brightness (−60 to +40%), colour (0–160%), blur, darker corners, a tint in any
+  swatch with its strength, and any of the 1.25 textures drawn into the picture with its opacity.
+  **Undo all adjustments** keeps the framing.
+- **Lock text:** up to 48 characters drawn into the lock-screen picture only (never the home
+  screen's), with five fonts, three sizes and three positions: under the clock (the default) and
+  above the shortcuts stay clear of the phone's own items; notifications can cover the middle.
+  The colour follows the picture (light on dark parts, dark on light ones) with a soft shadow. The
+  studio reminds you that anyone who picks up the phone can read it.
+- **Colours:** the picture's five main colours and a suggested accent; tap one to make it the
+  launcher's accent, with **Undo** in the message. A **readability** check says when the parts of
+  the picture under the clock, apps or notifications are too busy or too bright for text.
+- **Set wallpaper** asks first: **Home screen**, **Lock screen** or **Both**, with notes for your
+  phone. The wallpaper is drawn at the screen's full size with the same steps as the preview, so
+  what you see is what is set. Nothing changes until you confirm, and if Android refuses, your
+  current wallpaper stays as it was (if only the home screen could be set, the studio says so).
+- **Restore:** before it first changes a screen, the studio keeps your current wallpaper, so
+  **Restore** puts it back (or returns to the phone's default, or lets the lock screen follow the
+  home screen again, as it was). Android lets apps read the current wallpaper only with storage or
+  all-files access; without it the studio says Restore won't be offered. A live (animated)
+  wallpaper can't be read or put back by any app: choose it again in Android's picker.
+- **Compatibility:** Android 10 and later (the app's minimum) can set the home and lock-screen
+  pictures separately. Some phones replace the lock-screen picture with their own features, such
+  as rotating lock-screen pictures or a lock-screen theme; turn those off if it doesn't change.
+  Administrator or work-profile policy can block wallpaper changes, and the studio then says so
+  instead of offering Set. A few builds (some TVs and very small builds) have no wallpaper at all.
+- The Feature Hub lists it; settings search finds "wallpaper", "lock screen", "crop", "blur",
+  "vignette" and more.
 
 ---
 
@@ -1520,6 +1577,43 @@ build/host/llm_host_harness --model /path/to/model.gguf app/build/prompt-fixture
 ---
 
 ## Verification performed
+
+1.28.0 (full version: the Wallpaper & Lock Screen Studio):
+
+- `assembleFullRelease` builds a **23.2 MB APK**, version 1.28.0 (31), signed with the same key,
+  16 KB aligned, with **27 permissions: the 26 of 1.27.0 plus `SET_WALLPAPER`** (normal, granted at
+  install). The Play APK doesn't declare it. Both versions pass `verify…NoTracking` (225
+  libraries); the Play version passes `verifyPlayReleasePlayPolicy`. **599 JVM unit tests pass on
+  both versions** (1 JNI host test skipped unless configured). Zero Kotlin compiler warnings. Lint
+  has `OldTargetApi` and the same notices that newer releases exist; no code notices. The
+  database is unchanged (version 10); the studio's picture, edit and kept wallpapers are files in
+  the app's no-backup storage; no network code was added, and `domain/` still has no Android
+  imports.
+- New tests (14):
+  - Studio rules: zoom, adjustments, tint, texture and text stay in range and the text keeps what
+    you typed (trimmed only when drawn); framing fills the screen and panning stops at the
+    picture's edges; a big photo opens at a size that fills the screen within the memory budget;
+    brightness, colour, tint, blur, darker corners and textures change the pixels as they should;
+    the palette finds the main colours and an accent; the readability check names busy or bright
+    areas; the two clear text positions stay out of the phone's clock, notifications and
+    shortcuts at the largest size, and are the default; support notes and Restore follow what
+    the phone allows (`WallpaperStudioTest`).
+  - The renderer (Robolectric with real graphics): the preview and the wallpaper come out at the
+    asked size; framing shows the chosen part; adjustments reach the bitmap; lock text is drawn on
+    a copy, only near its position, and never on the home picture; the preview finds the
+    picture's colours (`WallpaperRendererTest`).
+- Screenshots, drawn by the real renderer from a sample photo: the Picture page with the home
+  preview and guides (Material You dark), lock text in the lock preview labelled "Preview only"
+  (Classic light), Adjust with blur, darker corners, tint and grain (Liquid Glass), the palette
+  and readability (Cyber Tech), and the empty studio (Studio light) (`ThemeScreenshotTest`).
+- Found and fixed while testing: in the screenshots the guide labels and the "Preview only" chip
+  covered the preview's clock (labels now sit on the bands' edges and the caption below the
+  phone), the empty prompt overlapped the mock icons (the mock appears once there is a picture,
+  and the empty phone is one tap target), and the lock text's default position sat inside the
+  shortcuts area (now under the clock, with a test); typing a space in the lock text was undone
+  at once (the text is now kept as typed); Lint asked for the KTX `createBitmap`; failures that
+  were silently ignored (saving the edit or backup note, opening the phone's picker, drawing the
+  preview) are now logged or shown.
 
 1.27.0 (full version: Clock Studio, Battery Studio and the widget library):
 

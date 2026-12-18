@@ -5,6 +5,10 @@
 -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
+    <!-- WALLPAPER_STUDIO (1.28): set the edited picture as the home and/or lock-screen wallpaper
+         (WallpaperManager). A normal permission: granted at install, no prompt. -->
+    <uses-permission android:name="android.permission.SET_WALLPAPER" />
+
     <queries>
         <!-- ICON_CUSTOMIZATION: find installed icon packs (the intents icon packs declare). -->
         <intent>

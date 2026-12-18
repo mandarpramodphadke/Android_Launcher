@@ -18,7 +18,7 @@ enum class FeatureArea(val title: String) {
 
 /** Where a feature is opened or set up. */
 enum class FeatureDestination {
-    SETTINGS, CHAT, PLANNER, CALENDARS, SEARCH, ROUTINES, MODEL_LAB, SYSTEM_INFO, ANDROID_LAB, PROFILE, PRIVACY_DATA, QUICK_CONTROLS, HOME_LAYOUT, DAY_ROUTINE, THEME_STUDIO, DRAWER_STYLE, CLOCK_STUDIO, BATTERY_STUDIO,
+    SETTINGS, CHAT, PLANNER, CALENDARS, SEARCH, ROUTINES, MODEL_LAB, SYSTEM_INFO, ANDROID_LAB, PROFILE, PRIVACY_DATA, QUICK_CONTROLS, HOME_LAYOUT, DAY_ROUTINE, THEME_STUDIO, DRAWER_STYLE, CLOCK_STUDIO, BATTERY_STUDIO, WALLPAPER_STUDIO,
 }
 
 data class Feature(
@@ -62,6 +62,11 @@ object FeatureCatalog {
             "widget_library", FeatureArea.HOME, "Widget library",
             "Date, Apps (favourite, most used or recent), Quick actions and Search widgets, resizable and in your theme (long-press the home screen ▸ Widgets).",
             "WIDGET_LIBRARY", FeatureDestination.HOME_LAYOUT,
+        ),
+        Feature(
+            "wallpaper_studio", FeatureArea.HOME, "Wallpaper Studio",
+            "Pick a photo, move and zoom it, adjust brightness, colour, blur and texture, add words to the lock-screen picture, preview the home and lock screens, then set it on either or both. Restore puts your earlier wallpaper back.",
+            "WALLPAPER_STUDIO", FeatureDestination.WALLPAPER_STUDIO,
         ),
         Feature("blur", FeatureArea.HOME, "Blur and parallax", "Blur behind the drawer and menus, wallpaper that moves with the pages.", "BLUR_EFFECTS", FeatureDestination.SETTINGS),
         Feature("dock", FeatureArea.HOME, "Dock and grid", "Dock looks, the command bar in the dock, rows, name size and font.", "DOCK_AND_GRID", FeatureDestination.SETTINGS),

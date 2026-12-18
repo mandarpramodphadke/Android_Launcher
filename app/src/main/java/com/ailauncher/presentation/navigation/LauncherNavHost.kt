@@ -74,6 +74,7 @@ import com.ailauncher.presentation.settings.ThemeStudioScreen
 import com.ailauncher.presentation.system.SystemInfoScreen
 import com.ailauncher.presentation.theme.LauncherTheme
 import com.ailauncher.presentation.theme.ScreenBackdrop
+import com.ailauncher.presentation.wallpaper.WallpaperStudioScreen
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.serialization.Serializable
@@ -131,6 +132,9 @@ import kotlinx.serialization.Serializable
 
 /** CLOCK_STUDIO / BATTERY_STUDIO (1.27): the Clock and Battery Studio; [tab] is a [StudioTab] name. */
 @Serializable data class ClockStudioRoute(val tab: String = StudioTab.CLOCK.name)
+
+/** WALLPAPER_STUDIO (1.28): the Wallpaper Studio. */
+@Serializable data object WallpaperStudioRoute
 
 @Serializable data class SearchRoute(val query: String? = null)
 
@@ -320,6 +324,11 @@ fun LauncherNavHost(
                             } else {
                                 null
                             },
+                            onOpenWallpaperStudio = if (BuildConfig.WALLPAPER_STUDIO) {
+                                { navController.navigate(WallpaperStudioRoute) { launchSingleTop = true } }
+                            } else {
+                                null
+                            },
                             onOpenModelLab = if (BuildConfig.AI_CORE) {
                                 { navController.navigate(ModelLabRoute) { launchSingleTop = true } }
                             } else {
@@ -396,6 +405,11 @@ fun LauncherNavHost(
                         } else {
                             null
                         },
+                        onOpenWallpaperStudio = if (BuildConfig.WALLPAPER_STUDIO) {
+                            { navController.navigate(WallpaperStudioRoute) { launchSingleTop = true } }
+                        } else {
+                            null
+                        },
                     )
                 }
 
@@ -412,6 +426,12 @@ fun LauncherNavHost(
                             initialTab = StudioTab.fromName(entry.toRoute<ClockStudioRoute>().tab),
                             onBack = { navController.popBackStack() },
                         )
+                    }
+                }
+
+                if (BuildConfig.WALLPAPER_STUDIO) {
+                    screen<WallpaperStudioRoute>(enterTransition = slideFromEnd, popExitTransition = slideToEnd) {
+                        WallpaperStudioScreen(onBack = { navController.popBackStack() })
                     }
                 }
 
@@ -488,6 +508,7 @@ fun LauncherNavHost(
                                         LauncherSettingsIndex.DRAWER_STYLE -> DrawerStyleRoute.takeIf { BuildConfig.DRAWER_STYLES } ?: SettingsRoute()
                                         LauncherSettingsIndex.CLOCK_STUDIO -> ClockStudioRoute().takeIf { BuildConfig.CLOCK_STUDIO } ?: SettingsRoute()
                                         LauncherSettingsIndex.BATTERY_STUDIO -> ClockStudioRoute(StudioTab.BATTERY.name).takeIf { BuildConfig.BATTERY_STUDIO } ?: SettingsRoute()
+                                        LauncherSettingsIndex.WALLPAPER_STUDIO -> WallpaperStudioRoute.takeIf { BuildConfig.WALLPAPER_STUDIO } ?: SettingsRoute()
                                         else -> SettingsRoute()
                                     }
                                 }
@@ -520,6 +541,7 @@ fun LauncherNavHost(
                                     FeatureDestination.DRAWER_STYLE -> DrawerStyleRoute.takeIf { BuildConfig.DRAWER_STYLES }
                                     FeatureDestination.CLOCK_STUDIO -> ClockStudioRoute().takeIf { BuildConfig.CLOCK_STUDIO }
                                     FeatureDestination.BATTERY_STUDIO -> ClockStudioRoute(StudioTab.BATTERY.name).takeIf { BuildConfig.BATTERY_STUDIO }
+                                    FeatureDestination.WALLPAPER_STUDIO -> WallpaperStudioRoute.takeIf { BuildConfig.WALLPAPER_STUDIO }
                                 }
                                 route?.let { navController.navigate(it) { launchSingleTop = true } }
                             },

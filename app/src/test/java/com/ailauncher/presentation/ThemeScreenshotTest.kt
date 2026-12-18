@@ -3,7 +3,10 @@ package com.ailauncher.presentation
 import android.app.Application
 import android.graphics.Bitmap
 import android.graphics.Canvas
+import android.graphics.LinearGradient
 import android.graphics.Paint
+import android.graphics.Path
+import android.graphics.Shader
 import android.graphics.Typeface
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -120,6 +123,7 @@ import com.ailauncher.domain.model.LauncherSettings
 import com.ailauncher.domain.model.LauncherWidgetConfig
 import com.ailauncher.domain.model.LauncherWidgetKind
 import com.ailauncher.domain.model.LiveSystemStatus
+import com.ailauncher.domain.model.LockTextSize
 import com.ailauncher.domain.model.MessageStatus
 import com.ailauncher.domain.model.ModelRuntimeInfo
 import com.ailauncher.domain.model.MotionLevel
@@ -146,6 +150,11 @@ import com.ailauncher.domain.model.ToolInvocation
 import com.ailauncher.domain.model.ToolStatus
 import com.ailauncher.domain.model.TypeStyle
 import com.ailauncher.domain.model.UpcomingEvent
+import com.ailauncher.domain.model.WallpaperBackup
+import com.ailauncher.domain.model.WallpaperEdit
+import com.ailauncher.domain.model.WallpaperPreview
+import com.ailauncher.domain.model.WallpaperSupport
+import com.ailauncher.domain.model.WallpaperTarget
 import com.ailauncher.domain.model.WidgetBackground
 import com.ailauncher.domain.model.WidgetBorder
 import com.ailauncher.domain.model.WidgetDensity
@@ -261,6 +270,12 @@ import com.ailauncher.presentation.theme.ScreenBackdrop
 import com.ailauncher.presentation.theme.TextureLayer
 import com.ailauncher.presentation.theme.ThemeBackdrop
 import com.ailauncher.presentation.theme.WallpaperTint
+import com.ailauncher.presentation.wallpaper.WallpaperRenderer
+import com.ailauncher.presentation.wallpaper.WallpaperStudioActions
+import com.ailauncher.presentation.wallpaper.WallpaperStudioContent
+import com.ailauncher.presentation.wallpaper.WallpaperStudioUiState
+import com.ailauncher.presentation.wallpaper.WallpaperTab
+import com.ailauncher.presentation.wallpaper.showing
 import com.google.common.truth.Truth.assertWithMessage
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.add
@@ -794,6 +809,37 @@ class ThemeScreenshotTest {
                     Home(settings(AppTheme.CLASSIC, ThemeMode.LIGHT), LightWallpaper, WallpaperTint.Dark, page = 1, items = LibraryPageTwo, data = LibraryData)
                 })
             }
+            // 1.28 (full version): Wallpaper & Lock Screen Studio, with the real renderer on a sample picture.
+            if (BuildConfig.WALLPAPER_STUDIO) {
+                add(Shot("wallpaper-studio-home-material-you-dark") {
+                    WallpaperScene(
+                        settings(AppTheme.MATERIAL_YOU, ThemeMode.DARK),
+                        WallpaperEdit(),
+                        backup = WallpaperBackup(WallpaperTarget.BOTH, 0, homeWasDefault = true, lockWasShared = true),
+                    )
+                })
+                add(Shot("wallpaper-studio-lock-text-classic-light") {
+                    WallpaperScene(
+                        settings(AppTheme.CLASSIC, ThemeMode.LIGHT),
+                        WallpaperEdit(zoom = 140, centerY = 0.58f, text = "Make today count", textFont = ClockFont.SERIF, textSize = LockTextSize.LARGE),
+                        WallpaperTab.TEXT,
+                        WallpaperPreview.LOCK,
+                    )
+                })
+                add(Shot("wallpaper-studio-adjust-liquid-glass") {
+                    WallpaperScene(
+                        settings(AppTheme.LIQUID_GLASS, ThemeMode.DARK),
+                        WallpaperEdit(brightness = -20, blur = 6, vignette = 45, tint = 0x3B82F6, texture = Texture.GRAIN),
+                        WallpaperTab.ADJUST,
+                    )
+                })
+                add(Shot("wallpaper-studio-colours-cyber-tech") {
+                    WallpaperScene(settings(AppTheme.CYBER_TECH), WallpaperEdit(saturation = 130), WallpaperTab.COLOURS)
+                })
+                add(Shot("wallpaper-studio-empty-live-wallpaper-studio-light") {
+                    WallpaperScene(settings(AppTheme.STUDIO, ThemeMode.LIGHT), null, support = WallpaperSupport(liveHome = true))
+                })
+            }
             add(Shot("settings-theme-picker-light") { Picker(settings(AppTheme.COLORFUL, ThemeMode.LIGHT)) })
             add(Shot("settings-theme-picker-dark") { Picker(settings(AppTheme.NEON, ThemeMode.DARK)) })
         }
@@ -960,6 +1006,28 @@ class ThemeScreenshotTest {
                 previewTint = tint,
                 previewBackground = wallpaper,
             )
+        }
+    }
+
+    /** WALLPAPER_STUDIO (1.28): the studio with [edit] of [SamplePhoto] drawn by the real renderer ([edit] null: no picture yet). */
+    @Composable
+    private fun WallpaperScene(
+        settings: LauncherSettings,
+        edit: WallpaperEdit?,
+        tab: WallpaperTab = WallpaperTab.PICTURE,
+        preview: WallpaperPreview = WallpaperPreview.HOME,
+        support: WallpaperSupport = WallpaperSupport(canKeepCopy = true),
+        backup: WallpaperBackup? = null,
+    ) {
+        val empty = WallpaperStudioUiState(loading = false, support = support, backup = backup)
+        val ui = if (edit == null) {
+            empty
+        } else {
+            empty.copy(hasPicture = true, pictureWidth = SamplePhoto.width, pictureHeight = SamplePhoto.height, edit = edit)
+                .showing(WallpaperRenderer.preview(SamplePhoto, edit, empty.screenWidth, empty.screenHeight))
+        }
+        AiLauncherTheme(settings) {
+            WallpaperStudioContent(ui, WallpaperStudioActions(), initialTab = tab, initialPreview = preview)
         }
     }
 
@@ -1503,6 +1571,42 @@ class ThemeScreenshotTest {
         val Now: ZonedDateTime = ZonedDateTime.of(2026, 11, 24, 9, 41, 0, 0, ZoneId.of("UTC"))
 
         val Battery = BatteryGlance(82, charging = true)
+
+        /** WALLPAPER_STUDIO: a sample 3:4 "photo" (a sunset over hills and a lake) for the studio scenes. */
+        val SamplePhoto: Bitmap by lazy {
+            val w = 1200
+            val h = 1600
+            val bitmap = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+            val canvas = Canvas(bitmap)
+            val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+            paint.shader = LinearGradient(0f, 0f, 0f, h * 0.62f, intArrayOf(0xFF1E3A8A.toInt(), 0xFF9D4EDD.toInt(), 0xFFF97316.toInt(), 0xFFFDBA74.toInt()), floatArrayOf(0f, 0.45f, 0.8f, 1f), Shader.TileMode.CLAMP)
+            canvas.drawRect(0f, 0f, w.toFloat(), h * 0.62f, paint)
+            paint.shader = null
+            paint.color = 0xFFFDE68A.toInt()
+            canvas.drawCircle(w * 0.68f, h * 0.53f, w * 0.12f, paint)
+            fun ridge(color: Int, base: Float, vararg peaks: Pair<Float, Float>) {
+                val path = Path().apply {
+                    moveTo(0f, h * base)
+                    peaks.forEach { (x, y) -> lineTo(w * x, h * y) }
+                    lineTo(w.toFloat(), h * base)
+                    lineTo(w.toFloat(), h * 0.62f)
+                    lineTo(0f, h * 0.62f)
+                    close()
+                }
+                paint.color = color
+                canvas.drawPath(path, paint)
+            }
+            ridge(0xFF6D28D9.toInt(), 0.5f, 0.18f to 0.41f, 0.36f to 0.49f, 0.55f to 0.38f, 0.8f to 0.5f, 0.92f to 0.44f)
+            ridge(0xFF312E81.toInt(), 0.57f, 0.12f to 0.5f, 0.3f to 0.56f, 0.5f to 0.52f, 0.72f to 0.58f, 0.88f to 0.53f)
+            paint.shader = LinearGradient(0f, h * 0.62f, 0f, h.toFloat(), intArrayOf(0xFFF59E0B.toInt(), 0xFF7C3AED.toInt(), 0xFF0F172A.toInt()), floatArrayOf(0f, 0.35f, 1f), Shader.TileMode.CLAMP)
+            canvas.drawRect(0f, h * 0.62f, w.toFloat(), h.toFloat(), paint)
+            paint.shader = null
+            paint.color = 0x66FDE68A
+            for (i in 0 until 9) canvas.drawRect(w * (0.6f - i * 0.004f), h * (0.64f + i * 0.03f), w * (0.76f + i * 0.004f), h * (0.645f + i * 0.03f), paint)
+            paint.color = 0xFF0B1020.toInt()
+            canvas.drawRect(0f, h * 0.88f, w.toFloat(), h.toFloat(), paint)
+            bitmap
+        }
         val Playing = NowPlaying(
             packageName = "com.example.music",
             appLabel = "Music",
