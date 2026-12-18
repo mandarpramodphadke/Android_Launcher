@@ -18,7 +18,7 @@ enum class FeatureArea(val title: String) {
 
 /** Where a feature is opened or set up. */
 enum class FeatureDestination {
-    SETTINGS, CHAT, PLANNER, CALENDARS, SEARCH, ROUTINES, MODEL_LAB, SYSTEM_INFO, ANDROID_LAB, PROFILE, PRIVACY_DATA, QUICK_CONTROLS, HOME_LAYOUT, DAY_ROUTINE, THEME_STUDIO, DRAWER_STYLE, CLOCK_STUDIO, BATTERY_STUDIO, WALLPAPER_STUDIO,
+    SETTINGS, CHAT, PLANNER, CALENDARS, SEARCH, ROUTINES, MODEL_LAB, SYSTEM_INFO, ANDROID_LAB, PROFILE, PRIVACY_DATA, QUICK_CONTROLS, HOME_LAYOUT, DAY_ROUTINE, THEME_STUDIO, DRAWER_STYLE, CLOCK_STUDIO, BATTERY_STUDIO, WALLPAPER_STUDIO, PERSONALIZATION_STUDIO,
 }
 
 data class Feature(
@@ -36,6 +36,11 @@ data class Feature(
 object FeatureCatalog {
     val features: List<Feature> = listOf(
         // Home screen and looks
+        Feature(
+            "personalization_studio", FeatureArea.HOME, "Personalization Studio",
+            "Appearance, layout and gestures, motion, clocks and battery, and AI behaviour in one place: see what is set, reset one part, undo any recent change, and save looks to switch between or export as JSON or Markdown.",
+            "PERSONALIZATION_STUDIO", FeatureDestination.PERSONALIZATION_STUDIO,
+        ),
         Feature("themes", FeatureArea.HOME, "Themes", "Twelve themes, from Material You to the technical Cyber Tech, System Monitor, AI Core, Terminal, Graphite and AMOLED Pro.", null, FeatureDestination.SETTINGS),
         Feature("home_layout", FeatureArea.HOME, "Home layout", "Standard, Dashboard and Minimal (and Productivity and Technical where this version has them), and which parts of the home screen are shown.", "TECH_UI", FeatureDestination.HOME_LAYOUT),
         Feature("quick_controls", FeatureArea.HOME, "Quick controls", "Flashlight, Do Not Disturb, internet, Bluetooth, volume, display and AI Launcher's own switches in one panel.", "TECH_UI", FeatureDestination.QUICK_CONTROLS),

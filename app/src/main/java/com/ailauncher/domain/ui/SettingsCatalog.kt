@@ -79,6 +79,11 @@ object SettingsCatalog {
         ),
 
         // ------------------------------------------------------------------- Appearance
+        // PERSONALIZATION_STUDIO (1.29): open the hub.
+        SettingEntry(
+            "personalization_studio", SettingsSection.APPEARANCE, "Personalization Studio",
+            listOf("personalization", "personalisation", "customise", "customize", "undo", "undo change", "reset", "reset look", "looks", "saved looks", "profiles", "backup"),
+        ),
         SettingEntry(
             "theme", SettingsSection.APPEARANCE, "Theme",
             listOf("colours", "colors", "material you", "classic", "amoled", "neon", "monochrome", "cyber minimal", "liquid glass", "studio", "system terminal"),

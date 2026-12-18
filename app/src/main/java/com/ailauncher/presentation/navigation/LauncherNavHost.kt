@@ -60,6 +60,8 @@ import com.ailauncher.presentation.legal.LicensesScreen
 import com.ailauncher.presentation.legal.PrivacyPolicyScreen
 import com.ailauncher.presentation.model.ModelDownloadScreen
 import com.ailauncher.presentation.onboarding.OnboardingScreen
+import com.ailauncher.presentation.personalization.PersonalLink
+import com.ailauncher.presentation.personalization.PersonalizationStudioScreen
 import com.ailauncher.presentation.planner.PlannerScreen
 import com.ailauncher.presentation.planner.PlannerTab
 import com.ailauncher.presentation.profile.PrivacyDataScreen
@@ -136,6 +138,9 @@ import kotlinx.serialization.Serializable
 /** WALLPAPER_STUDIO (1.28): the Wallpaper Studio. */
 @Serializable data object WallpaperStudioRoute
 
+/** PERSONALIZATION_STUDIO (1.29): the Personalization Studio. */
+@Serializable data object PersonalizationStudioRoute
+
 @Serializable data class SearchRoute(val query: String? = null)
 
 @Serializable data object ModelLabRoute
@@ -175,6 +180,12 @@ fun LauncherNavHost(
     // DRAWER_STYLES: the drawer style page (from Settings and from the drawer's style menu).
     val openDrawerStyle: (() -> Unit)? = if (BuildConfig.DRAWER_STYLES) {
         { navController.navigate(DrawerStyleRoute) { launchSingleTop = true } }
+    } else {
+        null
+    }
+    // PERSONALIZATION_STUDIO (1.29): the hub for every look and behaviour setting.
+    val openPersonalization: (() -> Unit)? = if (BuildConfig.PERSONALIZATION_STUDIO) {
+        { navController.navigate(PersonalizationStudioRoute) { launchSingleTop = true } }
     } else {
         null
     }
@@ -329,6 +340,7 @@ fun LauncherNavHost(
                             } else {
                                 null
                             },
+                            onOpenPersonalizationStudio = openPersonalization,
                             onOpenModelLab = if (BuildConfig.AI_CORE) {
                                 { navController.navigate(ModelLabRoute) { launchSingleTop = true } }
                             } else {
@@ -410,6 +422,7 @@ fun LauncherNavHost(
                         } else {
                             null
                         },
+                        onOpenPersonalizationStudio = openPersonalization,
                     )
                 }
 
@@ -432,6 +445,30 @@ fun LauncherNavHost(
                 if (BuildConfig.WALLPAPER_STUDIO) {
                     screen<WallpaperStudioRoute>(enterTransition = slideFromEnd, popExitTransition = slideToEnd) {
                         WallpaperStudioScreen(onBack = { navController.popBackStack() })
+                    }
+                }
+
+                if (BuildConfig.PERSONALIZATION_STUDIO) {
+                    screen<PersonalizationStudioRoute>(enterTransition = slideFromEnd, popExitTransition = slideToEnd) {
+                        PersonalizationStudioScreen(
+                            onBack = { navController.popBackStack() },
+                            onOpen = { link ->
+                                val route: Any = when (link) {
+                                    PersonalLink.THEME_STUDIO -> ThemeStudioRoute
+                                    PersonalLink.WALLPAPER_STUDIO -> WallpaperStudioRoute
+                                    PersonalLink.APPEARANCE_SETTINGS, PersonalLink.MOTION_SETTINGS -> SettingsRoute(SettingsSection.APPEARANCE.name)
+                                    PersonalLink.HOME_SETTINGS -> SettingsRoute(SettingsSection.HOME.name)
+                                    PersonalLink.DRAWER_STYLE -> DrawerStyleRoute.takeIf { BuildConfig.DRAWER_STYLES } ?: SettingsRoute(SettingsSection.DRAWER.name)
+                                    PersonalLink.GESTURES -> SettingsRoute(SettingsSection.GESTURES.name)
+                                    PersonalLink.CLOCK_STUDIO -> ClockStudioRoute()
+                                    PersonalLink.BATTERY_STUDIO -> ClockStudioRoute(StudioTab.BATTERY.name)
+                                    PersonalLink.ASSISTANT -> SettingsRoute(SettingsSection.ASSISTANT.name)
+                                    PersonalLink.MODEL_LAB -> ModelLabRoute
+                                    PersonalLink.BACKUP -> ProfileRoute
+                                }
+                                navController.navigate(route) { launchSingleTop = true }
+                            },
+                        )
                     }
                 }
 
@@ -509,6 +546,7 @@ fun LauncherNavHost(
                                         LauncherSettingsIndex.CLOCK_STUDIO -> ClockStudioRoute().takeIf { BuildConfig.CLOCK_STUDIO } ?: SettingsRoute()
                                         LauncherSettingsIndex.BATTERY_STUDIO -> ClockStudioRoute(StudioTab.BATTERY.name).takeIf { BuildConfig.BATTERY_STUDIO } ?: SettingsRoute()
                                         LauncherSettingsIndex.WALLPAPER_STUDIO -> WallpaperStudioRoute.takeIf { BuildConfig.WALLPAPER_STUDIO } ?: SettingsRoute()
+                                        LauncherSettingsIndex.PERSONALIZATION_STUDIO -> PersonalizationStudioRoute.takeIf { BuildConfig.PERSONALIZATION_STUDIO } ?: SettingsRoute()
                                         else -> SettingsRoute()
                                     }
                                 }
@@ -542,6 +580,7 @@ fun LauncherNavHost(
                                     FeatureDestination.CLOCK_STUDIO -> ClockStudioRoute().takeIf { BuildConfig.CLOCK_STUDIO }
                                     FeatureDestination.BATTERY_STUDIO -> ClockStudioRoute(StudioTab.BATTERY.name).takeIf { BuildConfig.BATTERY_STUDIO }
                                     FeatureDestination.WALLPAPER_STUDIO -> WallpaperStudioRoute.takeIf { BuildConfig.WALLPAPER_STUDIO }
+                                    FeatureDestination.PERSONALIZATION_STUDIO -> PersonalizationStudioRoute.takeIf { BuildConfig.PERSONALIZATION_STUDIO }
                                 }
                                 route?.let { navController.navigate(it) { launchSingleTop = true } }
                             },

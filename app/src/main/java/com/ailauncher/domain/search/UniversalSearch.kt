@@ -191,6 +191,7 @@ object LauncherSettingsIndex {
     const val CLOCK_STUDIO = "clock_studio"
     const val BATTERY_STUDIO = "battery_studio"
     const val WALLPAPER_STUDIO = "wallpaper_studio"
+    const val PERSONALIZATION_STUDIO = "personalization_studio"
 
     val entries = listOf(
         LauncherSettingEntry("Theme and colours", listOf("theme", "dark mode", "light mode", "colours", "colors", "amoled", "material you", "appearance"), SETTINGS),
@@ -226,6 +227,10 @@ object LauncherSettingsIndex {
         LauncherSettingEntry(
             "Wallpaper Studio", listOf("wallpaper", "lock screen", "lock screen wallpaper", "background picture", "set wallpaper", "blur wallpaper", "crop wallpaper"),
             WALLPAPER_STUDIO,
+        ),
+        LauncherSettingEntry(
+            "Personalization Studio", listOf("personalization", "personalisation", "customise", "customize", "undo", "undo change", "reset look", "saved looks", "my looks"),
+            PERSONALIZATION_STUDIO,
         ),
         LauncherSettingEntry("Daily routine", listOf("routine", "daily routine", "habits", "streak", "wake up", "gym", "schedule", "weekdays", "weekends"), DAY_ROUTINE),
         LauncherSettingEntry("Feature Hub", listOf("features", "all features", "what can it do", "help", "quick controls", "dashboard widgets"), FEATURE_HUB),

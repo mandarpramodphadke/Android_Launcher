@@ -61,9 +61,18 @@ Google Play doesn't allow, such as all-files access, stay in the full version.
 | 1.26 | The Command Center (command bar, favourite and recent apps, time, date and battery, shortcuts to Android's internet, Bluetooth, display, battery and sound pages, wallpaper, clock and theme), opened from the home menu or a gesture, closed by drag, tap outside or predictive Back; Enhanced motion; app launch styles; animation speed; folders that open out of their icon; the Depth drawer; a haptics switch; lighter effects in battery saver | `COMMAND_CENTER`, `MOTION_ENGINE` | Full only: waiting for a phone test (the motion level and Enhanced follow `THEME_STUDIO`; the Depth drawer follows `DRAWER_STYLES`) |
 | 1.27 | Clock Studio (15 faces in four kinds: digital, analog, flip and creative; font, weight, size, position, colour, background with opacity and texture, shadow, 12/24-hour, seconds, date, day, battery line, a second time zone, an optional flip click) and Battery Studio (classic, ring, bar, percentage, vertical, compact and dashboard styles; colour by charge, thresholds, thickness, track, charging glow) on one screen with a live preview; Date, Apps, Quick actions and Search widgets | `CLOCK_STUDIO`, `BATTERY_STUDIO`, `WIDGET_LIBRARY` | Full only: waiting for a phone test |
 | 1.28 | Wallpaper & Lock Screen Studio: a picture from the photo picker, framed by drag, pinch and zoom; brightness, colour, blur, darker corners, tint and textures; lock-screen text drawn into the lock picture; a home and lock preview labelled "Preview only" with guides for the phone's own clock, notifications and shortcuts; the picture's colours as the accent; a readability check; set on home, lock or both after a confirmation, with Restore | `WALLPAPER_STUDIO` | Full only: waiting for a phone test (`SET_WALLPAPER` is in the full manifest only) |
+| 1.29 | Personalization Studio: Appearance, Layout and gestures, Motion, Clocks and battery, and AI behaviour in one hub, each with what is set, links to its editors and Reset; recent changes from any screen with Undo; saved looks (up to 12, chosen sections) with previews, Apply, Update, Rename and Delete, exported or imported as JSON or Markdown through Android's file picker | `PERSONALIZATION_STUDIO` | Full only: waiting for a phone test |
 
 Policy check for 1.17: no new permission and no new data. Widget styles are stored with each
 widget on the phone (and in exported profiles, as part of the home screen).
+
+Policy check for 1.29: no new permission and no new data. The hub only reads and changes the
+launcher's own settings. Recent changes are kept in the app's no-backup storage and saved looks
+with the app's files; neither is in Android's cloud backup. Looks leave the phone only when the
+user exports them to a file or folder they pick in Android's file picker, and import reads only
+the file the user picks (at most 512 KB). A look with AI behaviour includes the user's own
+instructions to the assistant, and the app says so before saving and above the export. Nothing
+uses the network, so the Data safety form is unchanged.
 
 Policy check for 1.28: one permission in the full version only, `SET_WALLPAPER`, a normal
 (install-time) permission that Play allows for an app that sets wallpapers; it is declared in

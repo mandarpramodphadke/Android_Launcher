@@ -19,6 +19,7 @@ import com.ailauncher.data.packages.AppIconFetcher
 import com.ailauncher.data.packages.IconPackRepository
 import com.ailauncher.data.packages.PackageChangeReceiver
 import com.ailauncher.data.packages.PackageRepository
+import com.ailauncher.data.personalization.PersonalizationRepository
 import com.ailauncher.data.packages.ShortcutIconFetcher
 import com.ailauncher.data.packages.ShortcutRepositoryImpl
 import com.ailauncher.data.reminders.Notifications
@@ -54,6 +55,7 @@ class AiLauncherApp : Application(), Configuration.Provider, SingletonImageLoade
     @Inject lateinit var routineEvents: RoutineEventSource
 
     @Inject lateinit var dayRoutineReminders: DayRoutineReminders
+    @Inject lateinit var personalization: PersonalizationRepository
 
     @Inject @ApplicationScope
     lateinit var appScope: CoroutineScope
@@ -101,6 +103,8 @@ class AiLauncherApp : Application(), Configuration.Provider, SingletonImageLoade
         if (BuildConfig.SMART_ROUTINES) routineEvents.start(appScope)
         // DAILY_ROUTINE: one alarm, for the next step of a schedule with reminders on (none otherwise).
         if (BuildConfig.DAILY_ROUTINE) dayRoutineReminders.start(appScope)
+        // PERSONALIZATION_STUDIO: records changes to the look for the hub's undo (waits for setting changes only).
+        if (BuildConfig.PERSONALIZATION_STUDIO) personalization.start(appScope)
 
         appScope.launch {
             chatRepository.recoverInterruptedMessages()

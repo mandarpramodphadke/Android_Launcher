@@ -213,6 +213,8 @@ fun LauncherHomeScreen(
     onOpenClockStudio: (() -> Unit)? = null,
     /** WALLPAPER_STUDIO: the home menu's Wallpaper item and the wallpaper shortcut open the studio. */
     onOpenWallpaperStudio: (() -> Unit)? = null,
+    /** PERSONALIZATION_STUDIO (1.29): the home menu's Personalize item. */
+    onOpenPersonalizationStudio: (() -> Unit)? = null,
     viewModel: HomeViewModel = hiltViewModel(),
     drawerViewModel: AppDrawerViewModel = hiltViewModel(),
     foldersViewModel: FoldersViewModel = hiltViewModel(),
@@ -1206,6 +1208,7 @@ fun LauncherHomeScreen(
             onFeatureHub = onOpenFeatureHub,
             onDayRoutine = onOpenDayRoutine,
             onCommandCenter = if (BuildConfig.COMMAND_CENTER) ({ showCommandCenter = true }) else null,
+            onPersonalize = onOpenPersonalizationStudio.takeIf { BuildConfig.PERSONALIZATION_STUDIO },
         )
     }
 

@@ -129,6 +129,10 @@ import com.ailauncher.domain.model.ModelRuntimeInfo
 import com.ailauncher.domain.model.MotionLevel
 import com.ailauncher.domain.model.MotionSettings
 import com.ailauncher.domain.model.MotionSpeed
+import com.ailauncher.domain.model.PersonalHistory
+import com.ailauncher.domain.model.PersonalLooks
+import com.ailauncher.domain.model.PersonalSection
+import com.ailauncher.domain.model.PersonalSections
 import com.ailauncher.domain.model.PlannerBlock
 import com.ailauncher.domain.model.ResponseLength
 import com.ailauncher.domain.model.SensorReading
@@ -215,6 +219,9 @@ import com.ailauncher.presentation.lab.ModelLabContent
 import com.ailauncher.presentation.lab.SectionsContent
 import com.ailauncher.presentation.onboarding.OnboardingActions
 import com.ailauncher.presentation.onboarding.OnboardingStep
+import com.ailauncher.presentation.personalization.PersonalizationActions
+import com.ailauncher.presentation.personalization.PersonalizationStudioContent
+import com.ailauncher.presentation.personalization.PersonalizationUiState
 import com.ailauncher.presentation.profile.ImportUi
 import com.ailauncher.presentation.profile.PrivacyClearActions
 import com.ailauncher.presentation.profile.PrivacyDataContent
@@ -840,6 +847,13 @@ class ThemeScreenshotTest {
                     WallpaperScene(settings(AppTheme.STUDIO, ThemeMode.LIGHT), null, support = WallpaperSupport(liveHome = true))
                 })
             }
+            // 1.29 (full version): Personalization Studio, with recent changes and saved looks.
+            if (BuildConfig.PERSONALIZATION_STUDIO) {
+                add(Shot("personalization-studio-material-you-dark") { PersonalScene(settings(AppTheme.MATERIAL_YOU, ThemeMode.DARK), customised = true) })
+                add(Shot("personalization-studio-sections-cyber-tech") { PersonalScene(settings(AppTheme.CYBER_TECH), customised = true, scrollTo = 3) })
+                add(Shot("personalization-studio-looks-liquid-glass") { PersonalScene(settings(AppTheme.LIQUID_GLASS, ThemeMode.DARK), customised = true, scrollTo = 7) })
+                add(Shot("personalization-studio-new-material-you-light") { PersonalScene(LauncherSettings(onboardingCompleted = true), customised = false) })
+            }
             add(Shot("settings-theme-picker-light") { Picker(settings(AppTheme.COLORFUL, ThemeMode.LIGHT)) })
             add(Shot("settings-theme-picker-dark") { Picker(settings(AppTheme.NEON, ThemeMode.DARK)) })
         }
@@ -1028,6 +1042,66 @@ class ThemeScreenshotTest {
         }
         AiLauncherTheme(settings) {
             WallpaperStudioContent(ui, WallpaperStudioActions(), initialTab = tab, initialPreview = preview)
+        }
+    }
+
+    /**
+     * PERSONALIZATION_STUDIO (1.29): the hub over [base]; [customised] adds changes, recent
+     * changes and saved looks; [scrollTo] is the first list item shown.
+     */
+    @Composable
+    private fun PersonalScene(base: LauncherSettings, customised: Boolean, scrollTo: Int = 0) {
+        val now = 1_766_000_000_000L
+        val minute = 60_000L
+        val current = if (customised) {
+            base.copy(
+                studio = base.studio.copy(accent = 0x3B82F6, texture = TextureSettings(texture = Texture.GRAIN)),
+                homeGridColumns = 5,
+                clockFace = ClockFace.SPLIT,
+                hapticFeedback = false,
+                assistant = AssistantProfile(name = "Aura", tone = AssistantTone.PROFESSIONAL, length = ResponseLength.SHORT),
+            )
+        } else {
+            base
+        }
+        val history = if (customised) {
+            listOfNotNull(
+                PersonalHistory.change(4, now - 2 * minute, current.copy(hapticFeedback = true), current),
+                PersonalHistory.change(3, now - 45 * minute, current.copy(clockFace = ClockFace.CLASSIC), current, "Applied the look “Work focus”"),
+                PersonalHistory.change(2, now - 5 * 60 * minute, current.copy(homeGridColumns = 4), current),
+                PersonalHistory.change(1, now - 26 * 60 * minute, base, current, "Reset motion"),
+            )
+        } else {
+            emptyList()
+        }
+        val looks = if (customised) {
+            listOf(
+                PersonalLooks.capture(1, "Work focus", current, now - 3 * 24 * 60 * minute, PersonalSections.ALL - PersonalSection.AI),
+                PersonalLooks.capture(
+                    2, "Evening",
+                    settings(AppTheme.AMOLED, ThemeMode.DARK).copy(studio = ThemeStudio(accent = 0xF59E0B), clockFace = ClockFace.DIAL_THIN),
+                    now - 9 * 24 * 60 * minute,
+                    setOf(PersonalSection.APPEARANCE, PersonalSection.CLOCKS),
+                ),
+                PersonalLooks.capture(
+                    3, "Weekend",
+                    settings(AppTheme.COLORFUL, ThemeMode.LIGHT).copy(homeGridColumns = 4),
+                    now - 20 * 24 * 60 * minute,
+                    PersonalSections.ALL,
+                ),
+            )
+        } else {
+            emptyList()
+        }
+        val ui = PersonalizationUiState(
+            loading = false,
+            settings = current,
+            customised = PersonalSections.customised(current),
+            history = history,
+            looks = looks,
+        )
+        AiLauncherTheme(current) {
+            PersonalizationStudioContent(ui, PersonalizationActions(), nowMillis = now, listState = rememberLazyListState(initialFirstVisibleItemIndex = scrollTo))
         }
     }
 

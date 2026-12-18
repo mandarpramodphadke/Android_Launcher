@@ -79,7 +79,7 @@ One version per phase, each tested, with screenshots and a signed full APK, then
 | 4 | 1.26 | `COMMAND_CENTER`, `MOTION_ENGINE` | Command Center, app launch styles, folders from the icon, Enhanced motion, battery saver |
 | 5 | 1.27 | `CLOCK_STUDIO`, `BATTERY_STUDIO`, `WIDGET_LIBRARY` | Clock and Battery studios, widget library |
 | 6 | 1.28 | `WALLPAPER_STUDIO` | Wallpaper and lock-screen wallpaper editor (`SET_WALLPAPER` in the full manifest only) |
-| 7 | 1.29 | `PERSONALIZATION_STUDIO` | The hub, undo and reset, profiles carrying the new settings |
+| 7 | 1.29 | `PERSONALIZATION_STUDIO` | The hub, undo and reset, saved looks with JSON and Markdown export, profiles carrying the new settings |
 | 8 | 1.30 | none | Low-power visual mode, performance, accessibility, compatibility, release checks |
 
 Each phase ends with a short report in the README's "What's new" and "Verification performed".
@@ -147,3 +147,21 @@ Each phase ends with a short report in the README's "What's new" and "Verificati
   Not done from the brief's section 6.3: moving or restyling the phone's own lock-screen clock or
   notifications (Android doesn't let apps); live or video wallpapers; a separate crop for the lock
   screen (both screens use one framing); parallax (the picture is set at the screen's size).
+- Phase 7 (1.29, `PERSONALIZATION_STUDIO`): done. `PersonalSections` (domain) splits the look and
+  behaviour settings into five sections (Appearance, Layout and gestures, Motion, Clocks and
+  battery, AI behaviour) by settings path, and keeps privacy, data and phone-state settings
+  outside them (a test checks every setting is in exactly one place). It captures, applies,
+  resets and compares sections over the settings' JSON, one value at a time, so a damaged value
+  keeps the current one. `PersonalHistory` records each change with only the values it changed,
+  so Undo puts back that change alone (the last 20 are kept). `PersonalLooks` and `LooksCodec`
+  save named looks of chosen sections and export or import them as JSON or Markdown (readable
+  tables plus the JSON for import). `PersonalizationRepository` records changes from every screen
+  (after a 1.5 s pause, so a slider drag is one entry), stores looks with the app's files and the
+  history in no-backup storage, and does undo, reset and apply. `PersonalizationStudioScreen` is
+  the hub: the current look with a mini preview, recent changes with Undo, the five sections with
+  what is set, links to their editors and Reset, saved looks with previews, and a link to the
+  1.14 profile backup. Profiles already carry every new setting (studio, motion, clock and
+  battery designs). Not done from the brief's phase 7: the Wallpaper Studio's picture and edit
+  are not part of looks or profiles (they stay with the studio); an undo history across app
+  data such as the home screen, widgets or memories (they have their own undo or recovery
+  snapshots).

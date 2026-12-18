@@ -28,6 +28,7 @@ import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.DriveFileRenameOutline
 import androidx.compose.material.icons.rounded.EventRepeat
 import androidx.compose.material.icons.rounded.FolderOpen
+import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.PushPin
 import androidx.compose.material.icons.rounded.RemoveCircleOutline
 import androidx.compose.material.icons.rounded.Search
@@ -91,6 +92,8 @@ fun HomeMenuSheet(
     onDayRoutine: (() -> Unit)? = null,
     /** COMMAND_CENTER: the Command Center (null when this build doesn't have it). */
     onCommandCenter: (() -> Unit)? = null,
+    /** PERSONALIZATION_STUDIO: the Personalization Studio (null when this build doesn't have it). */
+    onPersonalize: (() -> Unit)? = null,
 ) {
     ModalBottomSheet(onDismissRequest = onDismiss) {
         Column(Modifier.navigationBarsPadding()) {
@@ -102,6 +105,7 @@ fun HomeMenuSheet(
             MenuRow(Icons.Rounded.Checklist, "To-dos & planner") { onDismiss(); onPlanner() }
             onDayRoutine?.let { open -> MenuRow(Icons.Rounded.EventRepeat, "Daily routine") { onDismiss(); open() } }
             MenuRow(Icons.Rounded.Wallpaper, "Wallpaper") { onDismiss(); onWallpaper() }
+            onPersonalize?.let { open -> MenuRow(Icons.Rounded.Palette, "Personalize") { onDismiss(); open() } }
             MenuRow(Icons.Rounded.Settings, "Launcher settings") { onDismiss(); onSettings() }
             MenuRow(Icons.Rounded.AutoAwesome, "AI assistant") { onDismiss(); onAssistant() }
             onFeatureHub?.let { open -> MenuRow(Icons.Rounded.Apps, "All features") { onDismiss(); open() } }

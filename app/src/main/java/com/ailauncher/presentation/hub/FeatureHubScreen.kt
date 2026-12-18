@@ -89,6 +89,7 @@ internal fun flagOn(flag: String): Boolean? = when (flag) {
     "BATTERY_STUDIO" -> BuildConfig.BATTERY_STUDIO
     "WIDGET_LIBRARY" -> BuildConfig.WIDGET_LIBRARY
     "WALLPAPER_STUDIO" -> BuildConfig.WALLPAPER_STUDIO
+    "PERSONALIZATION_STUDIO" -> BuildConfig.PERSONALIZATION_STUDIO
     else -> null
 }
 

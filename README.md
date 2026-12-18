@@ -14,6 +14,7 @@ WorkManager, Navigation Compose and Coil. No account, no Google Play services, n
 
 ## Contents
 
+1. [What's new in 1.29: the Personalization Studio](#whats-new-in-129-the-personalization-studio)
 1. [What's new in 1.28: the Wallpaper & Lock Screen Studio](#whats-new-in-128-the-wallpaper--lock-screen-studio)
 1. [What's new in 1.27: Clock Studio, Battery Studio and the widget library](#whats-new-in-127-clock-studio-battery-studio-and-the-widget-library)
 1. [What's new in 1.26: the Command Center, app launch styles and motion](#whats-new-in-126-the-command-center-app-launch-styles-and-motion)
@@ -52,6 +53,57 @@ WorkManager, Navigation Compose and Coil. No account, no Google Play services, n
 8. [Verification performed](#verification-performed)
 9. [Known limitations](#known-limitations)
 10. [Deliverables map](#deliverables-map)
+
+---
+
+## What's new in 1.29: the Personalization Studio
+
+Full version first (flag `PERSONALIZATION_STUDIO`). Phase 7 of the AI Launcher 2.0 brief
+([docs/LAUNCHER_2_PLAN.md](docs/LAUNCHER_2_PLAN.md)). No new permission, nothing uses the network,
+and the Play version is unchanged.
+
+- **Where:** Settings ▸ Appearance ▸ Personalization Studio (the first item), **Personalize** in
+  the home menu (long-press the home screen), the Feature Hub, and settings search
+  ("personalization", "undo", "reset", "looks").
+- **Your look:** a small preview of the home screen in your current theme (accent, cards,
+  gradient and texture), how many sections you've changed, **Save as a look**, and **Undo** for
+  the last change. The undo arrow at the top does the same.
+- **Five sections**, each with what is set now in a few lines, buttons to the editors that change
+  it, a **Changed** badge when it differs from how AI Launcher comes, and **Reset**:
+  - **Appearance:** theme, light or dark, accent, gradient and texture, icons, blur and the home
+    screen's text (Theme Studio, Wallpaper Studio, icons and more).
+  - **Layout and gestures:** home layout and grid, dock, app names, the app drawer and gestures.
+  - **Motion:** motion level, how apps open, animation speed, fewer animations and haptics.
+  - **Clocks and battery:** the clock face and its Clock Studio design, 12 or 24-hour, the
+    battery under the clock and the Battery widget's style.
+  - **AI behaviour:** the assistant's name, tone, reply length, your instructions, spoken replies
+    and whether apps the assistant opens need your OK first.
+- **Reset** asks first and puts back only that section. Your apps, home screen, widgets, folders,
+  memories, calendars and privacy choices (search history, notification digest, logs and so on)
+  are never part of a section, so Reset and looks leave them alone. A reset can be undone.
+- **Recent changes:** every change to these settings is listed, whether you made it here, in a
+  studio or on a settings page. A change is recorded once you stop for a moment (1.5 s), so a
+  slider drag is one entry. **Undo** puts back only the values that change made, and keeps later
+  changes, even in the same section. Undoing is itself listed, so it can be undone too. The last
+  20 changes are kept, in storage that is never backed up; **Clear** forgets them.
+- **Saved looks:** up to 12. Saving asks for a name and which sections to keep; AI behaviour is
+  left out unless you tick it, because it includes your instructions to the assistant. Each look
+  has a preview in its own colours, the sections it holds and the date, and "In use now" when it
+  matches. **Apply** shows your phone now and with the look side by side, lets you untick
+  sections, and says what will change; it can be undone. **Update with current settings**,
+  **Rename** and **Delete** (with Undo) are in the look's menu.
+- **Export and import:** **Export** writes all looks as **JSON** (to import again) or
+  **Markdown** (a readable table of every value for each section, with the JSON for import at the
+  end), to a place you pick in Android's file picker. **Import** reads either kind of file (up to
+  512 KB). Values this version doesn't know, or that don't fit, are skipped and the current ones
+  kept; looks you already have are skipped; names that are taken get a number; a file from a newer
+  AI Launcher is refused with a message.
+- **Backup and profiles:** a link to the profile export of 1.14 (JSON, XML or Markdown,
+  optionally encrypted), which carries every setting, including the studios' new ones, plus the
+  home screen, widgets and, if you choose, memories. Saved looks and recent changes are never in
+  Google Drive backups; a phone-to-phone transfer brings your looks along.
+- **Not part of looks:** the Wallpaper Studio's picture and its edit (they stay with the studio),
+  and anything outside the five sections listed above.
 
 ---
 
@@ -1577,6 +1629,36 @@ build/host/llm_host_harness --model /path/to/model.gguf app/build/prompt-fixture
 ---
 
 ## Verification performed
+
+1.29.0 (full version: the Personalization Studio):
+
+- `assembleFullRelease` builds a **23.3 MB APK**, version 1.29.0 (32), signed with the same key,
+  16 KB aligned, with **the same 27 permissions as 1.28.0**; the Play APK has its 19. Both
+  versions pass `verify…NoTracking` (225 libraries); the Play version passes
+  `verifyPlayReleasePlayPolicy`. **606 JVM unit tests pass on both versions** (1 JNI host test
+  skipped unless configured). Zero Kotlin compiler warnings. Lint has `OldTargetApi` and the same
+  notices that newer releases exist; no code notices. The database is unchanged (version 10);
+  looks are a JSON file with the app's files and the change history a JSON file in no-backup
+  storage; no network code was added, and `domain/` still has no Android imports.
+- New tests (7, `PersonalizationTest`): every setting is in exactly one section or kept outside
+  them (privacy, data and phone state); sections are captured and found separately; Reset puts
+  back only its own section (resetting Appearance keeps the motion level inside the theme
+  settings); a change records only the values it changed, so undoing it keeps later changes in
+  other sections and in the same object, and the history keeps the last 20; times read "Just
+  now", "5 min ago", "Yesterday" and so on; looks apply only the sections chosen and get unique
+  names; a damaged value keeps the current one and unknown paths are dropped; the looks file
+  round-trips as JSON and as Markdown (with readable rows such as the accent in hex) and refuses
+  other files, damaged files and files from a newer version with a clear message.
+- Screenshots: the hub with your look, recent changes and Undo (Material You dark), the sections
+  with what is set, their editors and Reset (Cyber Tech), saved looks with previews in their own
+  colours, export and the backup link (Liquid Glass), and an untouched launcher with nothing to
+  reset (Material You light) (`ThemeScreenshotTest`).
+- Found and fixed while testing: undoing an older change also undid later changes in the same
+  section (a change now keeps only the values it changed, with a test); the looks' small
+  previews wrapped the time onto two lines and were too dark to tell apart (the preview now
+  scales as a whole and shows each look's accent); the Backup card said looks stay on this phone,
+  but a phone-to-phone transfer brings them along (now said); a bounded read that needed Android
+  13 was replaced by one that works on Android 10.
 
 1.28.0 (full version: the Wallpaper & Lock Screen Studio):
 

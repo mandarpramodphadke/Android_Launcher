@@ -62,8 +62,8 @@ android {
         applicationId = "com.ailauncher"
         minSdk = libs.versions.minSdk.get().toInt()
         targetSdk = libs.versions.targetSdk.get().toInt()
-        versionCode = 31
-        versionName = "1.28.0"
+        versionCode = 32
+        versionName = "1.29.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables.useSupportLibrary = true
@@ -162,6 +162,8 @@ android {
     // WIDGET_LIBRARY (Date, Apps, Quick actions and Search widgets).
     // 1.28: WALLPAPER_STUDIO (pick a picture, position and adjust it, add lock-screen text, preview
     // the home and lock screens, set it on either or both with WallpaperManager, restore the earlier one).
+    // 1.29: PERSONALIZATION_STUDIO (one hub for appearance, layout and gestures, motion, clocks and
+    // battery, AI behaviour and backup, with a change history to undo, per-section reset and saved looks).
     flavorDimensions += "distribution"
     productFlavors {
         create("full") {
@@ -212,6 +214,7 @@ android {
             buildConfigField("boolean", "BATTERY_STUDIO", "true")
             buildConfigField("boolean", "WIDGET_LIBRARY", "true")
             buildConfigField("boolean", "WALLPAPER_STUDIO", "true")
+            buildConfigField("boolean", "PERSONALIZATION_STUDIO", "true")
         }
         create("play") {
             dimension = "distribution"
@@ -263,6 +266,7 @@ android {
             buildConfigField("boolean", "BATTERY_STUDIO", "false")
             buildConfigField("boolean", "WIDGET_LIBRARY", "false")
             buildConfigField("boolean", "WALLPAPER_STUDIO", "false")
+            buildConfigField("boolean", "PERSONALIZATION_STUDIO", "false")
         }
     }
 
