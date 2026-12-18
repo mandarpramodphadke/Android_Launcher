@@ -26,6 +26,17 @@ enum class MotionSpeed(val label: String, val factor: Float) {
     BRISK("Brisk", 0.75f),
 }
 
+/**
+ * LOW_POWER_VISUALS (1.30): when the launcher draws as lightly as it can: Reduced motion, no haptics,
+ * blur, wallpaper motion, gradients, textures, pulsing or ticking seconds.
+ */
+@Serializable
+enum class LowPowerVisuals(val label: String, val description: String) {
+    OFF("Off", "Battery saver doesn't change how the launcher looks and moves"),
+    WITH_BATTERY_SAVER("With battery saver", "Lighter while Android's battery saver is on"),
+    ALWAYS("Always", "Always lighter: short fades, no effects that keep drawing"),
+}
+
 /** MOTION_ENGINE: the motion choices beyond the level (Settings ▸ Appearance ▸ Motion). */
 @Serializable
 data class MotionSettings(
@@ -35,6 +46,11 @@ data class MotionSettings(
     val foldersFromIcon: Boolean = true,
     /** In battery saver: Enhanced plays as Standard, and haptics, blur and pulsing indicators stop. */
     val lighterInBatterySaver: Boolean = true,
+    /**
+     * LOW_POWER_VISUALS (1.30). Before 1.30 there was only [lighterInBatterySaver]; turning that off
+     * still means battery saver changes nothing ([LowPowerRules.mode]).
+     */
+    val lowPower: LowPowerVisuals = LowPowerVisuals.WITH_BATTERY_SAVER,
 ) {
     val isDefault: Boolean get() = this == MotionSettings()
 }
@@ -49,7 +65,30 @@ data class MotionPlan(
     /** Blur behind sheets and folders, pulsing indicators and other effects that keep drawing. */
     val continuousEffects: Boolean,
     val foldersFromIcon: Boolean,
+    /** LOW_POWER_VISUALS: the light look is on (no gradients, textures, blur or wallpaper motion either). */
+    val lowPower: Boolean = false,
 )
+
+/** LOW_POWER_VISUALS (1.30): when the low-power look applies, and what it changes in the theme. */
+object LowPowerRules {
+
+    /** The user's choice; turning off "Lighter in battery saver" before 1.30 means [LowPowerVisuals.OFF]. */
+    fun mode(settings: MotionSettings): LowPowerVisuals =
+        if (!settings.lighterInBatterySaver && settings.lowPower == LowPowerVisuals.WITH_BATTERY_SAVER) LowPowerVisuals.OFF else settings.lowPower
+
+    fun active(settings: MotionSettings, powerSave: Boolean): Boolean = when (mode(settings)) {
+        LowPowerVisuals.OFF -> false
+        LowPowerVisuals.WITH_BATTERY_SAVER -> powerSave
+        LowPowerVisuals.ALWAYS -> true
+    }
+
+    /** [settings] set to [mode], keeping the older switch in step (Off turns it off, the others on). */
+    fun choose(settings: MotionSettings, mode: LowPowerVisuals): MotionSettings =
+        settings.copy(lowPower = mode, lighterInBatterySaver = mode != LowPowerVisuals.OFF)
+
+    /** The theme without the layers that cost drawing time: no gradient, no texture. */
+    fun studio(studio: ThemeStudio): ThemeStudio = studio.copy(gradient = 0, texture = studio.texture.copy(texture = Texture.NONE))
+}
 
 object MotionRules {
 
@@ -59,13 +98,19 @@ object MotionRules {
      * 1.25 did. In battery saver, when the user allows it, Enhanced plays as Standard and the
      * effects that keep drawing stop; Reduced and Minimal fade or cut, so the launch style follows.
      */
-    fun plan(level: MotionLevel, settings: MotionSettings, haptics: Boolean, powerSave: Boolean, engine: Boolean = true): MotionPlan {
+    fun plan(level: MotionLevel, settings: MotionSettings, haptics: Boolean, powerSave: Boolean, engine: Boolean = true, lowPowerVisuals: Boolean = false): MotionPlan {
         if (!engine) {
             val older = if (level == MotionLevel.ENHANCED) MotionLevel.STANDARD else level
             return MotionPlan(older, 1f, haptics = false, LaunchStyle.FROM_ICON, continuousEffects = true, foldersFromIcon = false)
         }
-        val lighter = powerSave && settings.lighterInBatterySaver
-        val effective = if (lighter && level == MotionLevel.ENHANCED) MotionLevel.STANDARD else level
+        // LOW_POWER_VISUALS: the user's three-way choice replaces the battery-saver switch.
+        val lowPower = lowPowerVisuals && LowPowerRules.active(settings, powerSave)
+        val lighter = if (lowPowerVisuals) lowPower else powerSave && settings.lighterInBatterySaver
+        val effective = when {
+            lowPower && !level.reduced -> MotionLevel.REDUCED
+            lighter && level == MotionLevel.ENHANCED -> MotionLevel.STANDARD
+            else -> level
+        }
         val launch = when {
             effective == MotionLevel.MINIMAL -> LaunchStyle.NONE
             settings.launch == LaunchStyle.NONE || settings.launch == LaunchStyle.SYSTEM -> settings.launch
@@ -79,6 +124,7 @@ object MotionRules {
             launch = launch,
             continuousEffects = !lighter,
             foldersFromIcon = settings.foldersFromIcon,
+            lowPower = lowPower,
         )
     }
 }

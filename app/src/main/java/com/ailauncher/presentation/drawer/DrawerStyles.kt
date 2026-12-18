@@ -197,15 +197,15 @@ internal fun SmartContent(state: DrawerUiState, callbacks: DrawerCallbacks) {
         item(key = "suggested", span = { GridItemSpan(maxLineSpan) }) { SuggestedRow(state, callbacks) }
         if (state.recent.isNotEmpty()) {
             item(key = "h-recent", span = { GridItemSpan(maxLineSpan) }) { SectionHeader("Recently used") }
-            items(state.recent, key = { "recent-${it.componentKey}" }) { app -> DrawerTile(state, app, callbacks) }
+            items(state.recent, key = { "recent-${it.componentKey}" }, contentType = { "app" }) { app -> DrawerTile(state, app, callbacks) }
         }
         if (state.newApps.isNotEmpty()) {
             item(key = "h-new", span = { GridItemSpan(maxLineSpan) }) { SectionHeader("New this week") }
-            items(state.newApps, key = { "new-${it.componentKey}" }) { app -> DrawerTile(state, app, callbacks) }
+            items(state.newApps, key = { "new-${it.componentKey}" }, contentType = { "app" }) { app -> DrawerTile(state, app, callbacks) }
         }
         item(key = "folders", span = { GridItemSpan(maxLineSpan) }) { FolderChips(state, callbacks) }
         item(key = "h-all", span = { GridItemSpan(maxLineSpan) }) { SectionHeader("All apps") }
-        items(state.allByName, key = { "all-${it.componentKey}" }) { app -> DrawerTile(state, app, callbacks) }
+        items(state.allByName, key = { "all-${it.componentKey}" }, contentType = { "app" }) { app -> DrawerTile(state, app, callbacks) }
     }
 }
 

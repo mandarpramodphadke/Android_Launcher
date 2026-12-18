@@ -105,6 +105,8 @@ data class MotionTokens(
     val launch: LaunchStyle = LaunchStyle.FROM_ICON,
     /** Folders open out of their icon instead of as a sheet. */
     val foldersFromIcon: Boolean = false,
+    /** LOW_POWER_VISUALS: the light look is on now. */
+    val lowPower: Boolean = false,
 ) {
     val short: Int get() = scaled(when (level) { MotionLevel.ENHANCED, MotionLevel.STANDARD -> 120; MotionLevel.REDUCED -> 90; MotionLevel.MINIMAL -> 0 })
     val medium: Int get() = scaled(when (level) { MotionLevel.ENHANCED, MotionLevel.STANDARD -> 220; MotionLevel.REDUCED -> 140; MotionLevel.MINIMAL -> 0 })
@@ -203,7 +205,7 @@ data class MotionTokens(
         const val ENHANCED_DAMPING = 0.8f
 
         fun of(plan: MotionPlan): MotionTokens =
-            MotionTokens(plan.level, plan.speed, plan.haptics, plan.continuousEffects, plan.launch, plan.foldersFromIcon)
+            MotionTokens(plan.level, plan.speed, plan.haptics, plan.continuousEffects, plan.launch, plan.foldersFromIcon, plan.lowPower)
     }
 }
 

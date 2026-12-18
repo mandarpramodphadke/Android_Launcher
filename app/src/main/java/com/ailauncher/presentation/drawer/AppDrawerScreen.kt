@@ -386,8 +386,8 @@ private fun SearchResults(state: DrawerUiState, query: String, current: Boolean,
     }
     if (minimal) {
         LazyColumn(contentPadding = PaddingValues(8.dp), modifier = Modifier.fillMaxSize().navigationBarsPadding()) {
-            items(shortcuts, key = { it.key }) { ShortcutCard(it, Modifier.padding(bottom = 8.dp)) }
-            items(state.searchResults, key = { it.componentKey }) { app ->
+            items(shortcuts, key = { it.key }, contentType = { "shortcut" }) { ShortcutCard(it, Modifier.padding(bottom = 8.dp)) }
+            items(state.searchResults, key = { it.componentKey }, contentType = { "app" }) { app ->
                 AppListRow(app = app, onClick = { bounds -> callbacks.onLaunch(app, bounds) }, onLongClick = { callbacks.onLongPress(app) }, showIcon = false)
             }
         }
@@ -398,8 +398,8 @@ private fun SearchResults(state: DrawerUiState, query: String, current: Boolean,
         contentPadding = PaddingValues(12.dp),
         modifier = Modifier.fillMaxSize().navigationBarsPadding(),
     ) {
-        items(shortcuts, key = { it.key }, span = { GridItemSpan(maxLineSpan) }) { ShortcutCard(it, Modifier.padding(bottom = 8.dp)) }
-        items(state.searchResults, key = { it.componentKey }) { app -> DrawerTile(state, app, callbacks) }
+        items(shortcuts, key = { it.key }, span = { GridItemSpan(maxLineSpan) }, contentType = { "shortcut" }) { ShortcutCard(it, Modifier.padding(bottom = 8.dp)) }
+        items(state.searchResults, key = { it.componentKey }, contentType = { "app" }) { app -> DrawerTile(state, app, callbacks) }
     }
 }
 
@@ -454,7 +454,7 @@ private fun AlphabeticalGrid(state: DrawerUiState, gridState: LazyGridState, cal
         item(key = "suggested", span = { GridItemSpan(maxLineSpan) }) { SuggestedRow(state, callbacks) }
         state.alphabetical.forEach { section ->
             item(key = "header-${section.key}", span = { GridItemSpan(maxLineSpan) }) { SectionHeader(section.key) }
-            items(section.apps, key = { it.componentKey }) { app -> DrawerTile(state, app, callbacks) }
+            items(section.apps, key = { it.componentKey }, contentType = { "app" }) { app -> DrawerTile(state, app, callbacks) }
         }
     }
 }
@@ -486,13 +486,13 @@ private fun SortedContent(state: DrawerUiState, minimal: Boolean, large: Boolean
         ) {
             item(key = "suggested", span = { GridItemSpan(maxLineSpan) }) { SuggestedRow(state, callbacks) }
             item(key = "order", span = { GridItemSpan(maxLineSpan) }) { SectionHeader(state.look.sort.label) }
-            items(state.sorted, key = { it.componentKey }) { app -> DrawerTile(state, app, callbacks) }
+            items(state.sorted, key = { it.componentKey }, contentType = { "app" }) { app -> DrawerTile(state, app, callbacks) }
         }
     } else {
         LazyColumn(contentPadding = PaddingValues(start = 8.dp, end = 8.dp, top = 4.dp, bottom = 96.dp), modifier = Modifier.fillMaxSize()) {
             item(key = "suggested") { if (!minimal) SuggestedRow(state, callbacks) }
             item(key = "order") { SectionHeader(state.look.sort.label) }
-            items(state.sorted, key = { it.componentKey }) { app ->
+            items(state.sorted, key = { it.componentKey }, contentType = { "app" }) { app ->
                 AppListRow(
                     app = app,
                     onClick = { bounds -> callbacks.onLaunch(app, bounds) },
@@ -517,7 +517,7 @@ private fun AlphabeticalList(state: DrawerUiState, minimal: Boolean, listState: 
         item(key = "suggested") { if (!minimal) SuggestedRow(state, callbacks) }
         state.alphabetical.forEach { section ->
             item(key = "header-${section.key}") { SectionHeader(section.key) }
-            items(section.apps, key = { it.componentKey }) { app ->
+            items(section.apps, key = { it.componentKey }, contentType = { "app" }) { app ->
                 AppListRow(
                     app = app,
                     onClick = { bounds -> callbacks.onLaunch(app, bounds) },
@@ -558,7 +558,7 @@ private fun FoldersContent(state: DrawerUiState, callbacks: DrawerCallbacks) {
                 )
             }
         }
-        items(state.folders, key = { "folder-${it.id}" }) { folder ->
+        items(state.folders, key = { "folder-${it.id}" }, contentType = { "folder" }) { folder ->
             val apps = state.appsOf(folder)
             val origin = LocalFolderOrigin.current
             val bounds = remember { IconBounds() }

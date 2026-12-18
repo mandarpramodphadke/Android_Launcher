@@ -46,6 +46,7 @@ import com.ailauncher.domain.model.HomeTextColor
 import com.ailauncher.domain.model.IconShape
 import com.ailauncher.domain.model.IconStyle
 import com.ailauncher.domain.model.LauncherSettings
+import com.ailauncher.domain.model.LowPowerRules
 import com.ailauncher.domain.model.MotionLevel
 import com.ailauncher.domain.model.MotionRules
 import com.ailauncher.domain.model.ThemeLook
@@ -176,16 +177,25 @@ fun AiLauncherTheme(settings: LauncherSettings, content: @Composable () -> Unit)
         null
     }
     val studioOn = BuildConfig.THEME_STUDIO
-    val studio = if (studioOn) settings.studio.forBuild(BuildConfig.THEME_PRESETS_2, BuildConfig.TEXTURES, BuildConfig.MOTION_ENGINE) else ThemeStudio()
-    val base = LauncherColorSchemes.forTheme(theme, dark, dynamic)
-    val scheme = if (studioOn) studioScheme(base, theme, dark, studio) else base
-    val look = if (studioOn) studio.resolve(theme) else legacyLook(theme)
     // Android's "Remove animations" (animator duration scale 0) counts as reduce motion too.
     val systemReducedMotion = rememberAnimationsRemoved(context, live = BuildConfig.MOTION_SYSTEM)
     // MOTION_ENGINE: speed, haptics and launch style, lighter while battery saver is on.
     val powerSave = rememberPowerSave(context, live = BuildConfig.MOTION_ENGINE)
-    val plan = MotionRules.plan(motionLevel(settings, systemReducedMotion), settings.motion, settings.hapticFeedback, powerSave, BuildConfig.MOTION_ENGINE)
+    val plan = MotionRules.plan(
+        motionLevel(settings, systemReducedMotion),
+        settings.motion,
+        settings.hapticFeedback,
+        powerSave,
+        BuildConfig.MOTION_ENGINE,
+        lowPowerVisuals = BuildConfig.LOW_POWER_VISUALS,
+    )
     val motion = plan.level
+    val chosen = if (studioOn) settings.studio.forBuild(BuildConfig.THEME_PRESETS_2, BuildConfig.TEXTURES, BuildConfig.MOTION_ENGINE) else ThemeStudio()
+    // LOW_POWER_VISUALS: no gradient or texture layers while the light look is on.
+    val studio = if (plan.lowPower) LowPowerRules.studio(chosen) else chosen
+    val base = LauncherColorSchemes.forTheme(theme, dark, dynamic)
+    val scheme = if (studioOn) studioScheme(base, theme, dark, studio) else base
+    val look = if (studioOn) studio.resolve(theme) else legacyLook(theme)
     val glass = studioOn && theme == AppTheme.LIQUID_GLASS
     val style = LauncherStyle(
         theme = theme,
@@ -195,7 +205,8 @@ fun AiLauncherTheme(settings: LauncherSettings, content: @Composable () -> Unit)
         homeTextColor = settings.homeTextColor,
         homeTextShade = settings.homeTextShade,
         categoryColors = LauncherColorSchemes.categoryColors(theme, dark),
-    ).withLooks(settings).let { if (plan.continuousEffects) it else it.copy(blur = false) }.copy(
+    ).withLooks(settings).let { if (plan.continuousEffects) it else it.copy(blur = false) }
+        .let { if (plan.lowPower) it.copy(wallpaperParallax = false) else it }.copy(
         reduceMotion = motion.reduced,
         glass = glass,
         panelOpacity = studio.surfaceOpacity?.div(100f) ?: if (glass) StudioColors.defaultGlassVeil(base, studio.contrast.ratio) else null,
@@ -209,8 +220,9 @@ fun AiLauncherTheme(settings: LauncherSettings, content: @Composable () -> Unit)
             LocalLauncherStyle provides style,
             LocalTokens provides DesignTokens.of(look, MotionTokens.of(plan)),
             LocalContentColor provides scheme.onSurface,
-            // MOTION_ENGINE: the Haptics switch silences the launcher's own vibrations too.
-            LocalHapticFeedback provides if (BuildConfig.MOTION_ENGINE && !settings.hapticFeedback) NoHaptics else LocalHapticFeedback.current,
+            // MOTION_ENGINE: the Haptics switch silences the launcher's own vibrations too, and so does
+            // the low-power look (LOW_POWER_VISUALS) while it is on.
+            LocalHapticFeedback provides if (BuildConfig.MOTION_ENGINE && (!settings.hapticFeedback || plan.lowPower)) NoHaptics else LocalHapticFeedback.current,
             content = content,
         )
     }

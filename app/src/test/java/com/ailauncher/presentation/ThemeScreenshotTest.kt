@@ -43,10 +43,12 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.core.graphics.createBitmap
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -124,6 +126,7 @@ import com.ailauncher.domain.model.LauncherWidgetConfig
 import com.ailauncher.domain.model.LauncherWidgetKind
 import com.ailauncher.domain.model.LiveSystemStatus
 import com.ailauncher.domain.model.LockTextSize
+import com.ailauncher.domain.model.LowPowerVisuals
 import com.ailauncher.domain.model.MessageStatus
 import com.ailauncher.domain.model.ModelRuntimeInfo
 import com.ailauncher.domain.model.MotionLevel
@@ -854,6 +857,19 @@ class ThemeScreenshotTest {
                 add(Shot("personalization-studio-looks-liquid-glass") { PersonalScene(settings(AppTheme.LIQUID_GLASS, ThemeMode.DARK), customised = true, scrollTo = 7) })
                 add(Shot("personalization-studio-new-material-you-light") { PersonalScene(LauncherSettings(onboardingCompleted = true), customised = false) })
             }
+            // 1.30 (full version): the low-power look, and settings at Android's largest text size.
+            if (BuildConfig.LOW_POWER_VISUALS) {
+                add(Shot("settings-low-power-material-you-dark") {
+                    val chosen = settings(AppTheme.MATERIAL_YOU, ThemeMode.DARK)
+                    SettingsSections(chosen.copy(motion = MotionSettings(lowPower = LowPowerVisuals.ALWAYS)), query = "low power")
+                })
+                if (BuildConfig.THEME_PRESETS_2 && BuildConfig.TEXTURES) {
+                    add(Shot("home-low-power-aurora") { Home(preset("aurora").copy(motion = MotionSettings(lowPower = LowPowerVisuals.ALWAYS)), DarkWallpaper, WallpaperTint.Light) })
+                }
+                add(Shot("settings-motion-text-200-classic-light") {
+                    LargeText { SettingsSections(settings(AppTheme.CLASSIC, ThemeMode.LIGHT), query = "low power") }
+                })
+            }
             add(Shot("settings-theme-picker-light") { Picker(settings(AppTheme.COLORFUL, ThemeMode.LIGHT)) })
             add(Shot("settings-theme-picker-dark") { Picker(settings(AppTheme.NEON, ThemeMode.DARK)) })
         }
@@ -1564,6 +1580,13 @@ class ThemeScreenshotTest {
                 }
             }
         }
+    }
+
+    /** Android's largest text size (200%), the way a phone set to it lays the screen out. */
+    @Composable
+    private fun LargeText(content: @Composable () -> Unit) {
+        val density = LocalDensity.current
+        CompositionLocalProvider(LocalDensity provides Density(density.density, fontScale = 2f)) { content() }
     }
 
     /** A wallpaper behind a screen, so Liquid Glass has something to show through. */

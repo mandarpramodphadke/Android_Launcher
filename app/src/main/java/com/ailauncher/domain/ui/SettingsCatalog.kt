@@ -126,7 +126,7 @@ object SettingsCatalog {
             "motion", SettingsSection.APPEARANCE, "Motion and app launch",
             listOf(
                 "animation", "animation speed", "enhanced", "reduce motion", "app launch", "opening apps", "zoom", "fade", "slide up",
-                "folders open", "haptics", "vibration", "vibrate", "battery saver",
+                "folders open", "haptics", "vibration", "vibrate", "battery saver", "low power", "low-power look", "power saving",
             ),
             group = "Motion",
         ),

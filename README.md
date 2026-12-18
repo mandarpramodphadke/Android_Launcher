@@ -14,6 +14,7 @@ WorkManager, Navigation Compose and Coil. No account, no Google Play services, n
 
 ## Contents
 
+1. [What's new in 1.30: the low-power look, faster start-up and an accessibility check](#whats-new-in-130-the-low-power-look-faster-start-up-and-an-accessibility-check)
 1. [What's new in 1.29: the Personalization Studio](#whats-new-in-129-the-personalization-studio)
 1. [What's new in 1.28: the Wallpaper & Lock Screen Studio](#whats-new-in-128-the-wallpaper--lock-screen-studio)
 1. [What's new in 1.27: Clock Studio, Battery Studio and the widget library](#whats-new-in-127-clock-studio-battery-studio-and-the-widget-library)
@@ -53,6 +54,58 @@ WorkManager, Navigation Compose and Coil. No account, no Google Play services, n
 8. [Verification performed](#verification-performed)
 9. [Known limitations](#known-limitations)
 10. [Deliverables map](#deliverables-map)
+
+---
+
+## What's new in 1.30: the low-power look, faster start-up and an accessibility check
+
+Full version first (flag `LOW_POWER_VISUALS`). Phase 8 of the AI Launcher 2.0 brief, the last one
+([docs/LAUNCHER_2_PLAN.md](docs/LAUNCHER_2_PLAN.md)). No new permission and nothing uses the
+network. The start-up and scrolling improvements change no behaviour and are in both versions;
+the low-power look is in the full version only.
+
+- **Low-power look:** Settings ▸ Appearance ▸ Motion and app launch (or search "low power"), in
+  place of 1.26's "Lighter in battery saver" switch. Three choices:
+  - **Off:** battery saver doesn't change how the launcher looks and moves.
+  - **With battery saver** (the default): lighter while Android's battery saver is on.
+  - **Always:** always lighter.
+- **While it is on:**
+  - Animations play as Reduced (short fades; Minimal stays Minimal) and apps open with a fade.
+  - The launcher doesn't vibrate, and there's no blur.
+  - The wallpaper doesn't move between home pages, and the theme's gradient and texture aren't
+    drawn.
+  - The charging pulse, the AI engine's pulse and the clock's ticking seconds stop.
+
+  The setting reads "Low-power look · on now". Your own choices aren't changed, so everything
+  comes back when it ends.
+- **Your other settings:** if you had turned the 1.26 switch off, the choice is Off. The
+  Personalization Studio's Motion section shows the choice, and looks and profiles carry it. It
+  never adds motion: Android's "Remove animations" and your Reduced or Minimal choice still win.
+- **Faster start-up (both versions):** the app now carries a Baseline Profile for its own code,
+  about 2,400 methods; before, it carried only the libraries' profiles. It covers start-up, the
+  home screen, themes, the app drawer, folders, the Command Center and settings. Android compiles
+  these ahead of time, so less is compiled while you wait after a launch or a restart.
+  - **When it applies:** installed from an APK, the profile takes effect after Android's next
+    background optimisation, usually while the phone is idle and charging.
+  - **To apply it at once:** run
+    `adb shell cmd package compile -f -m speed-profile com.ailauncher`.
+- **Less work while hidden (both versions):** the AI engine's "frees RAM in …" countdown now
+  ticks only while it is on screen. The app drawer, Private space and folders tell Compose which
+  rows are apps, shortcuts or folders, so scrolling reuses rows of the same kind.
+- **Already in place (checked again):**
+  - Searches wait for a pause in typing.
+  - Screens stop reading data 5 seconds after they close.
+  - Animations stop while the launcher isn't visible.
+  - Start-up work runs off the main thread.
+- **Accessibility check:** a new test checks every tappable element on four screens: the
+  Personalization Studio, Clock Studio, the Wallpaper Studio and the Command Center. It checks each
+  screen at normal text size and at Android's largest (200%). Every element needs a name for
+  TalkBack and a touch area of at least 48 dp.
+- **Android versions:** Android 10 (API 29) and later, built against Android 17 and targeting
+  Android 16 (API 36). Lint's API check finds nothing: features from newer Android versions check
+  the version first (for example, blur needs Android 12).
+- **Not done:** start-up time isn't measured on a phone (that needs a device), so no figures are
+  claimed.
 
 ---
 
@@ -1629,6 +1682,36 @@ build/host/llm_host_harness --model /path/to/model.gguf app/build/prompt-fixture
 ---
 
 ## Verification performed
+
+1.30.0 (full version: the low-power look; both versions: start-up profile and lighter background work):
+
+- `assembleFullRelease` builds a **23.3 MB APK**, version 1.30.0 (33), signed with the same key,
+  16 KB aligned, with **the same 27 permissions as 1.29.0**; the Play APK has its 19. Both
+  versions pass `verify…NoTracking` (225 libraries); the Play version passes
+  `verifyPlayReleasePlayPolicy`. **616 JVM unit tests pass on both versions** (1 JNI host test
+  skipped unless configured; the 4 accessibility tests run in the full version only). Zero Kotlin
+  compiler warnings. Lint has `OldTargetApi` and the same notices that newer releases exist; no
+  code notices, and no `NewApi` findings for Android 10. The database is unchanged (version 10);
+  no network code was added, and `domain/` still has no Android imports.
+- Start-up profile: `assets/dexopt/baseline.prof` in the release APK grew from 12,714 to 14,894
+  bytes. `profgen dumpProfile` with the release mapping lists **2,393 of AI Launcher's own
+  methods**, among them `MainActivity.onCreate`; 1.29 had 192, picked up only from libraries.
+- New tests:
+  - `LowPowerRulesTest` (6): by default the look follows battery saver, with no haptics while it
+    is on; Always and Off do what they say; it never adds motion (Reduced and Minimal stay as
+    chosen); the 1.26 switch turned off means Off; without the feature, battery saver works as in 1.26; it
+    drops only the gradient and texture layers and keeps the theme's colours.
+  - `AccessibilityAuditTest` (4, each screen at 100% and 200% text): the Personalization Studio,
+    Clock Studio, the Wallpaper Studio and the Command Center. Across the 8 views it checked 110
+    tappable elements, and each has a name and a touch area of at least 48 dp. The test fails if
+    a screen shows fewer than 4 tappable elements, so a screen that didn't draw can't pass.
+- Screenshots: the low-power setting showing "on now" (Material You dark); the Aurora preset's
+  home in the low-power look, without its gradient and texture (compare `home-preset-aurora`);
+  and the motion settings at 200% text (Classic light) (`ThemeScreenshotTest`).
+- Found and fixed while testing: the AI engine's countdown kept ticking every second while the
+  launcher was in the background (it now stops when not visible). The low-power look silenced
+  only the folder pop-up's vibration, not long-press vibrations (the launcher's haptic feedback
+  is now off while it is on).
 
 1.29.0 (full version: the Personalization Studio):
 

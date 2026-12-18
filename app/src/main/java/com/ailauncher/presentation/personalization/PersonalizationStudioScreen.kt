@@ -87,6 +87,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.ailauncher.BuildConfig
 import com.ailauncher.domain.model.AccentPalette
 import com.ailauncher.domain.model.LauncherSettings
+import com.ailauncher.domain.model.LowPowerRules
 import com.ailauncher.domain.model.PersonalChange
 import com.ailauncher.domain.model.PersonalHistory
 import com.ailauncher.domain.model.PersonalLook
@@ -453,6 +454,9 @@ internal fun summary(section: PersonalSection, s: LauncherSettings): List<String
     PersonalSection.MOTION -> listOf(
         "${s.studio.motion.label} · apps open: ${s.motion.launch.label.lowercase()}",
         "Speed: ${s.motion.speed.label.lowercase()} · haptics ${if (s.hapticFeedback) "on" else "off"}" + (if (s.reduceMotion) " · fewer animations" else ""),
+    ) + listOfNotNull(
+        // LOW_POWER_VISUALS (1.30)
+        "Low-power look: ${LowPowerRules.mode(s.motion).label.lowercase()}".takeIf { BuildConfig.LOW_POWER_VISUALS },
     )
     PersonalSection.CLOCKS -> listOf(
         "Clock: ${s.clockFace.label}" + when (s.use24HourClock) {
@@ -584,6 +588,7 @@ private fun LooksCard(
 private fun LookRow(look: PersonalLook, current: LauncherSettings, onApply: (PersonalLook) -> Unit, onUpdate: (Long) -> Unit, onRename: (PersonalLook) -> Unit, onDelete: (Long) -> Unit) {
     var menu by remember { mutableStateOf(false) }
     val applied = remember(look, current) { PersonalLooks.apply(look, current) }
+    val inUse = remember(current, applied) { PersonalSections.differences(current, applied).isEmpty() }
     Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp, top = 8.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
         AiLauncherTheme(applied) { LookPreview(Modifier.width(52.dp)) }
         Spacer(Modifier.width(12.dp))
@@ -594,7 +599,7 @@ private fun LookRow(look: PersonalLook, current: LauncherSettings, onApply: (Per
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            if (PersonalSections.differences(current, applied).isEmpty()) {
+            if (inUse) {
                 Text("In use now", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
             }
         }

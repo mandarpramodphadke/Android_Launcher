@@ -62,9 +62,15 @@ Google Play doesn't allow, such as all-files access, stay in the full version.
 | 1.27 | Clock Studio (15 faces in four kinds: digital, analog, flip and creative; font, weight, size, position, colour, background with opacity and texture, shadow, 12/24-hour, seconds, date, day, battery line, a second time zone, an optional flip click) and Battery Studio (classic, ring, bar, percentage, vertical, compact and dashboard styles; colour by charge, thresholds, thickness, track, charging glow) on one screen with a live preview; Date, Apps, Quick actions and Search widgets | `CLOCK_STUDIO`, `BATTERY_STUDIO`, `WIDGET_LIBRARY` | Full only: waiting for a phone test |
 | 1.28 | Wallpaper & Lock Screen Studio: a picture from the photo picker, framed by drag, pinch and zoom; brightness, colour, blur, darker corners, tint and textures; lock-screen text drawn into the lock picture; a home and lock preview labelled "Preview only" with guides for the phone's own clock, notifications and shortcuts; the picture's colours as the accent; a readability check; set on home, lock or both after a confirmation, with Restore | `WALLPAPER_STUDIO` | Full only: waiting for a phone test (`SET_WALLPAPER` is in the full manifest only) |
 | 1.29 | Personalization Studio: Appearance, Layout and gestures, Motion, Clocks and battery, and AI behaviour in one hub, each with what is set, links to its editors and Reset; recent changes from any screen with Undo; saved looks (up to 12, chosen sections) with previews, Apply, Update, Rename and Delete, exported or imported as JSON or Markdown through Android's file picker | `PERSONALIZATION_STUDIO` | Full only: waiting for a phone test |
+| 1.30 | Low-power look (off, with battery saver or always): Reduced motion, no haptics, blur, wallpaper motion, gradient, texture, pulsing indicators or ticking seconds while it is on. Both versions: the app's own Baseline Profile (faster start-up), the engine countdown only while visible, drawer rows reused by kind | `LOW_POWER_VISUALS` | Full only: waiting for a phone test (the start-up and scrolling changes are in both versions) |
 
 Policy check for 1.17: no new permission and no new data. Widget styles are stored with each
 widget on the phone (and in exported profiles, as part of the home screen).
+
+Policy check for 1.30: no new permission, no new data and no network use. The low-power look
+reads Android's battery saver state (no permission needed) and changes only how the launcher draws
+itself. The Baseline Profile is a list of the app's own methods for Android to compile ahead of
+time; it holds no user data. The Data safety form is unchanged.
 
 Policy check for 1.29: no new permission and no new data. The hub only reads and changes the
 launcher's own settings. Recent changes are kept in the app's no-backup storage and saved looks

@@ -45,19 +45,26 @@ import com.ailauncher.domain.model.EngineState
 import com.ailauncher.domain.model.ModelRuntimeInfo
 import com.ailauncher.domain.model.ThermalLevel
 import com.ailauncher.presentation.theme.LauncherTheme
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import kotlinx.coroutines.delay
 
 /** Seconds until the idle watchdog frees the model, ticking once per second. */
 @Composable
 private fun rememberCountdown(targetMillis: Long?): Long? {
-    val remaining by produceState<Long?>(initialValue = null, targetMillis) {
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    val remaining by produceState<Long?>(initialValue = null, targetMillis, lifecycle) {
         if (targetMillis == null) {
             value = null
             return@produceState
         }
-        while (true) {
-            value = ((targetMillis - System.currentTimeMillis()) / 1000).coerceAtLeast(0)
-            delay(1000)
+        // 1.30: only while the screen is visible, so nothing wakes every second behind other apps.
+        lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            while (true) {
+                value = ((targetMillis - System.currentTimeMillis()) / 1000).coerceAtLeast(0)
+                delay(1000)
+            }
         }
     }
     return remaining

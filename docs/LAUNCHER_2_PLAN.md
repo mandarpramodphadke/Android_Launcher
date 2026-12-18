@@ -80,7 +80,7 @@ One version per phase, each tested, with screenshots and a signed full APK, then
 | 5 | 1.27 | `CLOCK_STUDIO`, `BATTERY_STUDIO`, `WIDGET_LIBRARY` | Clock and Battery studios, widget library |
 | 6 | 1.28 | `WALLPAPER_STUDIO` | Wallpaper and lock-screen wallpaper editor (`SET_WALLPAPER` in the full manifest only) |
 | 7 | 1.29 | `PERSONALIZATION_STUDIO` | The hub, undo and reset, saved looks with JSON and Markdown export, profiles carrying the new settings |
-| 8 | 1.30 | none | Low-power visual mode, performance, accessibility, compatibility, release checks |
+| 8 | 1.30 | `LOW_POWER_VISUALS` | Low-power visual mode, performance, accessibility, compatibility, release checks |
 
 Each phase ends with a short report in the README's "What's new" and "Verification performed".
 
@@ -165,3 +165,18 @@ Each phase ends with a short report in the README's "What's new" and "Verificati
   are not part of looks or profiles (they stay with the studio); an undo history across app
   data such as the home screen, widgets or memories (they have their own undo or recovery
   snapshots).
+- Phase 8 (1.30, `LOW_POWER_VISUALS`): done. `LowPowerRules` (domain) turns the 1.26
+  battery-saver switch into a choice of Off, With battery saver (the default) and Always, and
+  `MotionRules.plan` marks the plan as low-power. While it is on: Reduced motion (never more motion
+  than chosen), fade launches, no haptics (the launcher's haptic feedback is silenced), no blur or
+  wallpaper parallax, no theme gradient or texture, and no continuous effects (pulses, ticking
+  seconds). Performance: the app's own Baseline Profile (`src/main/baseline-prof.txt`) covers
+  start-up, home, theme, drawer, folders, Command Center and settings storage (about 2,400 methods
+  in the release APK, checked with `profgen`); the engine countdown ticks only while visible
+  (`repeatOnLifecycle`); drawer, Private space and folder lists give Compose content types.
+  Checked again and already in place: debounced search, `WhileSubscribed(5000)` flows, the frame
+  clock pausing when not visible, and start-up work off the main thread. Accessibility:
+  `AccessibilityAuditTest` checks names and 48 dp touch areas on the four newest screens at 100%
+  and 200% text. Compatibility: minSdk 29 to targetSdk 36 (compiled against 37.1) with lint's API
+  checks clean. Not done: start-up timing on a device (Macrobenchmark needs a phone), so the plan
+  claims no figures.

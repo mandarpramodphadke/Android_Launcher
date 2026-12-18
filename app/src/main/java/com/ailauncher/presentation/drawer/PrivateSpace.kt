@@ -141,7 +141,7 @@ fun PrivateSpaceSheet(
                     verticalArrangement = Arrangement.spacedBy(4.dp),
                     modifier = Modifier.fillMaxWidth().heightIn(max = 480.dp),
                 ) {
-                    items(apps, key = { it.componentKey }) { app ->
+                    items(apps, key = { it.componentKey }, contentType = { "app" }) { app ->
                         AppGridTile(
                             app = app,
                             onClick = { bounds -> onLaunch(launchFactory(app, bounds)) },

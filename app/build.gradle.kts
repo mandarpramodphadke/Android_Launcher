@@ -62,8 +62,8 @@ android {
         applicationId = "com.ailauncher"
         minSdk = libs.versions.minSdk.get().toInt()
         targetSdk = libs.versions.targetSdk.get().toInt()
-        versionCode = 32
-        versionName = "1.29.0"
+        versionCode = 33
+        versionName = "1.30.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables.useSupportLibrary = true
@@ -164,6 +164,8 @@ android {
     // the home and lock screens, set it on either or both with WallpaperManager, restore the earlier one).
     // 1.29: PERSONALIZATION_STUDIO (one hub for appearance, layout and gestures, motion, clocks and
     // battery, AI behaviour and backup, with a change history to undo, per-section reset and saved looks).
+    // 1.30: LOW_POWER_VISUALS (off, with battery saver or always: Reduced motion and no haptics, blur,
+    // wallpaper motion, gradients, textures, pulsing or ticking seconds).
     flavorDimensions += "distribution"
     productFlavors {
         create("full") {
@@ -215,6 +217,7 @@ android {
             buildConfigField("boolean", "WIDGET_LIBRARY", "true")
             buildConfigField("boolean", "WALLPAPER_STUDIO", "true")
             buildConfigField("boolean", "PERSONALIZATION_STUDIO", "true")
+            buildConfigField("boolean", "LOW_POWER_VISUALS", "true")
         }
         create("play") {
             dimension = "distribution"
@@ -267,6 +270,7 @@ android {
             buildConfigField("boolean", "WIDGET_LIBRARY", "false")
             buildConfigField("boolean", "WALLPAPER_STUDIO", "false")
             buildConfigField("boolean", "PERSONALIZATION_STUDIO", "false")
+            buildConfigField("boolean", "LOW_POWER_VISUALS", "false")
         }
     }
 

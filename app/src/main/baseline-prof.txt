@@ -1,0 +1,30 @@
+# 1.30: the app's own Baseline Profile. Android compiles these classes and methods ahead of time
+# at install (and after every update), so the launcher's first start, the home screen, the app
+# drawer and search run compiled instead of interpreted. Library profiles (Compose, Room,
+# lifecycle) come from their own AARs. Wildcards: * stays within a package, ** crosses packages.
+
+# Start: the application, Hilt's components and the activity.
+HSPLcom/ailauncher/*;->**(**)**
+HSPLcom/ailauncher/di/**;->**(**)**
+HSPLcom/ailauncher/presentation/MainActivity**;->**(**)**
+HSPLcom/ailauncher/presentation/Hilt_MainActivity;->**(**)**
+HSPLcom/ailauncher/presentation/MainViewModel**;->**(**)**
+
+# The home screen, its theme and components, navigation and the drawer.
+HSPLcom/ailauncher/presentation/home/**;->**(**)**
+HSPLcom/ailauncher/presentation/theme/**;->**(**)**
+HSPLcom/ailauncher/presentation/components/**;->**(**)**
+HSPLcom/ailauncher/presentation/navigation/**;->**(**)**
+HSPLcom/ailauncher/presentation/drawer/**;->**(**)**
+HSPLcom/ailauncher/presentation/folders/**;->**(**)**
+HSPLcom/ailauncher/presentation/command/**;->**(**)**
+
+# What the home screen reads: settings, apps, the dock, folders, widgets, search.
+HSPLcom/ailauncher/domain/model/**;->**(**)**
+HSPLcom/ailauncher/domain/ui/**;->**(**)**
+HSPLcom/ailauncher/domain/search/**;->**(**)**
+HSPLcom/ailauncher/data/preferences/**;->**(**)**
+HSPLcom/ailauncher/data/packages/**;->**(**)**
+HSPLcom/ailauncher/data/home/**;->**(**)**
+HSPLcom/ailauncher/data/widgets/**;->**(**)**
+HSPLcom/ailauncher/data/local/**;->**(**)**
