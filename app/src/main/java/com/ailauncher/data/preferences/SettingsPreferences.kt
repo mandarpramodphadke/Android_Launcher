@@ -20,6 +20,7 @@ import com.ailauncher.domain.model.HomePart
 import com.ailauncher.domain.model.LauncherSettings
 import com.ailauncher.domain.model.ModelConfig
 import com.ailauncher.domain.model.MotionSettings
+import com.ailauncher.domain.model.SpaceEntry
 import com.ailauncher.domain.model.ThemeStudio
 import kotlinx.serialization.json.Json
 
@@ -114,6 +115,7 @@ internal object SettingsKeys {
 
     /** BATTERY_STUDIO: the [BatteryDesign] as JSON; absent means the defaults. */
     val BATTERY_DESIGN = stringPreferencesKey("battery_design")
+    val PHONE_SPACE = stringPreferencesKey("phone_space")
 
     val CONTEXT_SIZE = intPreferencesKey("model_context_size")
     val THREADS = intPreferencesKey("model_threads")
@@ -221,6 +223,7 @@ internal fun Preferences.toLauncherSettings(): LauncherSettings {
         motion = decodeMotion(this[SettingsKeys.MOTION]),
         clockDesign = decodeClockDesign(this[SettingsKeys.CLOCK_DESIGN]),
         batteryDesign = decodeBatteryDesign(this[SettingsKeys.BATTERY_DESIGN]),
+        phoneSpace = decodePhoneSpace(this[SettingsKeys.PHONE_SPACE]),
     )
 }
 
@@ -258,6 +261,13 @@ internal fun decodeBatteryDesign(text: String?): BatteryDesign =
     text?.let { runCatching { studioJson.decodeFromString(BatteryDesign.serializer(), it) }.getOrNull() }?.cleaned() ?: BatteryDesign()
 
 internal fun encodeBatteryDesign(design: BatteryDesign): String = studioJson.encodeToString(BatteryDesign.serializer(), design.cleaned())
+
+/** PHONE_SPACES: the chosen screen, or null when there is none or it can't be read. */
+internal fun decodePhoneSpace(text: String?): SpaceEntry? =
+    text?.let { runCatching { studioJson.decodeFromString(SpaceEntry.serializer(), it) }.getOrNull() }
+        ?.takeIf { it.packageName.isNotBlank() && it.className.isNotBlank() }
+
+internal fun encodePhoneSpace(entry: SpaceEntry): String = studioJson.encodeToString(SpaceEntry.serializer(), entry)
 
 internal fun MutablePreferences.writeLauncherSettings(s: LauncherSettings) {
     this[SettingsKeys.ONBOARDING_COMPLETED] = s.onboardingCompleted
@@ -341,6 +351,8 @@ internal fun MutablePreferences.writeLauncherSettings(s: LauncherSettings) {
     if (s.motion.isDefault) remove(SettingsKeys.MOTION) else this[SettingsKeys.MOTION] = encodeMotion(s.motion)
     if (s.clockDesign.cleaned().isDefault) remove(SettingsKeys.CLOCK_DESIGN) else this[SettingsKeys.CLOCK_DESIGN] = encodeClockDesign(s.clockDesign)
     if (s.batteryDesign.cleaned().isDefault) remove(SettingsKeys.BATTERY_DESIGN) else this[SettingsKeys.BATTERY_DESIGN] = encodeBatteryDesign(s.batteryDesign)
+    val space = s.phoneSpace
+    if (space == null) remove(SettingsKeys.PHONE_SPACE) else this[SettingsKeys.PHONE_SPACE] = encodePhoneSpace(space)
     val look = s.drawerLook.cleaned()
     val columns = s.gridColumns.coerceIn(4, 5)
     if (look == DrawerLook.legacy(s.drawerLayout, columns) || !look.inStepWith(s.drawerLayout, columns)) {

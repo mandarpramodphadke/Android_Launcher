@@ -36,6 +36,8 @@ import com.ailauncher.presentation.settings.ClockStudioActions
 import com.ailauncher.presentation.settings.ClockStudioContent
 import com.ailauncher.presentation.settings.ClockStudioUiState
 import com.ailauncher.presentation.settings.StudioTab
+import com.ailauncher.presentation.spaces.PhoneSpaceActions
+import com.ailauncher.presentation.spaces.PhoneSpaceContent
 import com.ailauncher.presentation.theme.AiLauncherTheme
 import com.ailauncher.presentation.wallpaper.WallpaperStudioActions
 import com.ailauncher.presentation.wallpaper.WallpaperStudioContent
@@ -125,6 +127,16 @@ class AccessibilityAuditTest {
                     onDismissed = {},
                     query = rememberTextFieldState(),
                 )
+            }
+        }
+    }
+
+    @Test
+    fun phoneSpace() {
+        assumeTrue(BuildConfig.PHONE_SPACES)
+        listOf(1f, 2f).forEach { scale ->
+            audit("Phone's private space at ${(scale * 100).toInt()}%", scale) {
+                PhoneSpaceContent(PhoneSpaceFixture.chosen, PhoneSpaceActions())
             }
         }
     }

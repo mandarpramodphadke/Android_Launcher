@@ -62,8 +62,8 @@ android {
         applicationId = "com.ailauncher"
         minSdk = libs.versions.minSdk.get().toInt()
         targetSdk = libs.versions.targetSdk.get().toInt()
-        versionCode = 33
-        versionName = "1.30.0"
+        versionCode = 34
+        versionName = "1.31.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables.useSupportLibrary = true
@@ -166,6 +166,8 @@ android {
     // battery, AI behaviour and backup, with a change history to undo, per-section reset and saved looks).
     // 1.30: LOW_POWER_VISUALS (off, with battery saver or always: Reduced motion and no haptics, blur,
     // wallpaper motion, gradients, textures, pulsing or ticking seconds).
+    // 1.31: PHONE_SPACES (open the phone maker's own private space, such as vivo's Private space,
+    // through a screen its apps let other apps open, chosen by the user; Security settings otherwise).
     flavorDimensions += "distribution"
     productFlavors {
         create("full") {
@@ -218,6 +220,7 @@ android {
             buildConfigField("boolean", "WALLPAPER_STUDIO", "true")
             buildConfigField("boolean", "PERSONALIZATION_STUDIO", "true")
             buildConfigField("boolean", "LOW_POWER_VISUALS", "true")
+            buildConfigField("boolean", "PHONE_SPACES", "true")
         }
         create("play") {
             dimension = "distribution"
@@ -271,6 +274,7 @@ android {
             buildConfigField("boolean", "WALLPAPER_STUDIO", "false")
             buildConfigField("boolean", "PERSONALIZATION_STUDIO", "false")
             buildConfigField("boolean", "LOW_POWER_VISUALS", "false")
+            buildConfigField("boolean", "PHONE_SPACES", "false")
         }
     }
 

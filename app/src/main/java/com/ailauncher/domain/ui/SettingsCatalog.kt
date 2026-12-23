@@ -68,7 +68,10 @@ object SettingsCatalog {
         SettingEntry("drawer_columns", SettingsSection.DRAWER, "App drawer columns", listOf("grid", "columns")),
         SettingEntry("drawer_tab", SettingsSection.DRAWER, "Drawer opens on", listOf("tab", "a-z", "alphabetical", "smart", "folders", "open on")),
         SettingEntry("suggested_apps", SettingsSection.DRAWER, "Suggested apps", listOf("predictions", "habits", "suggestions")),
-        SettingEntry("private_space", SettingsSection.DRAWER, "Private Space", listOf("hidden apps", "hide apps", "lock", "fingerprint")),
+        SettingEntry(
+            "private_space", SettingsSection.DRAWER, "Private Space",
+            listOf("hidden apps", "hide apps", "lock", "fingerprint", "phone's private space", "second space", "privacy space", "vivo"),
+        ),
         SettingEntry("resort", SettingsSection.DRAWER, "Re-sort all apps with AI", listOf("categories", "categorise", "categorize", "sort"), group = "Categories"),
         SettingEntry("reset_categories", SettingsSection.DRAWER, "Reset automatic categories", listOf("categories")),
 

@@ -134,6 +134,8 @@ import com.ailauncher.presentation.folders.FoldersViewModel
 import com.ailauncher.presentation.planner.PlannerTab
 import com.ailauncher.presentation.planner.TodoEditorSheet
 import com.ailauncher.presentation.quick.QuickControlsSheet
+import com.ailauncher.presentation.spaces.PhoneSpaceSheet
+import com.ailauncher.presentation.spaces.PhoneSpaceViewModel
 import com.ailauncher.presentation.system.SystemInfoScreen
 import com.ailauncher.presentation.theme.Backdrops
 import com.ailauncher.presentation.theme.LauncherTheme
@@ -237,6 +239,8 @@ fun LauncherHomeScreen(
     val scope = rememberCoroutineScope()
     // COMMAND_CENTER and WIDGET_LIBRARY: Android's own settings panels (and the battery line).
     val quickSettings: CommandCenterViewModel = hiltViewModel()
+    // PHONE_SPACES: the phone maker's private space, through the screen the user chose.
+    val phoneSpaces: PhoneSpaceViewModel? = if (BuildConfig.PHONE_SPACES) hiltViewModel() else null
 
     // ------------------------------------------------------------------------ panels
     // The assistant and System info slide in beside the home pages and follow the finger.
@@ -291,6 +295,7 @@ fun LauncherHomeScreen(
     var namingFolderId by remember { mutableStateOf<Long?>(null) }
     val hasUsageAccess by foldersViewModel.hasUsageAccess.collectAsStateWithLifecycle()
     var privateSpace by remember { mutableStateOf<PrivateSpaceAuth?>(null) }
+    var showPhoneSpace by remember { mutableStateOf(false) }
     var pendingBindId by rememberSaveable { mutableIntStateOf(AppWidgetManager.INVALID_APPWIDGET_ID) }
     var pendingConfigureId by rememberSaveable { mutableIntStateOf(AppWidgetManager.INVALID_APPWIDGET_ID) }
 
@@ -467,6 +472,17 @@ fun LauncherHomeScreen(
     }
     val multiTouch = remember { MultiTouchTracker() }
     val currentSettings by rememberUpdatedState(state.settings)
+
+    /** PHONE_SPACES: opens the chosen screen; without one, or when it doesn't open, the sheet to choose one. */
+    fun openPhoneSpace() {
+        val spaces = phoneSpaces ?: return
+        focusManager.clearFocus()
+        val chosen = currentSettings.phoneSpace
+        if (!spaces.openChosen(chosen)) {
+            if (chosen != null) showMessage("\"${chosen.label}\" didn't open. Choose another screen.")
+            showPhoneSpace = true
+        }
+    }
     val runGesture: (HomeGesture) -> Unit = { gesture ->
         when (currentSettings.actionFor(gesture)) {
             GestureAction.NOTHING -> Unit
@@ -485,6 +501,7 @@ fun LauncherHomeScreen(
                 focusManager.clearFocus()
                 showCommandCenter = true
             }
+            GestureAction.PHONE_SPACE -> openPhoneSpace()
         }
     }
     val currentRunGesture by rememberUpdatedState(runGesture)
@@ -744,6 +761,7 @@ fun LauncherHomeScreen(
             LauncherTool.SETTINGS -> onOpenSettings()
             LauncherTool.SYSTEM_INFO -> openSystemInfo?.invoke()
             LauncherTool.ANDROID_LAB -> onOpenAndroidLab?.invoke()
+            LauncherTool.PHONE_SPACE -> openPhoneSpace()
         }
     }
 
@@ -1261,6 +1279,10 @@ fun LauncherHomeScreen(
             onUnhide = drawerViewModel::unhide,
             onDismiss = { privateSpace = null },
         )
+    }
+
+    if (showPhoneSpace && phoneSpaces != null) {
+        PhoneSpaceSheet(onDismiss = { showPhoneSpace = false }, viewModel = phoneSpaces)
     }
 
     if (showLockSetup) {

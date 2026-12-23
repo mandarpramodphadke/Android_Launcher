@@ -14,6 +14,7 @@ WorkManager, Navigation Compose and Coil. No account, no Google Play services, n
 
 ## Contents
 
+1. [What's new in 1.31: open your phone's own private space](#whats-new-in-131-open-your-phones-own-private-space)
 1. [What's new in 1.30: the low-power look, faster start-up and an accessibility check](#whats-new-in-130-the-low-power-look-faster-start-up-and-an-accessibility-check)
 1. [What's new in 1.29: the Personalization Studio](#whats-new-in-129-the-personalization-studio)
 1. [What's new in 1.28: the Wallpaper & Lock Screen Studio](#whats-new-in-128-the-wallpaper--lock-screen-studio)
@@ -54,6 +55,41 @@ WorkManager, Navigation Compose and Coil. No account, no Google Play services, n
 8. [Verification performed](#verification-performed)
 9. [Known limitations](#known-limitations)
 10. [Deliverables map](#deliverables-map)
+
+---
+
+## What's new in 1.31: open your phone's own private space
+
+Full version first (flag `PHONE_SPACES`). Some phones have a private or second space of their own,
+such as vivo's Private space, which runs vivo's "Privacy launcher" inside it. That space belongs
+to the phone's software: entering it means switching to another Android user, which only system
+apps may do, and vivo's own launcher opens it with a gesture that other launchers can't use. What
+AI Launcher can do is open a screen that the phone lets other apps open, and the phone then asks
+for its own password. No new permission, and nothing uses the network.
+
+- **Where:** Settings ▸ App drawer ▸ **Phone's private space** (search "second space", "privacy
+  space" or "vivo"), **Phone space** in the AI Launcher folder, and **Phone's private space** as
+  a gesture (Settings ▸ Gestures: swipe down, double-tap or two-finger swipe).
+- **Found on this phone:** each time it opens, the sheet looks at what the phone offers:
+  - the screens of vivo's private-space apps (`com.vivo.xspace`, `com.vivo.privacylauncher`)
+    that other apps may open;
+  - Settings screens whose names mention a private, privacy or second space.
+
+  Screens that need a permission AI Launcher doesn't have, or that are switched off, are left
+  out. Screens whose names suggest the way in ("enter", "switch", "unlock" and so on) come first
+  and are marked "likely".
+- **Try** opens a screen; if it was the space or its password screen, **Use** keeps it. From then
+  on the gesture and the AI Launcher folder open it straight away. If it stops opening (after a
+  phone update, for example), the launcher says so and shows the sheet again. **Remove** forgets
+  the choice.
+- **Open Security & privacy:** when nothing on the phone can be opened directly, this opens
+  Android's security settings, where vivo lists Private space (one more tap and the password).
+- **Stays on this phone:** the choice names a screen of this phone, so Undo, Reset, saved looks
+  and profile exports leave it out. Your own launcher Private Space (hidden apps behind your
+  fingerprint) is unchanged and separate.
+- **Not possible:** showing the apps inside the phone's space in AI Launcher's drawer, or entering
+  it without the phone's password. Android gives launchers no way to see another user's apps, and
+  only system apps can switch users.
 
 ---
 
@@ -1682,6 +1718,34 @@ build/host/llm_host_harness --model /path/to/model.gguf app/build/prompt-fixture
 ---
 
 ## Verification performed
+
+1.31.0 (full version: the phone's own private space):
+
+- `assembleFullRelease` builds a **23.3 MB APK**, version 1.31.0 (34), signed with the same key,
+  16 KB aligned, with **the same 27 permissions as 1.30.0**; the Play APK has its 19. The full
+  version's `<queries>` now names vivo's two private-space packages, so it can read their
+  screens; no permission is needed for that or for opening them. Both versions pass
+  `verify…NoTracking` (225 libraries); the Play version passes `verifyPlayReleasePlayPolicy`.
+  **624 JVM unit tests pass on both versions** (1 JNI host test skipped unless configured; the
+  accessibility tests run in the full version only). Zero Kotlin compiler warnings. Lint has
+  `OldTargetApi` and notices that newer releases exist (one more than 1.30: activity-compose
+  1.13.1); no code notices. The database is unchanged (version 10); no network code was added,
+  and `domain/` still has no Android imports.
+- New tests:
+  - `PhoneSpaceTest` (7): the maker is found by its manufacturer name. Only screens that other
+    apps may open are offered (exported, switched on, no missing permission). The way in comes
+    first, then the space app's other screens, then Settings. Settings screens must mention a
+    space ("private DNS" doesn't count). Unnamed screens get readable names. At most 12 are
+    offered, each once. The choice is stored, unreadable values are dropped, and it stays out of
+    looks and profile exports.
+  - `AccessibilityAuditTest` now also checks the phone-space sheet at 100% and 200% text (10 and
+    5 tappable elements, all named, all at least 48 dp).
+- Screenshots: example screens found on a vivo phone, with Try and Use (Material You dark); a
+  chosen screen with Open now and Remove (Classic light); a phone with nothing to open, offering
+  Security & privacy (Cyber Tech) (`ThemeScreenshotTest`). The class names in the screenshots
+  are made-up examples; what a real phone offers is found on it.
+- Not checked here: which vivo screens open the space. That depends on the phone's software
+  version and can only be tried on the phone.
 
 1.30.0 (full version: the low-power look; both versions: start-up profile and lighter background work):
 

@@ -77,7 +77,6 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.ailauncher.BuildConfig
 import com.ailauncher.domain.model.AppCategory
 import com.ailauncher.domain.model.AppInfo
 import com.ailauncher.domain.model.CustomFolder
@@ -94,6 +93,7 @@ import com.ailauncher.presentation.components.OriginPopup
 import com.ailauncher.presentation.components.TileLabel
 import com.ailauncher.presentation.components.colors
 import com.ailauncher.presentation.components.floatingCardColor
+import com.ailauncher.presentation.components.inThisVersion
 import com.ailauncher.presentation.components.rememberLaunchRequestFactory
 import com.ailauncher.presentation.theme.LauncherTheme
 
@@ -176,10 +176,7 @@ fun FolderSheet(
                     }
                 }
             }
-            // System info and Android Lab are full-version pages until they reach Google Play.
-            val tools = folder.tools.filter {
-                (it != LauncherTool.SYSTEM_INFO || BuildConfig.SYSTEM_INFO) && (it != LauncherTool.ANDROID_LAB || BuildConfig.DEVELOPER_MODE)
-            }
+            val tools = folder.tools.filter { it.inThisVersion }
             when {
                 tools.isNotEmpty() -> tools.chunked(columns).forEach { row ->
                     Row(Modifier.fillMaxWidth()) {

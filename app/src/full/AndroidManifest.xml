@@ -34,6 +34,10 @@
         <intent>
             <action android:name="android.speech.RecognitionService" />
         </intent>
+        <!-- PHONE_SPACES: the phone maker's private-space apps, to find the screens other apps may
+             open (vivo's Origin privacy system and the launcher inside its Private space). -->
+        <package android:name="com.vivo.xspace" />
+        <package android:name="com.vivo.privacylauncher" />
     </queries>
 
     <application>

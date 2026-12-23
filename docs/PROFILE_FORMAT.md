@@ -72,8 +72,9 @@ is deliberately left out (`ProfileSettingsMap`, checked by a test).
 | `privacy_preferences` | Privacy preferences | settings (digest, badges, memory, battery history, logs) | on |
 
 Never in a profile: the AI model file, wallpapers and the chat background picture, Android's own
-widgets (bound to one install), calendar ids, contacts, the notification digest, files, logs,
-passwords or keys, and whether onboarding was done.
+widgets (bound to one install), calendar ids, the screen chosen to open the phone's own private
+space (1.31), contacts, the notification digest, files, logs, passwords or keys, and whether
+onboarding was done.
 
 ### `launcher`
 

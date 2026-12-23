@@ -263,6 +263,9 @@ import com.ailauncher.presentation.settings.searchResults
 import com.ailauncher.presentation.settings.sectionList
 import com.ailauncher.presentation.settings.sectionSettings
 import com.ailauncher.presentation.settings.sectionSummary
+import com.ailauncher.presentation.spaces.PhoneSpaceActions
+import com.ailauncher.presentation.spaces.PhoneSpaceContent
+import com.ailauncher.presentation.spaces.PhoneSpaceState
 import com.ailauncher.presentation.system.DashboardActions
 import com.ailauncher.presentation.system.DashboardPage
 import com.ailauncher.presentation.system.DashboardPageContent
@@ -870,6 +873,18 @@ class ThemeScreenshotTest {
                     LargeText { SettingsSections(settings(AppTheme.CLASSIC, ThemeMode.LIGHT), query = "low power") }
                 })
             }
+            // 1.31 (full version): the phone maker's own private space (example screens).
+            if (BuildConfig.PHONE_SPACES) {
+                add(Shot("phone-space-found-material-you-dark") { PhoneSpaceScene(settings(AppTheme.MATERIAL_YOU, ThemeMode.DARK), PhoneSpaceFixture.vivo) })
+                add(Shot("phone-space-chosen-classic-light") {
+                    PhoneSpaceScene(
+                        settings(AppTheme.CLASSIC, ThemeMode.LIGHT),
+                        PhoneSpaceFixture.chosen,
+                        note = "Done. Your gesture and the AI Launcher folder now open \"Private space\".",
+                    )
+                })
+                add(Shot("phone-space-none-cyber-tech") { PhoneSpaceScene(settings(AppTheme.CYBER_TECH), PhoneSpaceFixture.none) })
+            }
             add(Shot("settings-theme-picker-light") { Picker(settings(AppTheme.COLORFUL, ThemeMode.LIGHT)) })
             add(Shot("settings-theme-picker-dark") { Picker(settings(AppTheme.NEON, ThemeMode.DARK)) })
         }
@@ -1118,6 +1133,16 @@ class ThemeScreenshotTest {
         )
         AiLauncherTheme(current) {
             PersonalizationStudioContent(ui, PersonalizationActions(), nowMillis = now, listState = rememberLazyListState(initialFirstVisibleItemIndex = scrollTo))
+        }
+    }
+
+    /** PHONE_SPACES: the phone-space sheet's content on the theme's sheet colour. */
+    @Composable
+    private fun PhoneSpaceScene(settings: LauncherSettings, state: PhoneSpaceState, note: String? = null) {
+        AiLauncherTheme(settings) {
+            Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surfaceContainerLow).padding(top = 32.dp)) {
+                PhoneSpaceContent(state, PhoneSpaceActions(), note = note)
+            }
         }
     }
 

@@ -91,6 +91,9 @@ enum class LauncherTool(val label: String, val description: String) {
     SETTINGS("Settings", "Launcher settings"),
     SYSTEM_INFO("System", "Battery, memory, storage, CPU and GPU details"),
     ANDROID_LAB("Android Lab", "Developer Mode: apps, logs and Android details"),
+
+    /** PHONE_SPACES (1.31). */
+    PHONE_SPACE("Phone space", "Your phone's own private space, such as vivo's"),
 }
 
 /**

@@ -354,6 +354,8 @@ data class LauncherSettings(
     val clockDesign: ClockDesign = ClockDesign(),
     /** BATTERY_STUDIO: how the Battery widget draws the charge (Battery Studio). */
     val batteryDesign: BatteryDesign = BatteryDesign(),
+    /** PHONE_SPACES: the screen that opens the phone maker's own private space, on this phone; null until chosen. */
+    val phoneSpace: SpaceEntry? = null,
 ) {
     /** TECH_UI: the home screen parts to show. */
     fun visibleHomeParts(): Set<HomePart> = homeParts ?: homeLayout.parts

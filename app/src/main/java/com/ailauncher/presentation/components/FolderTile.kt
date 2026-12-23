@@ -24,6 +24,7 @@ import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.Memory
 import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material.icons.rounded.SwitchAccount
 import androidx.compose.material.icons.rounded.Today
 import androidx.compose.material.icons.rounded.Widgets
 import androidx.compose.material3.Icon
@@ -47,6 +48,7 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.ailauncher.BuildConfig
 import com.ailauncher.domain.model.AppInfo
 import com.ailauncher.domain.model.CustomFolder
 import com.ailauncher.domain.model.FolderAccent
@@ -84,6 +86,16 @@ val LauncherTool.icon: ImageVector
         LauncherTool.SETTINGS -> Icons.Rounded.Settings
         LauncherTool.SYSTEM_INFO -> Icons.Rounded.Memory
         LauncherTool.ANDROID_LAB -> Icons.Rounded.DeveloperMode
+        LauncherTool.PHONE_SPACE -> Icons.Rounded.SwitchAccount
+    }
+
+/** Whether this tool's page is in this version: some are full-version pages until they reach Google Play. */
+val LauncherTool.inThisVersion: Boolean
+    get() = when (this) {
+        LauncherTool.SYSTEM_INFO -> BuildConfig.SYSTEM_INFO
+        LauncherTool.ANDROID_LAB -> BuildConfig.DEVELOPER_MODE
+        LauncherTool.PHONE_SPACE -> BuildConfig.PHONE_SPACES
+        else -> true
     }
 
 /** A launcher feature drawn like an app icon: the theme's primary colours and a symbol. */
@@ -117,7 +129,7 @@ fun FolderIcon(folder: CustomFolder, apps: List<AppInfo>, size: Dp, modifier: Mo
             contentAlignment = Alignment.Center,
         ) {
             Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                val tools = folder.tools
+                val tools = folder.tools.filter { it.inThisVersion }
                 if (tools.isNotEmpty()) {
                     tools.take(4).chunked(2).forEach { row ->
                         Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) { row.forEach { LauncherToolIcon(it, mini) } }

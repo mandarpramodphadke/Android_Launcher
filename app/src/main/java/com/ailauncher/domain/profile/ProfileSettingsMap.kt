@@ -23,6 +23,8 @@ object ProfileSettingsMap {
         // Calendar ids are this phone's.
         "hiddenCalendarIds",
         "reminderCalendarId",
+        // PHONE_SPACES: a screen of this phone's own software.
+        "phoneSpace",
     )
 
     val SETTINGS: Map<ProfileCategory, Set<String>> = mapOf(
