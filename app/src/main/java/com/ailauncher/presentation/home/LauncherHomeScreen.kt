@@ -134,8 +134,6 @@ import com.ailauncher.presentation.folders.FoldersViewModel
 import com.ailauncher.presentation.planner.PlannerTab
 import com.ailauncher.presentation.planner.TodoEditorSheet
 import com.ailauncher.presentation.quick.QuickControlsSheet
-import com.ailauncher.presentation.spaces.PhoneSpaceSheet
-import com.ailauncher.presentation.spaces.PhoneSpaceViewModel
 import com.ailauncher.presentation.system.SystemInfoScreen
 import com.ailauncher.presentation.theme.Backdrops
 import com.ailauncher.presentation.theme.LauncherTheme
@@ -217,6 +215,8 @@ fun LauncherHomeScreen(
     onOpenWallpaperStudio: (() -> Unit)? = null,
     /** PERSONALIZATION_STUDIO (1.29): the home menu's Personalize item. */
     onOpenPersonalizationStudio: (() -> Unit)? = null,
+    /** PRIVATE_FILES / APP_CLONES (1.32): the Private Space screen, which asks to unlock itself (null: the hidden-apps sheet). */
+    onOpenPrivateSpaceScreen: (() -> Unit)? = null,
     viewModel: HomeViewModel = hiltViewModel(),
     drawerViewModel: AppDrawerViewModel = hiltViewModel(),
     foldersViewModel: FoldersViewModel = hiltViewModel(),
@@ -239,8 +239,6 @@ fun LauncherHomeScreen(
     val scope = rememberCoroutineScope()
     // COMMAND_CENTER and WIDGET_LIBRARY: Android's own settings panels (and the battery line).
     val quickSettings: CommandCenterViewModel = hiltViewModel()
-    // PHONE_SPACES: the phone maker's private space, through the screen the user chose.
-    val phoneSpaces: PhoneSpaceViewModel? = if (BuildConfig.PHONE_SPACES) hiltViewModel() else null
 
     // ------------------------------------------------------------------------ panels
     // The assistant and System info slide in beside the home pages and follow the finger.
@@ -295,7 +293,6 @@ fun LauncherHomeScreen(
     var namingFolderId by remember { mutableStateOf<Long?>(null) }
     val hasUsageAccess by foldersViewModel.hasUsageAccess.collectAsStateWithLifecycle()
     var privateSpace by remember { mutableStateOf<PrivateSpaceAuth?>(null) }
-    var showPhoneSpace by remember { mutableStateOf(false) }
     var pendingBindId by rememberSaveable { mutableIntStateOf(AppWidgetManager.INVALID_APPWIDGET_ID) }
     var pendingConfigureId by rememberSaveable { mutableIntStateOf(AppWidgetManager.INVALID_APPWIDGET_ID) }
 
@@ -472,17 +469,20 @@ fun LauncherHomeScreen(
     }
     val multiTouch = remember { MultiTouchTracker() }
     val currentSettings by rememberUpdatedState(state.settings)
-
-    /** PHONE_SPACES: opens the chosen screen; without one, or when it doesn't open, the sheet to choose one. */
-    fun openPhoneSpace() {
-        val spaces = phoneSpaces ?: return
+    fun openPrivateSpace() {
         focusManager.clearFocus()
-        val chosen = currentSettings.phoneSpace
-        if (!spaces.openChosen(chosen)) {
-            if (chosen != null) showMessage("\"${chosen.label}\" didn't open. Choose another screen.")
-            showPhoneSpace = true
+        if (onOpenPrivateSpaceScreen != null) {
+            onOpenPrivateSpaceScreen()
+            return
+        }
+        authenticatePrivateSpace(context.findActivity() ?: context) { result ->
+            when (result) {
+                is PrivateSpaceAuth.Failed -> showMessage(result.message)
+                else -> privateSpace = result
+            }
         }
     }
+
     val runGesture: (HomeGesture) -> Unit = { gesture ->
         when (currentSettings.actionFor(gesture)) {
             GestureAction.NOTHING -> Unit
@@ -501,7 +501,7 @@ fun LauncherHomeScreen(
                 focusManager.clearFocus()
                 showCommandCenter = true
             }
-            GestureAction.PHONE_SPACE -> openPhoneSpace()
+            GestureAction.PRIVATE_SPACE -> openPrivateSpace()
         }
     }
     val currentRunGesture by rememberUpdatedState(runGesture)
@@ -738,16 +738,6 @@ fun LauncherHomeScreen(
         ),
     )
 
-    fun openPrivateSpace() {
-        focusManager.clearFocus()
-        authenticatePrivateSpace(context.findActivity() ?: context) { result ->
-            when (result) {
-                is PrivateSpaceAuth.Failed -> showMessage(result.message)
-                else -> privateSpace = result
-            }
-        }
-    }
-
     /** A launcher feature from the "AI Launcher" tools folder. */
     fun openTool(tool: LauncherTool) {
         when (tool) {
@@ -761,7 +751,6 @@ fun LauncherHomeScreen(
             LauncherTool.SETTINGS -> onOpenSettings()
             LauncherTool.SYSTEM_INFO -> openSystemInfo?.invoke()
             LauncherTool.ANDROID_LAB -> onOpenAndroidLab?.invoke()
-            LauncherTool.PHONE_SPACE -> openPhoneSpace()
         }
     }
 
@@ -1279,10 +1268,6 @@ fun LauncherHomeScreen(
             onUnhide = drawerViewModel::unhide,
             onDismiss = { privateSpace = null },
         )
-    }
-
-    if (showPhoneSpace && phoneSpaces != null) {
-        PhoneSpaceSheet(onDismiss = { showPhoneSpace = false }, viewModel = phoneSpaces)
     }
 
     if (showLockSetup) {

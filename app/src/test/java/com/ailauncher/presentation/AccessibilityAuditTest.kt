@@ -30,14 +30,14 @@ import com.ailauncher.domain.model.WallpaperSupport
 import com.ailauncher.presentation.command.CommandCenterInfo
 import com.ailauncher.presentation.command.CommandCenterPanel
 import com.ailauncher.presentation.personalization.PersonalizationActions
+import com.ailauncher.presentation.privatespace.PrivateSpaceContent
+import com.ailauncher.presentation.privatespace.PrivateTab
 import com.ailauncher.presentation.personalization.PersonalizationStudioContent
 import com.ailauncher.presentation.personalization.PersonalizationUiState
 import com.ailauncher.presentation.settings.ClockStudioActions
 import com.ailauncher.presentation.settings.ClockStudioContent
 import com.ailauncher.presentation.settings.ClockStudioUiState
 import com.ailauncher.presentation.settings.StudioTab
-import com.ailauncher.presentation.spaces.PhoneSpaceActions
-import com.ailauncher.presentation.spaces.PhoneSpaceContent
 import com.ailauncher.presentation.theme.AiLauncherTheme
 import com.ailauncher.presentation.wallpaper.WallpaperStudioActions
 import com.ailauncher.presentation.wallpaper.WallpaperStudioContent
@@ -86,6 +86,23 @@ class AccessibilityAuditTest {
     }
 
     @Test
+    fun privateSpace() {
+        assumeTrue(BuildConfig.PRIVATE_FILES || BuildConfig.APP_CLONES)
+        PrivateTab.shown.forEach { tab ->
+            listOf(1f, 2f).forEach { scale ->
+                audit("Private Space ${tab.label} at ${(scale * 100).toInt()}%", scale) {
+                    PrivateSpaceContent(PrivateSpaceFixture.state(), unprotected = false, actions = PrivateSpaceFixture.actions, onBack = {}, onLock = {}, initialTab = tab)
+                }
+            }
+        }
+        if (BuildConfig.APP_CLONES) {
+            audit("Private Space clone setup", 1f) {
+                PrivateSpaceContent(PrivateSpaceFixture.state(clones = PrivateSpaceFixture.noCloneSpace), unprotected = true, actions = PrivateSpaceFixture.actions, onBack = {}, onLock = {}, initialTab = PrivateTab.CLONES)
+            }
+        }
+    }
+
+    @Test
     fun clockStudio() {
         assumeTrue(BuildConfig.CLOCK_STUDIO)
         listOf(1f, 2f).forEach { scale ->
@@ -127,16 +144,6 @@ class AccessibilityAuditTest {
                     onDismissed = {},
                     query = rememberTextFieldState(),
                 )
-            }
-        }
-    }
-
-    @Test
-    fun phoneSpace() {
-        assumeTrue(BuildConfig.PHONE_SPACES)
-        listOf(1f, 2f).forEach { scale ->
-            audit("Phone's private space at ${(scale * 100).toInt()}%", scale) {
-                PhoneSpaceContent(PhoneSpaceFixture.chosen, PhoneSpaceActions())
             }
         }
     }

@@ -86,14 +86,11 @@ enum class LauncherTool(val label: String, val description: String) {
     PLANNER("Planner", "Plan your day in time blocks"),
     TODOS("To-dos", "Your to-do lists"),
     CATCH_UP("Catch up", "What did I miss? (notification digest)"),
-    PRIVATE_SPACE("Private", "Private Space: your hidden apps"),
+    PRIVATE_SPACE("Private", "Private Space, unlocked with your fingerprint, face or PIN"),
     WIDGETS("Widgets", "Add a widget to the home screen"),
     SETTINGS("Settings", "Launcher settings"),
     SYSTEM_INFO("System", "Battery, memory, storage, CPU and GPU details"),
     ANDROID_LAB("Android Lab", "Developer Mode: apps, logs and Android details"),
-
-    /** PHONE_SPACES (1.31). */
-    PHONE_SPACE("Phone space", "Your phone's own private space, such as vivo's"),
 }
 
 /**

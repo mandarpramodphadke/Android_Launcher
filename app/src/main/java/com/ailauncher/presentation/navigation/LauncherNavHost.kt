@@ -60,6 +60,7 @@ import com.ailauncher.presentation.legal.LicensesScreen
 import com.ailauncher.presentation.legal.PrivacyPolicyScreen
 import com.ailauncher.presentation.model.ModelDownloadScreen
 import com.ailauncher.presentation.onboarding.OnboardingScreen
+import com.ailauncher.presentation.privatespace.PrivateSpaceScreen
 import com.ailauncher.presentation.personalization.PersonalLink
 import com.ailauncher.presentation.personalization.PersonalizationStudioScreen
 import com.ailauncher.presentation.planner.PlannerScreen
@@ -138,6 +139,9 @@ import kotlinx.serialization.Serializable
 /** WALLPAPER_STUDIO (1.28): the Wallpaper Studio. */
 @Serializable data object WallpaperStudioRoute
 
+/** PRIVATE_FILES / APP_CLONES (1.32): Private Space (hidden apps, clones, private files). */
+@Serializable data object PrivateSpaceRoute
+
 /** PERSONALIZATION_STUDIO (1.29): the Personalization Studio. */
 @Serializable data object PersonalizationStudioRoute
 
@@ -184,6 +188,11 @@ fun LauncherNavHost(
         null
     }
     // PERSONALIZATION_STUDIO (1.29): the hub for every look and behaviour setting.
+    val openPrivateSpace: (() -> Unit)? = if (BuildConfig.PRIVATE_FILES || BuildConfig.APP_CLONES) {
+        { navController.navigate(PrivateSpaceRoute) { launchSingleTop = true } }
+    } else {
+        null
+    }
     val openPersonalization: (() -> Unit)? = if (BuildConfig.PERSONALIZATION_STUDIO) {
         { navController.navigate(PersonalizationStudioRoute) { launchSingleTop = true } }
     } else {
@@ -341,6 +350,7 @@ fun LauncherNavHost(
                                 null
                             },
                             onOpenPersonalizationStudio = openPersonalization,
+                            onOpenPrivateSpaceScreen = openPrivateSpace,
                             onOpenModelLab = if (BuildConfig.AI_CORE) {
                                 { navController.navigate(ModelLabRoute) { launchSingleTop = true } }
                             } else {
@@ -423,7 +433,14 @@ fun LauncherNavHost(
                             null
                         },
                         onOpenPersonalizationStudio = openPersonalization,
+                        onOpenPrivateSpace = openPrivateSpace,
                     )
+                }
+
+                if (BuildConfig.PRIVATE_FILES || BuildConfig.APP_CLONES) {
+                    screen<PrivateSpaceRoute>(enterTransition = slideFromEnd, popExitTransition = slideToEnd) {
+                        PrivateSpaceScreen(onBack = { navController.popBackStack() })
+                    }
                 }
 
                 if (BuildConfig.DRAWER_STYLES) {

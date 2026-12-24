@@ -38,6 +38,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import com.ailauncher.BuildConfig
 import com.ailauncher.domain.model.AppInfo
 import com.ailauncher.presentation.components.AppGridTile
 import com.ailauncher.presentation.components.LaunchRequest
@@ -55,7 +56,7 @@ sealed interface PrivateSpaceAuth {
  * Unlocks Private Space with the platform [BiometricPrompt]: fingerprint/face, or the device
  * PIN/pattern/password as a fallback. Nothing is stored: the space locks again when it closes.
  */
-fun authenticatePrivateSpace(context: Context, onResult: (PrivateSpaceAuth) -> Unit) {
+fun authenticatePrivateSpace(context: Context, onCancel: () -> Unit = {}, onResult: (PrivateSpaceAuth) -> Unit) {
     val keyguard = context.getSystemService(KeyguardManager::class.java)
     if (keyguard?.isDeviceSecure != true) {
         onResult(PrivateSpaceAuth.NoScreenLock)
@@ -63,7 +64,7 @@ fun authenticatePrivateSpace(context: Context, onResult: (PrivateSpaceAuth) -> U
     }
     val builder = BiometricPrompt.Builder(context)
         .setTitle("Private Space")
-        .setSubtitle("Unlock to see your hidden apps")
+        .setSubtitle(if (BuildConfig.PRIVATE_FILES || BuildConfig.APP_CLONES) "Unlock to see your hidden apps, clones and files" else "Unlock to see your hidden apps")
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
         builder.setAllowedAuthenticators(BiometricManager.Authenticators.BIOMETRIC_WEAK or BiometricManager.Authenticators.DEVICE_CREDENTIAL)
     } else {
@@ -86,7 +87,7 @@ fun authenticatePrivateSpace(context: Context, onResult: (PrivateSpaceAuth) -> U
                 // Cancelling the prompt is not worth a message.
                 val cancelled = errorCode == BiometricPrompt.BIOMETRIC_ERROR_USER_CANCELED ||
                     errorCode == BiometricPrompt.BIOMETRIC_ERROR_CANCELED
-                if (!cancelled) onResult(PrivateSpaceAuth.Failed(errString.toString()))
+                if (cancelled) onCancel() else onResult(PrivateSpaceAuth.Failed(errString.toString()))
             }
         },
     )

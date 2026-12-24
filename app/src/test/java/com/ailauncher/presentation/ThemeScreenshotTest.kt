@@ -175,6 +175,8 @@ import com.ailauncher.domain.system.ModelAdvice
 import com.ailauncher.domain.system.SystemInfoSections
 import com.ailauncher.domain.ui.SettingsCatalog
 import com.ailauncher.domain.ui.SettingsSection
+import com.ailauncher.domain.vault.PrivateFilesState
+import com.ailauncher.domain.vault.PrivateImportProgress
 import com.ailauncher.presentation.automation.RoutineEditorActions
 import com.ailauncher.presentation.automation.RoutineEditorContent
 import com.ailauncher.presentation.automation.RoutinesContent
@@ -223,6 +225,9 @@ import com.ailauncher.presentation.lab.SectionsContent
 import com.ailauncher.presentation.onboarding.OnboardingActions
 import com.ailauncher.presentation.onboarding.OnboardingStep
 import com.ailauncher.presentation.personalization.PersonalizationActions
+import com.ailauncher.presentation.privatespace.PrivateSpaceContent
+import com.ailauncher.presentation.privatespace.PrivateSpaceState
+import com.ailauncher.presentation.privatespace.PrivateTab
 import com.ailauncher.presentation.personalization.PersonalizationStudioContent
 import com.ailauncher.presentation.personalization.PersonalizationUiState
 import com.ailauncher.presentation.profile.ImportUi
@@ -263,9 +268,6 @@ import com.ailauncher.presentation.settings.searchResults
 import com.ailauncher.presentation.settings.sectionList
 import com.ailauncher.presentation.settings.sectionSettings
 import com.ailauncher.presentation.settings.sectionSummary
-import com.ailauncher.presentation.spaces.PhoneSpaceActions
-import com.ailauncher.presentation.spaces.PhoneSpaceContent
-import com.ailauncher.presentation.spaces.PhoneSpaceState
 import com.ailauncher.presentation.system.DashboardActions
 import com.ailauncher.presentation.system.DashboardPage
 import com.ailauncher.presentation.system.DashboardPageContent
@@ -873,17 +875,43 @@ class ThemeScreenshotTest {
                     LargeText { SettingsSections(settings(AppTheme.CLASSIC, ThemeMode.LIGHT), query = "low power") }
                 })
             }
-            // 1.31 (full version): the phone maker's own private space (example screens).
-            if (BuildConfig.PHONE_SPACES) {
-                add(Shot("phone-space-found-material-you-dark") { PhoneSpaceScene(settings(AppTheme.MATERIAL_YOU, ThemeMode.DARK), PhoneSpaceFixture.vivo) })
-                add(Shot("phone-space-chosen-classic-light") {
-                    PhoneSpaceScene(
-                        settings(AppTheme.CLASSIC, ThemeMode.LIGHT),
-                        PhoneSpaceFixture.chosen,
-                        note = "Done. Your gesture and the AI Launcher folder now open \"Private space\".",
+            // 1.32 (full version): Private Space with hidden apps, clones and private files.
+            if (BuildConfig.PRIVATE_FILES || BuildConfig.APP_CLONES) {
+                add(Shot("private-space-apps-material-you-dark") {
+                    PrivateSpaceScene(settings(AppTheme.MATERIAL_YOU, ThemeMode.DARK), PrivateSpaceFixture.state(), PrivateTab.APPS)
+                })
+                add(Shot("private-space-apps-unprotected-classic-light") {
+                    PrivateSpaceScene(settings(AppTheme.CLASSIC, ThemeMode.LIGHT), PrivateSpaceFixture.state(hidden = emptyList()), PrivateTab.APPS, unprotected = true)
+                })
+            }
+            if (BuildConfig.APP_CLONES) {
+                add(Shot("private-space-clones-material-you-dark") {
+                    PrivateSpaceScene(settings(AppTheme.MATERIAL_YOU, ThemeMode.DARK), PrivateSpaceFixture.state(), PrivateTab.CLONES)
+                })
+                add(Shot("private-space-clones-setup-cyber-tech") {
+                    PrivateSpaceScene(settings(AppTheme.CYBER_TECH), PrivateSpaceFixture.state(clones = PrivateSpaceFixture.noCloneSpace), PrivateTab.CLONES)
+                })
+                add(Shot("private-space-clones-work-profile-studio-light") {
+                    PrivateSpaceScene(settings(AppTheme.STUDIO, ThemeMode.LIGHT), PrivateSpaceFixture.state(clones = PrivateSpaceFixture.workProfileOnly), PrivateTab.CLONES)
+                })
+            }
+            if (BuildConfig.PRIVATE_FILES) {
+                add(Shot("private-space-files-material-you-dark") {
+                    PrivateSpaceScene(settings(AppTheme.MATERIAL_YOU, ThemeMode.DARK), PrivateSpaceFixture.state(), PrivateTab.FILES)
+                })
+                add(Shot("private-space-files-importing-liquid-glass") {
+                    PrivateSpaceScene(
+                        settings(AppTheme.LIQUID_GLASS, ThemeMode.DARK),
+                        PrivateSpaceFixture.state(importing = PrivateImportProgress(done = 2, total = 5, bytesDone = 30_000_000, bytesTotal = 80_000_000)),
+                        PrivateTab.FILES,
                     )
                 })
-                add(Shot("phone-space-none-cyber-tech") { PhoneSpaceScene(settings(AppTheme.CYBER_TECH), PhoneSpaceFixture.none) })
+                add(Shot("private-space-files-empty-colorful-light") {
+                    PrivateSpaceScene(settings(AppTheme.COLORFUL, ThemeMode.LIGHT), PrivateSpaceFixture.state(files = PrivateFilesState.Ready(emptyList(), 0)), PrivateTab.FILES)
+                })
+                add(Shot("private-space-files-text-200-classic-light") {
+                    LargeText { PrivateSpaceScene(settings(AppTheme.CLASSIC, ThemeMode.LIGHT), PrivateSpaceFixture.state(), PrivateTab.FILES) }
+                })
             }
             add(Shot("settings-theme-picker-light") { Picker(settings(AppTheme.COLORFUL, ThemeMode.LIGHT)) })
             add(Shot("settings-theme-picker-dark") { Picker(settings(AppTheme.NEON, ThemeMode.DARK)) })
@@ -1136,13 +1164,18 @@ class ThemeScreenshotTest {
         }
     }
 
-    /** PHONE_SPACES: the phone-space sheet's content on the theme's sheet colour. */
+    /** PRIVATE_FILES / APP_CLONES (1.32): Private Space, unlocked, on [tab]. */
     @Composable
-    private fun PhoneSpaceScene(settings: LauncherSettings, state: PhoneSpaceState, note: String? = null) {
+    private fun PrivateSpaceScene(settings: LauncherSettings, state: PrivateSpaceState, tab: PrivateTab, unprotected: Boolean = false) {
         AiLauncherTheme(settings) {
-            Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surfaceContainerLow).padding(top = 32.dp)) {
-                PhoneSpaceContent(state, PhoneSpaceActions(), note = note)
-            }
+            PrivateSpaceContent(
+                state = state,
+                unprotected = unprotected,
+                actions = PrivateSpaceFixture.actions,
+                onBack = {},
+                onLock = {},
+                initialTab = tab,
+            )
         }
     }
 

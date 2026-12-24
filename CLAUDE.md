@@ -90,9 +90,13 @@ README.md describes the app; docs/PLAY_RELEASE.md describes the Play version and
   `AI_ACTIONS` (1.24), `THEME_PRESETS_2` and `TEXTURES` (1.25), `COMMAND_CENTER` and
   `MOTION_ENGINE` (1.26), `CLOCK_STUDIO`, `BATTERY_STUDIO` and `WIDGET_LIBRARY` (1.27), `WALLPAPER_STUDIO` (1.28),
   `PERSONALIZATION_STUDIO` (1.29),
-  `LOW_POWER_VISUALS` (1.30), `PHONE_SPACES` (1.31);
+  `LOW_POWER_VISUALS` (1.30), `PRIVATE_FILES` and `APP_CLONES` (1.32; 1.31's `PHONE_SPACES` was
+  removed);
   table in docs/PLAY_RELEASE.md. Their policy check passed: no device identifiers, and no new
-  permission except `SET_WALLPAPER` (1.28, normal, in `src/full/AndroidManifest.xml` until it graduates). The only new network use is downloading a calendar from a link the user added
+  permission except `SET_WALLPAPER` (1.28, normal, in `src/full/AndroidManifest.xml` until it graduates).
+  `APP_CLONES` adds `REQUEST_INSTALL_PACKAGES`, a signature permission and a profile-owner admin
+  in `src/full/AndroidManifest.xml`; Play restricts both, so it stays full-only (see
+  docs/PLAY_RELEASE.md for what would change that). The only new network use is downloading a calendar from a link the user added
   (described in the privacy policy).
 - Before the first Play submission, set `report.form.url` (Google Form, see docs/report-form.md).
   Until then, AI-reply reports open an email draft, which leaves the app.

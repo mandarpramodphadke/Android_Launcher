@@ -9,6 +9,16 @@
          (WallpaperManager). A normal permission: granted at install, no prompt. -->
     <uses-permission android:name="android.permission.SET_WALLPAPER" />
 
+    <!-- APP_CLONES (1.32): only AI Launcher (same signing key) may send requests to its helper in
+         the clone space. -->
+    <permission
+        android:name="${applicationId}.permission.CLONE_SPACE"
+        android:protectionLevel="signature" />
+    <uses-permission android:name="${applicationId}.permission.CLONE_SPACE" />
+    <!-- APP_CLONES: the helper in the clone space installs the copy of an app there, after the
+         user confirms on Android's own install screen. Google Play restricts this permission. -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+
     <queries>
         <!-- ICON_CUSTOMIZATION: find installed icon packs (the intents icon packs declare). -->
         <intent>
@@ -34,10 +44,6 @@
         <intent>
             <action android:name="android.speech.RecognitionService" />
         </intent>
-        <!-- PHONE_SPACES: the phone maker's private-space apps, to find the screens other apps may
-             open (vivo's Origin privacy system and the launcher inside its Private space). -->
-        <package android:name="com.vivo.xspace" />
-        <package android:name="com.vivo.privacylauncher" />
     </queries>
 
     <application>
@@ -55,6 +61,67 @@
             android:exported="false" />
         <receiver
             android:name=".data.dayroutine.DayRoutineActionReceiver"
+            android:exported="false" />
+
+        <!-- PRIVATE_FILES (1.32): lets an app the user picks with "Open with" read one private
+             file while Private Space is unlocked. Not exported: a link only works with the
+             one-time read grant AI Launcher gives, and stops working when Private Space locks. -->
+        <provider
+            android:name=".data.vault.PrivateFilesProvider"
+            android:authorities="${applicationId}.privatefiles"
+            android:exported="false"
+            android:grantUriPermissions="true" />
+
+        <!-- APP_CLONES (1.32): AI Launcher as owner of the clone space it makes (a work profile).
+             Only Android (BIND_DEVICE_ADMIN) can reach these. -->
+        <receiver
+            android:name=".data.clones.CloneSpaceAdminReceiver"
+            android:description="@string/clone_space_admin_description"
+            android:exported="true"
+            android:label="@string/clone_space_admin_label"
+            android:permission="android.permission.BIND_DEVICE_ADMIN">
+            <meta-data
+                android:name="android.app.device_admin"
+                android:resource="@xml/clone_space_admin" />
+            <intent-filter>
+                <action android:name="android.app.action.DEVICE_ADMIN_ENABLED" />
+                <action android:name="android.app.action.PROFILE_PROVISIONING_COMPLETE" />
+            </intent-filter>
+        </receiver>
+        <!-- Finishes setting up the clone space when Android has made it (Android 8 and later,
+             and the policy-compliance step of Android 12 and later). -->
+        <activity
+            android:name=".presentation.clones.CloneSpaceSetupActivity"
+            android:exported="true"
+            android:permission="android.permission.BIND_DEVICE_ADMIN"
+            android:theme="@android:style/Theme.NoDisplay">
+            <intent-filter>
+                <action android:name="android.app.action.PROVISIONING_SUCCESSFUL" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.app.action.ADMIN_POLICY_COMPLIANCE" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </activity>
+        <!-- The helper inside the clone space: off in the main profile, switched on only in the
+             clone space when it is set up, and reachable only by AI Launcher itself. -->
+        <activity
+            android:name=".presentation.clones.CloneSpaceAgentActivity"
+            android:enabled="false"
+            android:excludeFromRecents="true"
+            android:exported="true"
+            android:launchMode="singleTop"
+            android:noHistory="false"
+            android:permission="${applicationId}.permission.CLONE_SPACE"
+            android:theme="@style/Theme.AiLauncher.CloneSpace">
+            <intent-filter>
+                <action android:name="com.ailauncher.action.CLONE_SPACE" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </activity>
+        <receiver
+            android:name=".data.clones.CloneInstallStatusReceiver"
             android:exported="false" />
     </application>
 </manifest>

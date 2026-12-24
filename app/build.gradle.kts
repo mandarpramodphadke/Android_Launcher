@@ -62,8 +62,8 @@ android {
         applicationId = "com.ailauncher"
         minSdk = libs.versions.minSdk.get().toInt()
         targetSdk = libs.versions.targetSdk.get().toInt()
-        versionCode = 34
-        versionName = "1.31.0"
+        versionCode = 35
+        versionName = "1.32.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables.useSupportLibrary = true
@@ -166,8 +166,11 @@ android {
     // battery, AI behaviour and backup, with a change history to undo, per-section reset and saved looks).
     // 1.30: LOW_POWER_VISUALS (off, with battery saver or always: Reduced motion and no haptics, blur,
     // wallpaper motion, gradients, textures, pulsing or ticking seconds).
-    // 1.31: PHONE_SPACES (open the phone maker's own private space, such as vivo's Private space,
-    // through a screen its apps let other apps open, chosen by the user; Security settings otherwise).
+    // 1.31's PHONE_SPACES (opening the phone maker's own private space) is removed in 1.32: it
+    // couldn't open vivo's Private space on the owner's phone.
+    // 1.32: PRIVATE_FILES (photos, videos and documents moved or copied into Private Space,
+    // encrypted with a key from the phone's key store, viewed inside the launcher) and APP_CLONES
+    // (second copies of apps in a work profile that AI Launcher makes and owns, the "clone space").
     flavorDimensions += "distribution"
     productFlavors {
         create("full") {
@@ -220,7 +223,8 @@ android {
             buildConfigField("boolean", "WALLPAPER_STUDIO", "true")
             buildConfigField("boolean", "PERSONALIZATION_STUDIO", "true")
             buildConfigField("boolean", "LOW_POWER_VISUALS", "true")
-            buildConfigField("boolean", "PHONE_SPACES", "true")
+            buildConfigField("boolean", "PRIVATE_FILES", "true")
+            buildConfigField("boolean", "APP_CLONES", "true")
         }
         create("play") {
             dimension = "distribution"
@@ -274,7 +278,8 @@ android {
             buildConfigField("boolean", "WALLPAPER_STUDIO", "false")
             buildConfigField("boolean", "PERSONALIZATION_STUDIO", "false")
             buildConfigField("boolean", "LOW_POWER_VISUALS", "false")
-            buildConfigField("boolean", "PHONE_SPACES", "false")
+            buildConfigField("boolean", "PRIVATE_FILES", "false")
+            buildConfigField("boolean", "APP_CLONES", "false")
         }
     }
 
@@ -428,6 +433,10 @@ abstract class VerifyPlayManifestTask : DefaultTask() {
     @get:Input
     abstract val restrictedPermissions: ListProperty<String>
 
+    /** Intent actions that would make the app a work-profile owner (Play's device-policy rules). */
+    @get:Input
+    abstract val restrictedActions: ListProperty<String>
+
     /** Where AI-reply reports go: "form" (in-app), "email" (email draft) or "none". */
     @get:Input
     abstract val reportChannel: Property<String>
@@ -443,6 +452,8 @@ abstract class VerifyPlayManifestTask : DefaultTask() {
         val manifest = mergedManifest.get().asFile.readText()
         val found = restrictedPermissions.get().filter { manifest.contains("\"$it\"") }
         check(found.isEmpty()) { "The Google Play build must not declare: ${found.joinToString()}" }
+        val actions = restrictedActions.get().filter { manifest.contains("\"$it\"") }
+        check(actions.isEmpty()) { "The Google Play build must not set up a work profile (APP_CLONES is full-only): ${actions.joinToString()}" }
         // Google Play's AI-generated content policy: users must be able to report AI replies in-app.
         if (releaseBuild.get()) {
             check(reportChannel.get() != "none") {
@@ -453,7 +464,7 @@ abstract class VerifyPlayManifestTask : DefaultTask() {
                 logger.warn("Play build: AI-reply reports open an email draft. Set report.form.url to send them in-app (recommended).")
             }
         }
-        report.get().asFile.writeText("No restricted permissions. AI-reply reports: ${reportChannel.get()}.\n")
+        report.get().asFile.writeText("No restricted permissions or work-profile setup. AI-reply reports: ${reportChannel.get()}.\n")
     }
 }
 
@@ -510,6 +521,14 @@ androidComponents {
                     "android.permission.READ_CALL_LOG",
                     "android.permission.ACCESS_BACKGROUND_LOCATION",
                     "android.permission.USE_EXACT_ALARM",
+                ),
+            )
+            restrictedActions.set(
+                listOf(
+                    "android.app.action.PROFILE_PROVISIONING_COMPLETE",
+                    "android.app.action.PROVISIONING_SUCCESSFUL",
+                    "android.app.action.ADMIN_POLICY_COMPLIANCE",
+                    "android.app.action.GET_PROVISIONING_MODE",
                 ),
             )
             reportChannel.set(

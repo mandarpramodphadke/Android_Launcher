@@ -23,8 +23,8 @@ enum class GestureAction {
     /** COMMAND_CENTER (1.26): the Command Center. */
     COMMAND_CENTER,
 
-    /** PHONE_SPACES (1.31): the phone maker's own private space, through the screen the user chose. */
-    PHONE_SPACE,
+    /** PRIVATE_FILES / APP_CLONES (1.32): Private Space, after the fingerprint, face or PIN. */
+    PRIVATE_SPACE,
 }
 
 /**

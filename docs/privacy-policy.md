@@ -1,6 +1,6 @@
 # AI Launcher privacy policy
 
-*Effective 1 December 2026*
+*Effective 24 December 2026*
 
 AI Launcher is an Android home-screen app with a built-in AI assistant called Aura. The assistant's
 AI model runs **on your phone**. This policy explains what the app uses, why, and the few cases
@@ -52,8 +52,13 @@ use the feature that needs them, and you can withdraw them at any time in Androi
   service.
 - **Phone calls.** When you confirm a call request, to place the call directly; without this
   permission the dialer opens instead.
-- **Biometrics.** To unlock Private Space, where hidden apps are kept. Fingerprint and face data
-  are handled by Android; the app never sees them.
+- **Biometrics.** To unlock Private Space, where hidden apps are kept (and, in the version
+  installed outside Google Play, clones and private files). Fingerprint and face data are handled
+  by Android; the app never sees them.
+- **Installing apps and the clone space** (only in the version installed outside Google Play). If
+  you set up the clone space, Android makes a separate profile that AI Launcher looks after, and
+  AI Launcher can install a copy of an app there after you confirm on Android's install screen.
+  Clones keep their own data inside that profile; deleting the clone space deletes it.
 - **Voice input.** Speech is turned into text by your phone's speech-recognition app (the app
   asks it to work offline where possible); that app's own privacy policy applies.
 - **Reading replies aloud** (optional). The assistant's replies are spoken by your phone's
@@ -124,6 +129,14 @@ None of it is included in Android's backup to your Google account. A phone-to-ph
 you start copies everything (on Android 10 and 11, everything except AI models). You can also save
 an encrypted backup file yourself in Settings ▸ Backup & restore; it is protected by a passphrase
 only you know, and it goes only where you save it.
+
+**Private files** (in the version installed outside Google Play for now). Photos, videos, audio
+and documents you add to Private Space are encrypted on your phone (AES-256-GCM) with a key
+protected by the Android Keystore, and so is the list of their names. They are kept in the
+app's no-backup storage: never in a Google backup or a phone-to-phone transfer, and deleted when
+you uninstall the app. If you choose Move, the original is deleted from where it was. A file
+leaves Private Space only when you save it to a place you pick, or open it in another app you
+choose; that app can read it only until Private Space locks.
 
 **Daily routine** (in the version installed outside Google Play for now). The schedules you make
 (steps, times, days), what you tick off each day and the resulting history are kept in the app's

@@ -2,4 +2,7 @@
 <!-- Full version only (CUSTOM_GESTURES): the gestures can also open Quick Settings. -->
 <resources>
     <string name="accessibility_service_description">Lets AI Launcher run the home-screen gestures you choose: lock the screen, open the notification shade or open Quick Settings. AI Launcher does not read, collect or share any screen content.</string>
+    <!-- APP_CLONES (1.32) -->
+    <string name="clone_space_admin_label">AI Launcher clone space</string>
+    <string name="clone_space_admin_description">Lets AI Launcher set up its clone space (a separate profile for second copies of apps), add and remove clones in it, and delete it when you ask.</string>
 </resources>

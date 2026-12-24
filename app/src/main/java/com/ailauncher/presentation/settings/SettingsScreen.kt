@@ -130,7 +130,6 @@ import com.ailauncher.presentation.components.formatBytes
 import com.ailauncher.presentation.drawer.PrivateSpaceAuth
 import com.ailauncher.presentation.drawer.authenticatePrivateSpace
 import com.ailauncher.presentation.quick.QuickControlsSheet
-import com.ailauncher.presentation.spaces.PhoneSpaceSheet
 import java.time.LocalDate
 
 private enum class BackupFlow { EXPORT, IMPORT }
@@ -164,6 +163,8 @@ fun SettingsScreen(
     onOpenWallpaperStudio: (() -> Unit)? = null,
     /** PERSONALIZATION_STUDIO (1.29): the Personalization Studio (null when this build doesn't have it). */
     onOpenPersonalizationStudio: (() -> Unit)? = null,
+    /** PRIVATE_FILES / APP_CLONES (1.32): the Private Space screen (null: the hidden-apps list here). */
+    onOpenPrivateSpace: (() -> Unit)? = null,
     /** SETTINGS_SECTIONS: System info and the daily routine (null when this build doesn't have them). */
     onOpenSystemInfo: (() -> Unit)? = null,
     onOpenDayRoutine: (() -> Unit)? = null,
@@ -175,7 +176,6 @@ fun SettingsScreen(
     val context = LocalContext.current
     val snackbar = remember { SnackbarHostState() }
     var showHidden by remember { mutableStateOf(false) }
-    var showPhoneSpace by remember { mutableStateOf(false) }
     var hiddenUnprotected by remember { mutableStateOf(false) }
     var showDigestDisclosure by remember { mutableStateOf(false) }
     var showSearchFolders by remember { mutableStateOf(false) }
@@ -203,7 +203,7 @@ fun SettingsScreen(
     val folderPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
         uri?.let { viewModel.addSearchFolder(it.toString()) }
     }
-    val openPrivateSpace = {
+    val openPrivateSpace = onOpenPrivateSpace ?: {
         authenticatePrivateSpace(context.findActivity() ?: context) { result ->
             when (result) {
                 PrivateSpaceAuth.Granted -> { hiddenUnprotected = false; showHidden = true }
@@ -550,18 +550,10 @@ fun SettingsScreen(
         }
     }
     blocks.add("private_space") {
-        item { ActionSetting("Private Space", "${state.hiddenApps.size} hidden app${if (state.hiddenApps.size == 1) "" else "s"} · unlock with fingerprint, face or PIN", onClick = openPrivateSpace) }
-        if (BuildConfig.PHONE_SPACES) {
-            // PHONE_SPACES (1.31): the phone maker's own private space (vivo's Private space, for example).
-            item {
-                ActionSetting(
-                    "Phone's private space",
-                    state.settings.phoneSpace?.let { "Opens \"${it.label}\" from your gesture and the AI Launcher folder" }
-                        ?: "Open your phone's own private space, such as vivo's, from AI Launcher",
-                    onClick = { showPhoneSpace = true },
-                )
-            }
-        }
+        val hidden = "${state.hiddenApps.size} hidden app${if (state.hiddenApps.size == 1) "" else "s"}"
+        val parts = listOfNotNull(hidden, "clones".takeIf { BuildConfig.APP_CLONES }, "private files".takeIf { BuildConfig.PRIVATE_FILES })
+        val what = if (parts.size == 1) parts[0] else parts.dropLast(1).joinToString(", ") + " and " + parts.last()
+        item { ActionSetting("Private Space", "$what · unlock with fingerprint, face or PIN", onClick = openPrivateSpace) }
     }
     blocks.add("resort") { item { ActionSetting("Re-sort all apps with AI", "Keeps the categories you chose yourself", onClick = viewModel::resortAllApps) } }
     blocks.add("reset_categories") { item { ActionSetting("Reset automatic categories", null, onClick = viewModel::resetCategories) } }
@@ -1005,9 +997,6 @@ fun SettingsScreen(
         )
     }
 
-    if (BuildConfig.PHONE_SPACES && showPhoneSpace) {
-        PhoneSpaceSheet(onDismiss = { showPhoneSpace = false })
-    }
     if (showHidden) {
         AlertDialog(
             onDismissRequest = { showHidden = false },

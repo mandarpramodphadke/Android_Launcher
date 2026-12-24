@@ -43,7 +43,7 @@ internal fun LazyListScope.gestureSettings(
                     .filter { it != GestureAction.SYSTEM_INFO || systemInfoAvailable }
                     .filter { it != GestureAction.QUICK_CONTROLS || BuildConfig.TECH_UI }
                     .filter { it != GestureAction.COMMAND_CENTER || BuildConfig.COMMAND_CENTER }
-                    .filter { it != GestureAction.PHONE_SPACE || BuildConfig.PHONE_SPACES }
+                    .filter { it != GestureAction.PRIVATE_SPACE || BuildConfig.PRIVATE_FILES || BuildConfig.APP_CLONES }
                     .map { it to actionLabel(it, appLabel) },
                 selected = settings.actionFor(gesture),
                 onSelect = { action ->
@@ -74,7 +74,7 @@ private fun actionLabel(action: GestureAction, appLabel: String?) = when (action
     GestureAction.PLANNER -> "To-dos and planner"
     GestureAction.QUICK_CONTROLS -> "Quick controls"
     GestureAction.COMMAND_CENTER -> "Command Center"
-    GestureAction.PHONE_SPACE -> "Phone's private space"
+    GestureAction.PRIVATE_SPACE -> "Private Space"
 }
 
 /** Picks the app a gesture opens. */

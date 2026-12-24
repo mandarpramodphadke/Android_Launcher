@@ -57,7 +57,7 @@ object PersonalSections {
         "onboardingCompleted", "modelSetupSeen", "chatBackground", "hiddenCalendarIds", "reminderCalendarId", "unusedAppThresholdDays",
         "staleFileThresholdDays", "notificationDigestEnabled", "instantSearch", "searchHistory", "searchChats", "searchMemories",
         "searchNotifications", "assistantMemory", "saveRemindersToCalendar", "digestRetentionHours", "digestPaused", "digestBlockedApps",
-        "dashboardRefreshMillis", "batteryHistory", "overheatWarnings", "technicalLogs", "phoneSpace",
+        "dashboardRefreshMillis", "batteryHistory", "overheatWarnings", "technicalLogs",
     )
 
     val ALL: Set<PersonalSection> = PersonalSection.entries.toSet()

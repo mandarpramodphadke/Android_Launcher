@@ -69,8 +69,13 @@ object SettingsCatalog {
         SettingEntry("drawer_tab", SettingsSection.DRAWER, "Drawer opens on", listOf("tab", "a-z", "alphabetical", "smart", "folders", "open on")),
         SettingEntry("suggested_apps", SettingsSection.DRAWER, "Suggested apps", listOf("predictions", "habits", "suggestions")),
         SettingEntry(
-            "private_space", SettingsSection.DRAWER, "Private Space",
-            listOf("hidden apps", "hide apps", "lock", "fingerprint", "phone's private space", "second space", "privacy space", "vivo"),
+            "private_space",
+            SettingsSection.DRAWER,
+            "Private Space",
+            listOf(
+                "hidden apps", "hide apps", "lock", "fingerprint", "clone", "clone apps", "dual apps", "second account",
+                "vault", "private files", "hide photos", "hide videos", "documents", "secure folder",
+            ),
         ),
         SettingEntry("resort", SettingsSection.DRAWER, "Re-sort all apps with AI", listOf("categories", "categorise", "categorize", "sort"), group = "Categories"),
         SettingEntry("reset_categories", SettingsSection.DRAWER, "Reset automatic categories", listOf("categories")),

@@ -14,7 +14,7 @@ WorkManager, Navigation Compose and Coil. No account, no Google Play services, n
 
 ## Contents
 
-1. [What's new in 1.31: open your phone's own private space](#whats-new-in-131-open-your-phones-own-private-space)
+1. [What's new in 1.32: Private Space with clones and private files](#whats-new-in-132-private-space-with-clones-and-private-files)
 1. [What's new in 1.30: the low-power look, faster start-up and an accessibility check](#whats-new-in-130-the-low-power-look-faster-start-up-and-an-accessibility-check)
 1. [What's new in 1.29: the Personalization Studio](#whats-new-in-129-the-personalization-studio)
 1. [What's new in 1.28: the Wallpaper & Lock Screen Studio](#whats-new-in-128-the-wallpaper--lock-screen-studio)
@@ -58,38 +58,58 @@ WorkManager, Navigation Compose and Coil. No account, no Google Play services, n
 
 ---
 
-## What's new in 1.31: open your phone's own private space
+## What's new in 1.32: Private Space with clones and private files
 
-Full version first (flag `PHONE_SPACES`). Some phones have a private or second space of their own,
-such as vivo's Private space, which runs vivo's "Privacy launcher" inside it. That space belongs
-to the phone's software: entering it means switching to another Android user, which only system
-apps may do, and vivo's own launcher opens it with a gesture that other launchers can't use. What
-AI Launcher can do is open a screen that the phone lets other apps open, and the phone then asks
-for its own password. No new permission, and nothing uses the network.
+Full version first (flags `PRIVATE_FILES` and `APP_CLONES`). 1.31's "phone's own private space"
+finder is removed: it couldn't open vivo's Private space on a real phone, so AI Launcher now has
+its own. Private Space opens from the lock in the app drawer, the "AI Launcher" tools folder,
+Settings ▸ App drawer ▸ Private Space, or a gesture (new choice: Private Space). It asks for the
+fingerprint, face or screen lock every time, and it has three tabs.
 
-- **Where:** Settings ▸ App drawer ▸ **Phone's private space** (search "second space", "privacy
-  space" or "vivo"), **Phone space** in the AI Launcher folder, and **Phone's private space** as
-  a gesture (Settings ▸ Gestures: swipe down, double-tap or two-finger swipe).
-- **Found on this phone:** each time it opens, the sheet looks at what the phone offers:
-  - the screens of vivo's private-space apps (`com.vivo.xspace`, `com.vivo.privacylauncher`)
-    that other apps may open;
-  - Settings screens whose names mention a private, privacy or second space.
-
-  Screens that need a permission AI Launcher doesn't have, or that are switched off, are left
-  out. Screens whose names suggest the way in ("enter", "switch", "unlock" and so on) come first
-  and are marked "likely".
-- **Try** opens a screen; if it was the space or its password screen, **Use** keeps it. From then
-  on the gesture and the AI Launcher folder open it straight away. If it stops opening (after a
-  phone update, for example), the launcher says so and shows the sheet again. **Remove** forgets
-  the choice.
-- **Open Security & privacy:** when nothing on the phone can be opened directly, this opens
-  Android's security settings, where vivo lists Private space (one more tap and the password).
-- **Stays on this phone:** the choice names a screen of this phone, so Undo, Reset, saved looks
-  and profile exports leave it out. Your own launcher Private Space (hidden apps behind your
-  fingerprint) is unchanged and separate.
-- **Not possible:** showing the apps inside the phone's space in AI Launcher's drawer, or entering
-  it without the phone's password. Android gives launchers no way to see another user's apps, and
-  only system apps can switch users.
+- **Apps:** the hidden apps, as before. Long-press one to move it out.
+- **Clones:** second copies of apps, each with its own data, so you can sign in with a second
+  account.
+  - **Setting up:** "Set up clone space" makes a separate profile that AI Launcher owns. Android
+    calls it a work profile and shows its own setup screens; nothing leaves the phone.
+  - **Adding a clone:** pick an app. AI Launcher copies the installed app into the clone space and
+    Android asks you to confirm the install (the first time, Android may also ask you to allow
+    AI Launcher to install apps there). Apps that came with the phone are switched on there
+    without a copy.
+  - **Using clones:** tap to open (they carry Android's briefcase badge, and so do their
+    notifications). Long-press for App info or Remove clone. The switch pauses every clone, so
+    they can't run or notify you.
+  - **More:** "Give it its own lock" sets a separate lock for the clone space. "Delete clone
+    space" removes it with every clone and its data; your original apps stay as they are.
+  - **Limits:** Android allows one work profile. If the phone already has one (from an employer,
+    or the phone's own "dual apps"), its apps are listed here to open, but no clone space can be
+    made. An app from the Play Store may ask to be installed from the Play Store inside the clone
+    space, and some apps refuse to run twice.
+- **Files:** photos, videos, audio and documents kept out of the gallery and other apps.
+  - **Adding files:** "Add files" opens Android's file picker. Choose Move (the original is
+    deleted from the phone after it is encrypted) or Copy (it stays where it is). If the picker's
+    app doesn't allow deleting, the message says how many are still on the phone.
+  - **Encryption:** each file is encrypted on the phone with AES-256-GCM in 64 KB pieces, using a
+    key sealed by the phone's key store. The list of names is encrypted too. Private files are in
+    the app's no-backup storage: never in a Google backup or a phone-to-phone transfer.
+  - **Viewing:** photos open with pinch and double-tap zoom, videos and songs play with seeking,
+    PDFs show every page, and text files show their text, all without writing a decrypted copy.
+    Swipe between files.
+  - **Other files:** they open in an app you choose through a link that stops working when
+    Private Space locks.
+  - **Managing:** filter by kind, search, sort (newest, oldest, name, largest), rename, delete,
+    "Save a copy to the phone" or "Move out to the phone". Long-press to select several.
+- **Locking:** Private Space locks when you leave it, press Home, open an app from it or turn the
+  screen off. While it is open, screenshots, screen recording and the recents preview are
+  blocked.
+- **Before you reset the phone or uninstall AI Launcher:** move your private files out first.
+  They exist only on this phone, encrypted with a key that can't be moved.
+- **Permissions (full version only):** `REQUEST_INSTALL_PACKAGES`, so the helper in the clone
+  space can install a copy after you confirm, and AI Launcher's own signature permission that
+  keeps other apps away from that helper. Owning the clone space uses Android's device-admin
+  framework inside that profile only.
+- **Google Play version:** unchanged (hidden apps only). Play restricts installing apps and
+  managing work profiles to particular kinds of apps; see
+  [docs/PLAY_RELEASE.md](docs/PLAY_RELEASE.md).
 
 ---
 
@@ -1645,6 +1665,8 @@ real model:
 | `READ_CONTACTS`, `CALL_PHONE` | `contact_action`, requested on confirmation. Without `CALL_PHONE` the dialer opens instead. |
 | `BIND_NOTIFICATION_LISTENER_SERVICE` (user-granted) | Opt-in notification digest, after a disclosure. Data stays on-device and is purged after 24 h. |
 | `USE_BIOMETRIC` | Private Space unlock |
+| `REQUEST_INSTALL_PACKAGES` (full version only) | Clones: the helper in the clone space installs a copy of an app after you confirm on Android's install screen |
+| `<package>.permission.CLONE_SPACE` (signature, full version only) | Only AI Launcher itself can send requests to its helper in the clone space |
 | `<queries>` `MAIN`+`LAUNCHER`, clock intents, widget providers, `VIEW */*`, WhatsApp, … | Package visibility on Android 11+ without `QUERY_ALL_PACKAGES` |
 
 The optional accessibility service is used **only** for the lock-screen and notification-shade
@@ -1718,34 +1740,6 @@ build/host/llm_host_harness --model /path/to/model.gguf app/build/prompt-fixture
 ---
 
 ## Verification performed
-
-1.31.0 (full version: the phone's own private space):
-
-- `assembleFullRelease` builds a **23.3 MB APK**, version 1.31.0 (34), signed with the same key,
-  16 KB aligned, with **the same 27 permissions as 1.30.0**; the Play APK has its 19. The full
-  version's `<queries>` now names vivo's two private-space packages, so it can read their
-  screens; no permission is needed for that or for opening them. Both versions pass
-  `verify…NoTracking` (225 libraries); the Play version passes `verifyPlayReleasePlayPolicy`.
-  **624 JVM unit tests pass on both versions** (1 JNI host test skipped unless configured; the
-  accessibility tests run in the full version only). Zero Kotlin compiler warnings. Lint has
-  `OldTargetApi` and notices that newer releases exist (one more than 1.30: activity-compose
-  1.13.1); no code notices. The database is unchanged (version 10); no network code was added,
-  and `domain/` still has no Android imports.
-- New tests:
-  - `PhoneSpaceTest` (7): the maker is found by its manufacturer name. Only screens that other
-    apps may open are offered (exported, switched on, no missing permission). The way in comes
-    first, then the space app's other screens, then Settings. Settings screens must mention a
-    space ("private DNS" doesn't count). Unnamed screens get readable names. At most 12 are
-    offered, each once. The choice is stored, unreadable values are dropped, and it stays out of
-    looks and profile exports.
-  - `AccessibilityAuditTest` now also checks the phone-space sheet at 100% and 200% text (10 and
-    5 tappable elements, all named, all at least 48 dp).
-- Screenshots: example screens found on a vivo phone, with Try and Use (Material You dark); a
-  chosen screen with Open now and Remove (Classic light); a phone with nothing to open, offering
-  Security & privacy (Cyber Tech) (`ThemeScreenshotTest`). The class names in the screenshots
-  are made-up examples; what a real phone offers is found on it.
-- Not checked here: which vivo screens open the space. That depends on the phone's software
-  version and can only be tried on the phone.
 
 1.30.0 (full version: the low-power look; both versions: start-up profile and lighter background work):
 

@@ -12,6 +12,7 @@ import coil3.SingletonImageLoader
 import coil3.memory.MemoryCache
 import com.ailauncher.data.automation.RoutineEventSource
 import com.ailauncher.data.backup.LegacyCloudData
+import com.ailauncher.data.clones.CloneProtocol
 import com.ailauncher.data.dayroutine.DayRoutineReminders
 import com.ailauncher.data.lab.LogRepositoryImpl
 import com.ailauncher.data.notifications.NotificationDigestRepositoryImpl
@@ -79,6 +80,9 @@ class AiLauncherApp : Application(), Configuration.Provider, SingletonImageLoade
 
     override fun onCreate() {
         super.onCreate()
+        // APP_CLONES: inside the clone space AI Launcher is only a helper (adds and removes
+        // clones), so none of the launcher's own work starts there.
+        if (BuildConfig.APP_CLONES && CloneProtocol.isHelper(this)) return
         // Debug builds report main-thread disk/network access and leaked resources to Logcat.
         if (BuildConfig.DEBUG) {
             StrictMode.setThreadPolicy(StrictMode.ThreadPolicy.Builder().detectAll().penaltyLog().build())

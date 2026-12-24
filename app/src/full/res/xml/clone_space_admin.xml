@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- APP_CLONES (1.32): AI Launcher as owner of its clone space (a work profile it makes). Only
+     used inside that profile. wipe-data lets "Delete clone space" remove the profile. -->
+<device-admin xmlns:android="http://schemas.android.com/apk/res/android">
+    <uses-policies>
+        <wipe-data />
+    </uses-policies>
+</device-admin>

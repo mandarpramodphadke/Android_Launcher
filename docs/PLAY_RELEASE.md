@@ -63,17 +63,36 @@ Google Play doesn't allow, such as all-files access, stay in the full version.
 | 1.28 | Wallpaper & Lock Screen Studio: a picture from the photo picker, framed by drag, pinch and zoom; brightness, colour, blur, darker corners, tint and textures; lock-screen text drawn into the lock picture; a home and lock preview labelled "Preview only" with guides for the phone's own clock, notifications and shortcuts; the picture's colours as the accent; a readability check; set on home, lock or both after a confirmation, with Restore | `WALLPAPER_STUDIO` | Full only: waiting for a phone test (`SET_WALLPAPER` is in the full manifest only) |
 | 1.29 | Personalization Studio: Appearance, Layout and gestures, Motion, Clocks and battery, and AI behaviour in one hub, each with what is set, links to its editors and Reset; recent changes from any screen with Undo; saved looks (up to 12, chosen sections) with previews, Apply, Update, Rename and Delete, exported or imported as JSON or Markdown through Android's file picker | `PERSONALIZATION_STUDIO` | Full only: waiting for a phone test |
 | 1.30 | Low-power look (off, with battery saver or always): Reduced motion, no haptics, blur, wallpaper motion, gradient, texture, pulsing indicators or ticking seconds while it is on. Both versions: the app's own Baseline Profile (faster start-up), the engine countdown only while visible, drawer rows reused by kind | `LOW_POWER_VISUALS` | Full only: waiting for a phone test (the start-up and scrolling changes are in both versions) |
-| 1.31 | Phone's private space: finds the screens of the phone maker's private-space apps (vivo's `com.vivo.xspace` and `com.vivo.privacylauncher`) and of Settings that other apps may open; Try and Use; opened from a gesture or the AI Launcher folder; Security & privacy otherwise | `PHONE_SPACES` | Full only: waiting for a phone test (the two packages are named in the full manifest's `<queries>`) |
+| 1.31 | (Removed in 1.32.) A finder for the phone maker's own private space | `PHONE_SPACES` (removed) | Never reached Play: it couldn't open vivo's Private space on the owner's phone |
+| 1.32 | Private Space screen with Apps, Clones and Files tabs; clones in a work profile AI Launcher owns ("clone space"), with pause, own lock and delete; private files (photos, videos, audio, documents) encrypted on the phone with viewers for photos, video and audio, PDF and text; FLAG_SECURE while open; a Private Space gesture | `PRIVATE_FILES`, `APP_CLONES` | Full only: waiting for a phone test. `APP_CLONES` can't go to Play as it is (see the policy check below); `PRIVATE_FILES` could, after the phone test |
 
 Policy check for 1.17: no new permission and no new data. Widget styles are stored with each
 widget on the phone (and in exported profiles, as part of the home screen).
 
-Policy check for 1.31: no new permission, no new data and no network use. The full version names
-two vivo system packages in `<queries>` (package visibility for exactly those apps, not
-`QUERY_ALL_PACKAGES`) to list their screens that other apps may open, and opens one only when the
-user taps it; a screen that needs a permission is left out. The choice is stored with the app's
-settings, outside Android's cloud backup. If it graduates, the same `<queries>` entries move to
-the main manifest; they need no declaration form. The Data safety form is unchanged.
+Policy check for 1.32:
+
+- **`PRIVATE_FILES` can graduate after the phone test.** It needs no new permission: files come
+  from Android's file picker, which grants access to the chosen files only. Files are encrypted
+  in the app's no-backup storage and never leave the phone, except when the user opens one in
+  another app they choose or saves it back to a place they pick. The Data safety form gains
+  "Photos and videos" and "Files and docs": stored on the device only, not collected or shared.
+  The provider that serves "Open with" is not exported and grants read access to one file until
+  Private Space locks.
+- **`APP_CLONES` stays full-only.** Two parts conflict with Play policy:
+  - `REQUEST_INSTALL_PACKAGES` is allowed only for apps whose core purpose is installing or
+    updating apps (stores, file managers, browsers). A launcher's clone feature doesn't qualify.
+  - Making and owning a work profile (device-admin, profile owner) is reserved for enterprise
+    device-management apps under the Device Policy rules.
+  - **What would make it allowed:** drop the installer and only switch on system apps in the
+    clone space (`enableSystemApp`), and send the user to the Play Store inside the profile for
+    everything else. Even then, Play would have to accept a launcher as the profile owner, which
+    isn't certain. Until then the feature stays in the full version, and the Play manifest has
+    none of its parts (the clone components and permissions are in `src/full/AndroidManifest.xml`).
+    `verifyPlayReleasePlayPolicy` now also fails if the Play manifest has any work-profile setup
+    action (`PROFILE_PROVISIONING_COMPLETE`, `PROVISIONING_SUCCESSFUL`, `ADMIN_POLICY_COMPLIANCE`,
+    `GET_PROVISIONING_MODE`), besides `REQUEST_INSTALL_PACKAGES`, which it already refused.
+- **No network use** and nothing new in Log Center: it records counts, sizes and error types
+  only, never file names or app names.
 
 Policy check for 1.30: no new permission, no new data and no network use. The low-power look
 reads Android's battery saver state (no permission needed) and changes only how the launcher draws
