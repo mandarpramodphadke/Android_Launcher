@@ -110,6 +110,10 @@ fingerprint, face or screen lock every time, and it has three tabs.
 - **Google Play version:** unchanged (hidden apps only). Play restricts installing apps and
   managing work profiles to particular kinds of apps; see
   [docs/PLAY_RELEASE.md](docs/PLAY_RELEASE.md).
+- **Installing 1.32.0 (full version):** it is signed with a new key, so it can't update the app
+  over 1.31 or earlier. First save your setup with Settings ▸ Privacy & data ▸ User profile ▸
+  Export, then uninstall AI Launcher, install 1.32.0 and import the profile. The AI model has to
+  be downloaded again. Later versions update over 1.32.0 as usual.
 
 ---
 

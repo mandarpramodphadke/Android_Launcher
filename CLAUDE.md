@@ -29,10 +29,15 @@ README.md describes the app; docs/PLAY_RELEASE.md describes the Play version and
 
 ## Signing
 
-- Release builds are signed with the owner's key, `ai-launcher-upload-key.jks`. It signed every APK
-  so far and is also the Play upload key. It is not in the repository and must never be committed.
+- Release builds are signed with the owner's key, `ai-launcher-upload-key-2026.jks` (alias
+  `ai-launcher`), with its password note `README-signing-key.txt`. It was made on 24 December 2026
+  for 1.32.0, after the first key (`ai-launcher-upload-key.jks`, used up to 1.31) was lost, so
+  1.32.0 had to be installed fresh. It is also the Play upload key. It is not in the repository and
+  must never be committed.
 - Ask the owner to upload the key and its password note before building a release APK. An APK
-  signed with any other key will not install over their app.
+  signed with any other key will not install over their app. Check the signer before sending an
+  APK: its certificate SHA-256 must be
+  `e43571bf87264ea400bf12e0a816cd06f9aa4ecc32f8b4f39228b1b425312c10`.
 - Pass the key through git-ignored `local.properties`: `release.store.file`,
   `release.store.password`, `release.key.alias` and `release.key.password`.
 
