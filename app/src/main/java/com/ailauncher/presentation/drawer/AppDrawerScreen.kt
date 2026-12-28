@@ -1,5 +1,6 @@
 package com.ailauncher.presentation.drawer
 
+import android.graphics.Bitmap
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
@@ -103,6 +104,7 @@ import com.ailauncher.domain.model.DrawerLayout
 import com.ailauncher.domain.model.DrawerLook
 import com.ailauncher.domain.model.DrawerStyle
 import com.ailauncher.domain.model.DrawerTab
+import com.ailauncher.domain.model.ProfileApp
 import com.ailauncher.presentation.components.AppGridTile
 import com.ailauncher.presentation.components.AppListRow
 import com.ailauncher.presentation.components.FolderIcon
@@ -134,6 +136,15 @@ class DrawerCallbacks(
     val onSetStyle: (DrawerStyle) -> Unit = {},
     /** DRAWER_STYLES: "More options" in the style menu (the drawer style page). */
     val onCustomizeDrawer: (() -> Unit)? = null,
+    /** WORK_APPS: Personal or Work at the top of the drawer. */
+    val onShowWork: (Boolean) -> Unit = {},
+    /** WORK_APPS: opens a work app (with the tapped icon's bounds, in root coordinates). */
+    val onLaunchWork: (ProfileApp, Rect) -> Unit = { _, _ -> },
+    val onWorkAppInfo: (ProfileApp) -> Unit = {},
+    /** WORK_APPS: the work apps on/off switch; true turns them off. */
+    val onSetWorkPaused: (Boolean) -> Unit = {},
+    /** WORK_APPS: Android's icon for a work app, with the work badge. */
+    val workIcon: suspend (ProfileApp, Int) -> Bitmap? = { _, _ -> null },
 )
 
 /** Searching for the launcher's own planner ("todo", "planner", "tasks") offers it first. */
@@ -192,7 +203,11 @@ internal fun DrawerContent(
                 )
                 val queryText = queryState.text.toString()
                 val searching = queryText.isNotBlank()
-                if (!searching && (!styled || look.showsTabs)) {
+                // WORK_APPS: Personal and Work, while the phone has a work profile.
+                val work = BuildConfig.WORK_APPS && state.work != null
+                val showingWork = work && state.showingWork
+                if (work) WorkProfileTabs(showingWork, callbacks.onShowWork)
+                if (!searching && !showingWork && (!styled || look.showsTabs)) {
                     SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)) {
                         val tabs = listOf(
                             Triple(DrawerTab.ALPHABETICAL, "A–Z", Icons.Rounded.SortByAlpha),
@@ -212,6 +227,7 @@ internal fun DrawerContent(
                 Box(Modifier.weight(1f).then(listModifier)) {
                     when {
                         state.loading -> Unit
+                        showingWork -> WorkAppsContent(effective, textOnly, callbacks)
                         // Results trail the field by a frame; don't flash "no match" while they catch up.
                         searching -> SearchResults(effective, queryText, current = state.query == queryText, textOnly, callbacks)
                         styled && look.style == DrawerStyle.CATEGORY_CARDS -> CategoryCardsContent(effective, callbacks)
@@ -373,7 +389,10 @@ private fun SearchResults(state: DrawerUiState, query: String, current: Boolean,
             add(DrawerShortcut("lab", Icons.Rounded.DeveloperMode, "Android Lab", "Developer Mode: System Explorer, App Inspector, Log Center", lab))
         }
     }
-    if (state.searchResults.isEmpty()) {
+    // WORK_APPS: work apps that match, after the personal ones.
+    val work = state.work
+    val workMatches = if (BuildConfig.WORK_APPS && work != null) state.workResults else emptyList()
+    if (state.searchResults.isEmpty() && workMatches.isEmpty()) {
         if (!current) return
         if (shortcuts.isNotEmpty()) {
             Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) { shortcuts.forEach { ShortcutCard(it) } }
@@ -390,6 +409,10 @@ private fun SearchResults(state: DrawerUiState, query: String, current: Boolean,
             items(state.searchResults, key = { it.componentKey }, contentType = { "app" }) { app ->
                 AppListRow(app = app, onClick = { bounds -> callbacks.onLaunch(app, bounds) }, onLongClick = { callbacks.onLongPress(app) }, showIcon = false)
             }
+            if (workMatches.isNotEmpty()) {
+                item(key = "work-header", contentType = { "header" }) { SectionHeader("Work apps") }
+                items(workMatches, key = { "work-${it.key}" }, contentType = { "work-app" }) { app -> WorkRow(app, work?.paused == true, showIcon = false, callbacks) }
+            }
         }
         return
     }
@@ -400,6 +423,10 @@ private fun SearchResults(state: DrawerUiState, query: String, current: Boolean,
     ) {
         items(shortcuts, key = { it.key }, span = { GridItemSpan(maxLineSpan) }, contentType = { "shortcut" }) { ShortcutCard(it, Modifier.padding(bottom = 8.dp)) }
         items(state.searchResults, key = { it.componentKey }, contentType = { "app" }) { app -> DrawerTile(state, app, callbacks) }
+        if (workMatches.isNotEmpty()) {
+            item(key = "work-header", span = { GridItemSpan(maxLineSpan) }, contentType = { "header" }) { SectionHeader("Work apps") }
+            items(workMatches, key = { "work-${it.key}" }, contentType = { "work-app" }) { app -> WorkTile(state, app, work?.paused == true, callbacks) }
+        }
     }
 }
 
@@ -473,7 +500,7 @@ internal fun DrawerTile(state: DrawerUiState, app: AppInfo, callbacks: DrawerCal
     )
 }
 
-private val COMPACT_ICON = 44.dp
+internal val COMPACT_ICON = 44.dp
 
 /** DRAWER_STYLES: every app in the chosen order (most used, recently used or newest), no letters. */
 @Composable

@@ -29,6 +29,9 @@ import com.ailauncher.domain.model.ThemeMode
 import com.ailauncher.domain.model.WallpaperSupport
 import com.ailauncher.presentation.command.CommandCenterInfo
 import com.ailauncher.presentation.command.CommandCenterPanel
+import com.ailauncher.presentation.drawer.DrawerCallbacks
+import com.ailauncher.presentation.drawer.DrawerContent
+import com.ailauncher.presentation.drawer.DrawerUiState
 import com.ailauncher.presentation.personalization.PersonalizationActions
 import com.ailauncher.presentation.privatespace.PrivateSpaceContent
 import com.ailauncher.presentation.privatespace.PrivateTab
@@ -98,6 +101,24 @@ class AccessibilityAuditTest {
         if (BuildConfig.APP_CLONES) {
             audit("Private Space clone setup", 1f) {
                 PrivateSpaceContent(PrivateSpaceFixture.state(clones = PrivateSpaceFixture.noCloneSpace), unprotected = true, actions = PrivateSpaceFixture.actions, onBack = {}, onLock = {}, initialTab = PrivateTab.CLONES)
+            }
+        }
+    }
+
+    @Test
+    fun workApps() {
+        assumeTrue(BuildConfig.WORK_APPS)
+        val callbacks = DrawerCallbacks(workIcon = { app, size -> PrivateSpaceFixture.workIcon(app, size) })
+        listOf(false, true).forEach { paused ->
+            listOf(1f, 2f).forEach { scale ->
+                audit("Drawer Work side${if (paused) ", off" else ""} at ${(scale * 100).toInt()}%", scale) {
+                    DrawerContent(
+                        state = DrawerUiState(loading = false, columns = 4, work = PrivateSpaceFixture.work(paused), showingWork = true),
+                        queryState = rememberTextFieldState(),
+                        minimal = false,
+                        callbacks = callbacks,
+                    )
+                }
             }
         }
     }

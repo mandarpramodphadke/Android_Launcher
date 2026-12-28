@@ -62,8 +62,8 @@ android {
         applicationId = "com.ailauncher"
         minSdk = libs.versions.minSdk.get().toInt()
         targetSdk = libs.versions.targetSdk.get().toInt()
-        versionCode = 35
-        versionName = "1.32.0"
+        versionCode = 36
+        versionName = "1.33.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables.useSupportLibrary = true
@@ -171,6 +171,8 @@ android {
     // 1.32: PRIVATE_FILES (photos, videos and documents moved or copied into Private Space,
     // encrypted with a key from the phone's key store, viewed inside the launcher) and APP_CLONES
     // (second copies of apps in a work profile that AI Launcher makes and owns, the "clone space").
+    // 1.33: WORK_APPS (a Personal / Work switch in the app drawer for a work profile, such as one
+    // from Company Portal: work apps with their badge, search, and the work apps on/off switch).
     flavorDimensions += "distribution"
     productFlavors {
         create("full") {
@@ -225,6 +227,7 @@ android {
             buildConfigField("boolean", "LOW_POWER_VISUALS", "true")
             buildConfigField("boolean", "PRIVATE_FILES", "true")
             buildConfigField("boolean", "APP_CLONES", "true")
+            buildConfigField("boolean", "WORK_APPS", "true")
         }
         create("play") {
             dimension = "distribution"
@@ -280,6 +283,7 @@ android {
             buildConfigField("boolean", "LOW_POWER_VISUALS", "false")
             buildConfigField("boolean", "PRIVATE_FILES", "false")
             buildConfigField("boolean", "APP_CLONES", "false")
+            buildConfigField("boolean", "WORK_APPS", "false")
         }
     }
 

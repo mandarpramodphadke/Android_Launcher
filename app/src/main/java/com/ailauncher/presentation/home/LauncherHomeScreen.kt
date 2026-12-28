@@ -120,6 +120,7 @@ import com.ailauncher.presentation.components.SpecialAccess
 import com.ailauncher.presentation.components.SystemBarIcons
 import com.ailauncher.presentation.components.findActivity
 import com.ailauncher.presentation.components.rememberLaunchRequestFactory
+import com.ailauncher.presentation.components.rememberLaunchTargetFactory
 import com.ailauncher.presentation.drawer.AppDrawerViewModel
 import com.ailauncher.presentation.drawer.DrawerCallbacks
 import com.ailauncher.presentation.drawer.DrawerContent
@@ -268,6 +269,7 @@ fun LauncherHomeScreen(
     }
     val snackbar = remember { SnackbarHostState() }
     val launchFactory = rememberLaunchRequestFactory()
+    val launchTarget = rememberLaunchTargetFactory()
 
     var sheetApp by remember { mutableStateOf<AppSheetTarget?>(null) }
     var folderMenu by remember { mutableStateOf<FolderMenuTarget?>(null) }
@@ -771,6 +773,14 @@ fun LauncherHomeScreen(
         onOpenAndroidLab = onOpenAndroidLab,
         onSetStyle = drawerViewModel::setStyle,
         onCustomizeDrawer = onOpenDrawerStyle,
+        onShowWork = drawerViewModel::showWork,
+        onLaunchWork = { app, bounds ->
+            val target = launchTarget(bounds)
+            drawerViewModel.launchWork(app, target.sourceBounds, target.options)
+        },
+        onWorkAppInfo = drawerViewModel::workAppInfo,
+        onSetWorkPaused = drawerViewModel::setWorkPaused,
+        workIcon = drawerViewModel::workIcon,
     )
 
     CompositionLocalProvider(LocalFolderOrigin provides if (folderPopups) folderOrigin else null) {

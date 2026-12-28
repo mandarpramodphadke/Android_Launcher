@@ -51,7 +51,8 @@ enum class PauseResult { DONE, NEEDS_UNLOCK, NOT_HOME_APP, FAILED }
 /**
  * APP_CLONES (1.32), the main profile's side: finds the clone space (and any other profile on
  * the phone), lists and opens its apps, pauses it, and builds the requests for its helper
- * (see [CloneProtocol]). Logs counts and outcomes only, never app names.
+ * (see [CloneProtocol]). WORK_APPS (1.33) uses the same reading, opening and pausing for the app
+ * drawer's Work section. Logs counts and outcomes only, never app names.
  */
 @Singleton
 class CloneSpaceRepository @Inject constructor(
@@ -147,6 +148,7 @@ class CloneSpaceRepository @Inject constructor(
             return when (type) {
                 UserManager.USER_TYPE_PROFILE_MANAGED -> ProfileKind.WORK
                 UserManager.USER_TYPE_PROFILE_CLONE -> ProfileKind.CLONE
+                UserManager.USER_TYPE_PROFILE_PRIVATE -> ProfileKind.PRIVATE
                 else -> ProfileKind.OTHER
             }
         }

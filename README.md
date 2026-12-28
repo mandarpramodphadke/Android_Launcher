@@ -14,6 +14,7 @@ WorkManager, Navigation Compose and Coil. No account, no Google Play services, n
 
 ## Contents
 
+1. [What's new in 1.33: work apps in the app drawer](#whats-new-in-133-work-apps-in-the-app-drawer)
 1. [What's new in 1.32: Private Space with clones and private files](#whats-new-in-132-private-space-with-clones-and-private-files)
 1. [What's new in 1.30: the low-power look, faster start-up and an accessibility check](#whats-new-in-130-the-low-power-look-faster-start-up-and-an-accessibility-check)
 1. [What's new in 1.29: the Personalization Studio](#whats-new-in-129-the-personalization-studio)
@@ -55,6 +56,32 @@ WorkManager, Navigation Compose and Coil. No account, no Google Play services, n
 8. [Verification performed](#verification-performed)
 9. [Known limitations](#known-limitations)
 10. [Deliverables map](#deliverables-map)
+
+---
+
+## What's new in 1.33: work apps in the app drawer
+
+Full version first (flag `WORK_APPS`). A work profile set up by Company Portal (Microsoft Intune) or
+another employer app keeps its apps (Outlook, Teams, Word…) apart from your own, so they didn't
+show in AI Launcher's drawer. Now they do.
+
+- **Personal and Work:** while the phone has a work profile, the top of the app drawer shows
+  Personal and Work. Personal is the drawer as before. Work lists the work apps A to Z, with
+  Android's briefcase badge, in the drawer's look (grid, list or text only).
+- **Opening:** tap a work app to open it. Long-press for App info.
+- **Searching:** the search field finds work apps too. On Personal they show under "Work apps"
+  after your own apps.
+- **Work apps on/off:** the switch at the top of Work turns work apps off (Android's "Pause work
+  apps": they can't run or send notifications) and on again. While they are off, the icons are
+  dimmed and "Turn on work apps" turns them back on. Android may ask for the work profile's lock
+  first. Turning them on or off needs AI Launcher to be your home app.
+- **New work apps:** apps that Company Portal installs later appear by themselves. Until it has
+  installed any, Work says so.
+- **Not shown under Work:** AI Launcher's own clone space (it stays in Private Space ▸ Clones),
+  the phone's own app clones, and Android 15's private space.
+- **Permissions:** none. Android lets the home app list and open work apps.
+- **Google Play version:** unchanged for now; see [docs/PLAY_RELEASE.md](docs/PLAY_RELEASE.md).
+- **Installing 1.33.0 (full version):** it updates over 1.32.0 (same key).
 
 ---
 

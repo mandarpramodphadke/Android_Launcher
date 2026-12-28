@@ -4,7 +4,11 @@ import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.clearText
 import androidx.compose.runtime.snapshotFlow
 import androidx.lifecycle.viewModelScope
+import android.graphics.Bitmap
+import android.os.Bundle
 import com.ailauncher.BuildConfig
+import com.ailauncher.data.clones.CloneSpaceRepository
+import com.ailauncher.data.clones.PauseResult
 import com.ailauncher.data.packages.AppLauncher
 import com.ailauncher.data.search.ContextSignalsReader
 import com.ailauncher.data.usage.AudioRouteDetector
@@ -20,6 +24,9 @@ import com.ailauncher.domain.model.DrawerSort
 import com.ailauncher.domain.model.DrawerStyle
 import com.ailauncher.domain.model.DrawerTab
 import com.ailauncher.domain.model.ModelFileState
+import com.ailauncher.domain.model.ProfileApp
+import com.ailauncher.domain.model.WorkAppRules
+import com.ailauncher.domain.model.WorkApps
 import com.ailauncher.domain.repository.AppRepository
 import com.ailauncher.domain.repository.AppUsageRepository
 import com.ailauncher.domain.repository.CategorizationScheduler
@@ -44,6 +51,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapLatest
@@ -90,6 +98,12 @@ data class DrawerUiState(
     val newApps: List<AppInfo> = emptyList(),
     /** DRAWER_STYLES (Smart): every app in name order. */
     val allByName: List<AppInfo> = emptyList(),
+    /** WORK_APPS: the work profile's apps; null when the phone has no work profile. */
+    val work: WorkApps? = null,
+    /** WORK_APPS: the Work side of the drawer is showing (only while there is a work profile). */
+    val showingWork: Boolean = false,
+    /** WORK_APPS: work apps that match the search. */
+    val workResults: List<ProfileApp> = emptyList(),
 ) {
     fun appsOf(folder: CustomFolder): List<AppInfo> = folder.packageNames.flatMap { appsByPackage[it].orEmpty() }
 }
@@ -110,6 +124,7 @@ class AppDrawerViewModel @Inject constructor(
     private val contextSignals: ContextSignalsReader,
     notifications: NotificationDigestRepository,
     modelRepository: ModelRepository,
+    private val profiles: CloneSpaceRepository,
 ) : LauncherAppsViewModel(appRepository, appLauncher, dockRepository, homeLayout, folderRepository, shortcutRepository) {
 
     /** Search text, edited synchronously by the field (see LauncherTextField). */
@@ -147,6 +162,20 @@ class AppDrawerViewModel @Inject constructor(
         val modelReady: Boolean,
     )
 
+    /** WORK_APPS: the work profile, and whether the Work side is chosen. */
+    private val showWork = MutableStateFlow(false)
+    private val work: Flow<Pair<WorkApps?, Boolean>> =
+        if (BuildConfig.WORK_APPS) {
+            combine(profiles.info.map { WorkAppRules.of(it, BuildConfig.APPLICATION_ID) }.distinctUntilChanged(), showWork) { section, chosen -> section to (chosen && section != null) }
+        } else {
+            flowOf(null to false)
+        }
+
+    init {
+        // Reads the profiles once and follows changes (a work profile added, removed, paused or resumed).
+        if (BuildConfig.WORK_APPS) profiles.refresh()
+    }
+
     private val extras: Flow<Extras> = combine(
         folderRepository.folders,
         suggestions,
@@ -160,7 +189,8 @@ class AppDrawerViewModel @Inject constructor(
         settingsRepository.launcherSettings,
         query,
         extras,
-    ) { apps, settings, q, extras ->
+        work,
+    ) { apps, settings, q, extras, (workApps, showingWork) ->
         val visible = apps.filter { !it.isHidden }
         val collator = Collator.getInstance(Locale.getDefault()).apply { strength = Collator.PRIMARY }
         val sorted = visible.sortedWith { a, b -> collator.compare(a.label, b.label) }
@@ -198,11 +228,16 @@ class AppDrawerViewModel @Inject constructor(
             suggestionReason = extras.suggestions.first,
             hiddenApps = apps.filter { it.isHidden }.sortedWith { a, b -> collator.compare(a.label, b.label) },
             badges = if (settings.notificationDigestEnabled && settings.notificationBadges) extras.badges else emptyMap(),
+            work = workApps,
+            showingWork = showingWork,
+            workResults = WorkAppRules.search(q, workApps),
         )
     }.flowOn(Dispatchers.Default).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), DrawerUiState())
 
     fun onDrawerOpened() {
         suggestionRefresh.value++
+        // WORK_APPS: a fresh read, in case Android's profile broadcasts were missed.
+        if (BuildConfig.WORK_APPS) profiles.refresh()
     }
 
     fun clearQuery() = queryState.clearText()
@@ -227,6 +262,33 @@ class AppDrawerViewModel @Inject constructor(
     fun organizeWithAi(force: Boolean = false) {
         categorizationScheduler.schedule(force)
     }
+
+    // ------------------------------------------------------------------------------ WORK_APPS
+
+    /** Shows the Work side of the drawer ([work]) or the personal apps. */
+    fun showWork(work: Boolean) {
+        showWork.value = work
+    }
+
+    fun launchWork(app: ProfileApp, sourceBounds: android.graphics.Rect?, options: Bundle?) {
+        // A paused work profile: Android itself asks whether to turn work apps on.
+        if (!profiles.launch(app, sourceBounds, options)) message("${app.label} could not be opened")
+    }
+
+    fun workAppInfo(app: ProfileApp) = profiles.openAppInfo(app)
+
+    /** The work apps on/off switch (Android's "Pause work apps"). */
+    fun setWorkPaused(paused: Boolean) {
+        val serial = uiState.value.work?.serial ?: return
+        when (profiles.setPaused(serial, paused)) {
+            PauseResult.DONE -> message(if (paused) "Work apps are off: they won't run or send notifications." else "Work apps are on.")
+            PauseResult.NEEDS_UNLOCK -> Unit // Android asks for the work profile's lock first.
+            PauseResult.NOT_HOME_APP -> message("Make AI Launcher your home app to turn work apps on or off.")
+            PauseResult.FAILED -> message("Android didn't allow that right now. Try the Work apps tile in Quick Settings.")
+        }
+    }
+
+    suspend fun workIcon(app: ProfileApp, sizePx: Int): Bitmap? = profiles.icon(app, sizePx)
 
     fun unhide(app: AppInfo) {
         viewModelScope.launch { appRepository.setHidden(app.componentKey, false) }

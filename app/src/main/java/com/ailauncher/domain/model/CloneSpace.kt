@@ -9,6 +9,8 @@ enum class ProfileKind(val title: String) {
     WORK("Work profile"),
     /** Android's own app-clone profile (some phones make one for their "dual apps"). */
     CLONE("Phone's app clones"),
+    /** Android 15's private space (its apps stay out of the Work section). */
+    PRIVATE("Private space"),
     OTHER("Other profile"),
 }
 

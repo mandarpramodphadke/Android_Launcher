@@ -29,10 +29,28 @@ import kotlin.math.roundToInt
  */
 @Composable
 fun rememberLaunchRequestFactory(): (AppInfo, Rect) -> LaunchRequest {
+    val target = rememberLaunchTargetFactory()
+    return remember(target) {
+        { app, bounds ->
+            val (screenBounds, options) = target(bounds)
+            LaunchRequest(app, screenBounds, options)
+        }
+    }
+}
+
+/** Where a launch starts on screen (null when the icon's bounds are unknown) and its ActivityOptions. */
+data class LaunchTarget(val sourceBounds: android.graphics.Rect?, val options: android.os.Bundle?)
+
+/**
+ * The same as [rememberLaunchRequestFactory] for apps that aren't an [AppInfo] (WORK_APPS: an
+ * app in the work profile): the screen bounds and the launch animation for a tapped icon.
+ */
+@Composable
+fun rememberLaunchTargetFactory(): (Rect) -> LaunchTarget {
     val view = LocalView.current
     val style = if (BuildConfig.MOTION_ENGINE) LauncherTheme.tokens.motion.launch else LaunchStyle.FROM_ICON
     return remember(view, style) {
-        { app, bounds ->
+        { bounds ->
             val left = bounds.left.roundToInt()
             val top = bounds.top.roundToInt()
             val width = bounds.width.roundToInt().coerceAtLeast(1)
@@ -46,7 +64,7 @@ fun rememberLaunchRequestFactory(): (AppInfo, Rect) -> LaunchRequest {
                     else -> ActivityOptions.makeScaleUpAnimation(view, left, top, width, height)
                 }
             }?.let { make -> runCatching { make(view.context) }.getOrNull()?.toBundle() }
-            LaunchRequest(app, if (iconKnown) screenBounds else null, options)
+            LaunchTarget(if (iconKnown) screenBounds else null, options)
         }
     }
 }

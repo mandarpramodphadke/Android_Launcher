@@ -169,6 +169,9 @@ import com.ailauncher.domain.model.WidgetPadding
 import com.ailauncher.domain.model.WidgetShape
 import com.ailauncher.domain.model.WidgetStyle
 import com.ailauncher.domain.model.WidgetTextSize
+import com.ailauncher.domain.model.WorkAppRules
+import com.ailauncher.domain.model.WorkApps
+import com.ailauncher.domain.search.FuzzyMatcher
 import com.ailauncher.domain.search.QuickAnswers
 import com.ailauncher.domain.search.SettingsShortcuts
 import com.ailauncher.domain.system.ModelAdvice
@@ -875,6 +878,33 @@ class ThemeScreenshotTest {
                     LargeText { SettingsSections(settings(AppTheme.CLASSIC, ThemeMode.LIGHT), query = "low power") }
                 })
             }
+            // 1.33 (full version): Personal and Work in the app drawer, for a work profile.
+            if (BuildConfig.WORK_APPS) {
+                add(Shot("drawer-work-material-you-dark") {
+                    Drawer(settings(AppTheme.MATERIAL_YOU, ThemeMode.DARK), DrawerTab.ALPHABETICAL, DrawerLayout.GRID, work = PrivateSpaceFixture.work(), showingWork = true)
+                })
+                add(Shot("drawer-work-paused-classic-light") {
+                    Drawer(settings(AppTheme.CLASSIC, ThemeMode.LIGHT), DrawerTab.ALPHABETICAL, DrawerLayout.GRID, work = PrivateSpaceFixture.work(paused = true), showingWork = true)
+                })
+                add(Shot("drawer-work-empty-studio-light") {
+                    Drawer(settings(AppTheme.STUDIO, ThemeMode.LIGHT), DrawerTab.ALPHABETICAL, DrawerLayout.GRID, work = PrivateSpaceFixture.work(apps = emptyList()), showingWork = true)
+                })
+                add(Shot("drawer-work-list-amoled") {
+                    Drawer(settings(AppTheme.AMOLED), DrawerTab.ALPHABETICAL, DrawerLayout.LIST, work = PrivateSpaceFixture.work(), showingWork = true)
+                })
+                add(Shot("drawer-personal-with-work-tabs-colorful-dark") {
+                    Drawer(settings(AppTheme.COLORFUL, ThemeMode.DARK), DrawerTab.ALPHABETICAL, DrawerLayout.GRID, work = PrivateSpaceFixture.work())
+                })
+                add(Shot("drawer-search-work-match-cyber-tech") {
+                    Drawer(settings(AppTheme.CYBER_TECH), DrawerTab.ALPHABETICAL, DrawerLayout.GRID, work = PrivateSpaceFixture.work(), query = "o")
+                })
+                add(Shot("drawer-work-minimal-mono-light") {
+                    Drawer(settings(AppTheme.MONOCHROME, ThemeMode.LIGHT).copy(minimalMode = true), DrawerTab.ALPHABETICAL, DrawerLayout.GRID, work = PrivateSpaceFixture.work(), showingWork = true)
+                })
+                add(Shot("drawer-work-text-200-classic-light") {
+                    LargeText { Drawer(settings(AppTheme.CLASSIC, ThemeMode.LIGHT), DrawerTab.ALPHABETICAL, DrawerLayout.GRID, work = PrivateSpaceFixture.work(), showingWork = true) }
+                })
+            }
             // 1.32 (full version): Private Space with hidden apps, clones and private files.
             if (BuildConfig.PRIVATE_FILES || BuildConfig.APP_CLONES) {
                 add(Shot("private-space-apps-material-you-dark") {
@@ -1254,14 +1284,31 @@ class ThemeScreenshotTest {
     }
 
     @Composable
-    private fun Drawer(settings: LauncherSettings, tab: DrawerTab, layout: DrawerLayout, folders: List<CustomFolder> = listOf(WorkFolder, TravelFolder)) {
+    private fun Drawer(
+        settings: LauncherSettings,
+        tab: DrawerTab,
+        layout: DrawerLayout,
+        folders: List<CustomFolder> = listOf(WorkFolder, TravelFolder),
+        /** WORK_APPS: the phone's work profile, the Work side showing, and a search. */
+        work: WorkApps? = null,
+        showingWork: Boolean = false,
+        query: String = "",
+    ) {
         AiLauncherTheme(settings) {
             Box(Modifier.fillMaxSize().background(DarkWallpaper)) {
+                val base = drawerState(tab, if (settings.minimalMode) DrawerLayout.LIST else layout, folders)
+                val searching = query.isNotBlank()
                 DrawerContent(
-                    state = drawerState(tab, if (settings.minimalMode) DrawerLayout.LIST else layout, folders),
-                    queryState = rememberTextFieldState(),
+                    state = base.copy(
+                        work = work,
+                        showingWork = showingWork && work != null,
+                        query = query,
+                        searchResults = if (searching) FuzzyMatcher.rank(query, Apps) { listOf(it.label) }.map { it.first } else emptyList(),
+                        workResults = WorkAppRules.search(query, work),
+                    ),
+                    queryState = rememberTextFieldState(query),
                     minimal = settings.minimalMode,
-                    callbacks = DrawerCallbacks(),
+                    callbacks = DrawerCallbacks(workIcon = { app, size -> PrivateSpaceFixture.workIcon(app, size) }),
                 )
             }
         }

@@ -12,6 +12,7 @@ import com.ailauncher.domain.model.CloneSpaceInfo
 import com.ailauncher.domain.model.OtherProfile
 import com.ailauncher.domain.model.ProfileApp
 import com.ailauncher.domain.model.ProfileKind
+import com.ailauncher.domain.model.WorkAppRules
 import com.ailauncher.domain.vault.PrivateFile
 import com.ailauncher.domain.vault.PrivateFilesState
 import com.ailauncher.domain.vault.PrivateImportProgress
@@ -123,4 +124,44 @@ object PrivateSpaceFixture {
     }
 
     val actions = PrivateSpaceActions(thumbnail = { file -> picture(file.id.takeLast(2).toInt(16)) })
+
+    // ------------------------------------------------------------- WORK_APPS (1.33): the drawer's Work side
+
+    private val workColours = mapOf(
+        "Outlook" to 0xFF0F6CBD.toInt(),
+        "Teams" to 0xFF5B5FC7.toInt(),
+        "Word" to 0xFF185ABD.toInt(),
+        "Excel" to 0xFF107C41.toInt(),
+        "PowerPoint" to 0xFFC43E1C.toInt(),
+        "OneDrive" to 0xFF0364B8.toInt(),
+        "Company Portal" to 0xFF2B88D8.toInt(),
+        "Authenticator" to 0xFF3A3A3A.toInt(),
+        "Edge" to 0xFF0C8484.toInt(),
+    )
+
+    /** A phone with a work profile from Company Portal, its apps A to Z as [WorkAppRules] sorts them. */
+    fun work(paused: Boolean = false, apps: List<String> = workColours.keys.toList()) = WorkAppRules.of(
+        CloneSpaceInfo(others = listOf(OtherProfile(10, ProfileKind.WORK, paused, apps.map { clone(it, 10) })), checked = true),
+        "com.ailauncher",
+    )!!
+
+    /** A stand-in work icon: a coloured rounded square with the app's letter and a briefcase badge. */
+    fun workIcon(app: ProfileApp, size: Int): Bitmap {
+        val bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bitmap)
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+        val s = size.toFloat()
+        paint.color = workColours[app.label] ?: 0xFF555555.toInt()
+        canvas.drawRoundRect(0f, 0f, s * 0.92f, s * 0.92f, s * 0.24f, s * 0.24f, paint)
+        paint.color = 0xFFFFFFFF.toInt()
+        paint.textSize = s * 0.42f
+        paint.textAlign = Paint.Align.CENTER
+        canvas.drawText(app.label.take(1), s * 0.46f, s * 0.6f, paint)
+        // The work badge, bottom right, as Android draws it.
+        paint.color = 0xFFF2994A.toInt()
+        canvas.drawCircle(s * 0.8f, s * 0.8f, s * 0.2f, paint)
+        paint.color = 0xFFFFFFFF.toInt()
+        canvas.drawRoundRect(s * 0.7f, s * 0.75f, s * 0.9f, s * 0.89f, s * 0.03f, s * 0.03f, paint)
+        return bitmap
+    }
 }

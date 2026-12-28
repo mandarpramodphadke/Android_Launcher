@@ -66,6 +66,7 @@ import com.ailauncher.domain.model.CloneRules
 import com.ailauncher.domain.model.CloneSpaceInfo
 import com.ailauncher.domain.model.OtherProfile
 import com.ailauncher.domain.model.ProfileApp
+import com.ailauncher.domain.model.WorkAppRules
 import com.ailauncher.presentation.components.AppIcon
 import com.ailauncher.presentation.components.AppListItem
 
@@ -196,6 +197,14 @@ private fun ProfileCard(profile: OtherProfile, actions: PrivateSpaceActions) {
                     checked = !profile.paused,
                     onCheckedChange = { on -> actions.onPause(profile, !on) },
                     modifier = Modifier.semantics { contentDescription = "${profile.kind.title} on" },
+                )
+            }
+            if (BuildConfig.WORK_APPS && WorkAppRules.isWork(profile)) {
+                Text(
+                    "These apps are also in the app drawer, under Work.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = 4.dp),
                 )
             }
             if (apps.isNotEmpty()) {
