@@ -340,9 +340,10 @@ class ProfileRepositoryImpl @Inject constructor(
         }
         val userHere = if (replace) emptySet() else db.appDao().allCategories().filter { it.source == CategorySource.USER.name }.map { it.packageName }.toSet()
         val categories = o.categories.filter { ProfileValidator.validPackage(it.packageName) && it.packageName !in userHere }.mapNotNull { r ->
-            val category = com.ailauncher.domain.model.AppCategory.fromName(r.category) ?: return@mapNotNull null
+            // DETAILED_CATEGORIES: a detailed name (1.35) or one of the 13 broad ones, stored as it came.
+            val category = com.ailauncher.domain.model.CategoryNames.stored(r.category) ?: return@mapNotNull null
             val source = CategorySource.entries.firstOrNull { it.name == r.source } ?: CategorySource.AI
-            AppCategoryEntity(r.packageName, category.name, source.name, now)
+            AppCategoryEntity(r.packageName, category, source.name, now)
         }
         db.appDao().upsertCategories(categories)
         val aliasesHere = if (replace) emptyList() else db.appDao().allAliases().map { AliasRecord(it.displayAlias, it.componentKey) }

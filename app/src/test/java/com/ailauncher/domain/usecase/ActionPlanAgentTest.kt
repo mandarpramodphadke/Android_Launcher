@@ -10,6 +10,8 @@ import com.ailauncher.domain.model.AppInfo
 import com.ailauncher.domain.model.AppSyncResult
 import com.ailauncher.domain.model.AssistantFeatures
 import com.ailauncher.domain.model.CategorySource
+import com.ailauncher.domain.model.DeclaredCategory
+import com.ailauncher.domain.model.DetailedCategory
 import com.ailauncher.domain.model.InferenceMode
 import com.ailauncher.domain.model.LauncherSettings
 import com.ailauncher.domain.model.ToolStatus
@@ -66,6 +68,8 @@ class ActionPlanAgentTest {
         override suspend fun removeAlias(alias: String) = Unit
         override suspend fun ensureDefaultDock() = Unit
         override fun systemCategoryOf(packageName: String): AppCategory? = null
+        override suspend fun setDetailedCategories(categories: Map<String, DetailedCategory>, source: CategorySource) = Unit
+        override fun declaredCategoryOf(packageName: String): DeclaredCategory? = null
     }
 
     private val chat = InMemoryChat()

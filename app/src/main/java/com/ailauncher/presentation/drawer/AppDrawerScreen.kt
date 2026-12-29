@@ -112,6 +112,7 @@ import com.ailauncher.presentation.components.IconBounds
 import com.ailauncher.presentation.components.LauncherTextField
 import com.ailauncher.presentation.components.LocalFolderOrigin
 import com.ailauncher.presentation.components.LocalLabelWeight
+import com.ailauncher.presentation.components.categoryName
 import com.ailauncher.presentation.components.trackBounds
 import com.ailauncher.presentation.theme.LocalLauncherStyle
 import com.ailauncher.presentation.theme.motionFadeIn
@@ -524,7 +525,7 @@ private fun SortedContent(state: DrawerUiState, minimal: Boolean, large: Boolean
                     app = app,
                     onClick = { bounds -> callbacks.onLaunch(app, bounds) },
                     onLongClick = { callbacks.onLongPress(app) },
-                    supportingText = app.category?.displayName.takeUnless { minimal },
+                    supportingText = app.categoryName.takeUnless { minimal },
                     showIcon = !minimal,
                     badgeCount = state.badges[app.packageName] ?: 0,
                     large = large,
@@ -549,7 +550,7 @@ private fun AlphabeticalList(state: DrawerUiState, minimal: Boolean, listState: 
                     app = app,
                     onClick = { bounds -> callbacks.onLaunch(app, bounds) },
                     onLongClick = { callbacks.onLongPress(app) },
-                    supportingText = app.category?.displayName.takeUnless { minimal },
+                    supportingText = app.categoryName.takeUnless { minimal },
                     showIcon = !minimal,
                     badgeCount = state.badges[app.packageName] ?: 0,
                     large = large,
@@ -712,10 +713,10 @@ private fun CategoryContent(
     ) {
         item(key = "banner") { CategorizationBanner(state, onOrganize) }
         state.categories.forEach { section ->
-            val title = section.category?.displayName ?: "Not sorted yet"
+            val title = section.title
             // Colorful and Neon colour-code categories; other themes use the regular text colour.
             val accent = style.categoryColor(section.category)
-            item(key = "cat-$title") {
+            item(key = "cat-${section.key}") {
                 if (minimal) {
                     Column {
                         CategoryHeader(title, section.apps.size, accent ?: MaterialTheme.colorScheme.primary, Modifier.padding(top = 12.dp))

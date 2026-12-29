@@ -12,6 +12,10 @@ import java.util.Locale
  * 1:30 in my routine", "remove study from my weekend routine", "mark gym done in my routine",
  * "what's my routine tomorrow?". Only messages that say "routine" (and not Smart Routines, which
  * are automations) are taken; anything else, or a routine request it can't read, goes on as before.
+ *
+ * 1.35: "organize my routine", "update my routine if anything is missing", "fix the overlaps in
+ * my routine", "organize my routine from 6:30 am to 10:30 pm"; and the answers that follow it
+ * ([reply]): the day's times when they were asked for, or "apply it" after the preview.
  */
 class RoutineCommandParser(private val today: () -> LocalDate = { LocalDate.now() }) {
 
@@ -22,6 +26,9 @@ class RoutineCommandParser(private val today: () -> LocalDate = { LocalDate.now(
         val days = RoutineDays.parse(selector(text), today())
         val core = strip(text)
         if (core.isEmpty() || SHOW.matches(core)) return listOf(ToolCommand.ManageRoutine(RoutineAction.SHOW, days))
+        if (APPLY.matches(core)) return listOf(ToolCommand.ManageRoutine(RoutineAction.APPLY_ORGANIZE, days))
+        if (UNDO.matches(core)) return listOf(ToolCommand.ManageRoutine(RoutineAction.UNDO_ORGANIZE, days))
+        organize(core, days)?.let { return listOf(it) }
         DONE.matchEntire(core)?.let { m ->
             val title = stepName(m.groupValues[1]) ?: return null
             return listOf(ToolCommand.ManageRoutine(RoutineAction.MARK_DONE, days, title = title))
@@ -62,6 +69,80 @@ class RoutineCommandParser(private val today: () -> LocalDate = { LocalDate.now(
             return addStep(rest, days)?.let(::listOf)
         }
         return null
+    }
+
+    /**
+     * The answer to the routine's last question: with [askedForTimes], the day's start and end
+     * ("6 am to 11 pm", "I wake up at 6:30 and sleep at 11") for [pending]; after a preview, "apply
+     * it" or "yes, save". Null for anything else, which is read as a new request.
+     */
+    fun reply(input: String, pending: ToolCommand.ManageRoutine, askedForTimes: Boolean): ToolCommand.ManageRoutine? {
+        val text = input.trim().trimEnd('?', '!', '.').trim()
+        if (askedForTimes) {
+            val (wake, bed) = dayWindow(text) ?: return null
+            return pending.copy(action = RoutineAction.ORGANIZE, wakeMinutes = wake, bedMinutes = bed)
+        }
+        return if (APPLY_REPLY.matches(text)) ToolCommand.ManageRoutine(RoutineAction.APPLY_ORGANIZE, pending.days) else null
+    }
+
+    /**
+     * When the day starts and ends, in minutes after midnight: "from 6:30 am to 10:30 pm", "6 to
+     * 11", "I wake up at 6 and sleep at 11:30". Without am or pm a start is in the morning and an
+     * end in the evening (12 to 4 at night after midnight).
+     */
+    fun dayWindow(input: String): Pair<Int, Int>? {
+        val text = input.trim()
+        val wake = WAKE_AT.find(text)?.let { dayClock(it.groupValues[1], it.groupValues[2], it.groupValues[3], start = true) }
+        val bed = BED_AT.find(text)?.let { dayClock(it.groupValues[1], it.groupValues[2], it.groupValues[3], start = false) }
+        if (wake != null && bed != null) return wake to bed
+        val range = RANGE.find(text) ?: return null
+        val start = dayClock(range.groupValues[1], range.groupValues[2], range.groupValues[3], start = true) ?: return null
+        val end = dayClock(range.groupValues[4], range.groupValues[5], range.groupValues[6], start = false) ?: return null
+        return (wake ?: start) to (bed ?: end)
+    }
+
+    private fun dayClock(hourText: String, minuteText: String, meridiem: String, start: Boolean): Int? {
+        var hour = hourText.toIntOrNull() ?: return null
+        val minute = minuteText.ifEmpty { "0" }.toIntOrNull() ?: return null
+        when (meridiem.lowercase(Locale.ROOT).replace(".", "")) {
+            "pm" -> if (hour in 1..11) hour += 12
+            "am" -> if (hour == 12) hour = 0
+            else -> when {
+                hourText.length == 2 && hourText.startsWith("0") -> Unit
+                start -> Unit
+                hour == 12 -> hour = 0
+                hour in 5..11 -> hour += 12
+            }
+        }
+        return if (hour in 0..23 && minute in 0..59) hour * 60 + minute else null
+    }
+
+    /** "organize", "tidy up", "update if anything is missing", "fix the overlaps": the whole day, not one step. */
+    private fun organize(core: String, days: Set<DayOfWeek>?): ToolCommand.ManageRoutine? {
+        val window = dayWindow(core)
+        val rest = listOf(RANGE, WAKE_AT, BED_AT, MY_DAY).fold(core) { s, regex -> regex.replace(s, " ") }.replace(SPACES, " ").trim()
+        val ok = ORGANIZE_STRONG.find(rest)?.let { m -> aboutTheDay(rest.removeRange(m.range), strong = true) }
+            ?: ORGANIZE_WEAK.matchEntire(rest)?.let { m -> aboutTheDay(m.groupValues[1], strong = false) }
+            // "my day is 6 am to 11 pm" (said with "routine"): the times alone.
+            ?: (window != null && rest.isEmpty())
+        if (!ok) return null
+        return ToolCommand.ManageRoutine(RoutineAction.ORGANIZE, days, wakeMinutes = window?.first, bedMinutes = window?.second)
+    }
+
+    /**
+     * Whether the words after "update" (or around "organize") are about the whole day: none,
+     * filler ("it properly", "if anything is missing"), the problems ("the gaps and overlaps"),
+     * or the regular steps it fills in ("with lunch, dinner and study"); not a step and a time.
+     */
+    private fun aboutTheDay(words: String, strong: Boolean): Boolean {
+        val rest = words.lowercase(Locale.ROOT).replace(PUNCTUATION, " ").replace(SPACES, " ").trim()
+        if (rest.isEmpty()) return true
+        if (STEP_CHANGE.containsMatchIn(rest)) return false
+        val tokens = rest.split(' ')
+        if (tokens.all { it in FILLER }) return true
+        if (PROBLEMS.containsMatchIn(rest)) return true
+        val listing = strong || LISTING.containsMatchIn(rest)
+        return listing && tokens.all { it in FILLER || it in REGULAR_WORDS || it in LISTING_WORDS }
     }
 
     /** Says "routine" (my, daily, weekday … routine) and isn't about Smart Routines. */
@@ -202,6 +283,43 @@ class RoutineCommandParser(private val today: () -> LocalDate = { LocalDate.now(
             I,
         )
         val RENAME = Regex("""^rename\s+(.+?)\s+(?:to|as)\s+(.+)$""", I)
+
+        /** The Apply and Undo buttons under an organized routine ("Apply the organized routine"). */
+        val APPLY = Regex("""^(?:apply|save|keep|use)(?:\s+(?:the|this|that|it|organi[sz]ed|new|tidied|changes?|now))*$""", I)
+        val UNDO = Regex("""^(?:undo|revert|put\s+back)(?:\s+(?:the|organi[sz]ing|organi[sz]ation|organi[sz]ed|changes?|it|to|how|was|as|before))*$""", I)
+        val APPLY_REPLY = Regex(
+            """^(?:(?:yes|yeah|yep|ok|okay|sure|fine|great|perfect|looks\s+good|good)[,!\s]+)?(?:please\s+)?""" +
+                """(?:apply|save|keep|do\s+it|go\s+ahead|use)(?:\s+(?:it|this|that|them|the|changes?|now|please))*$""" +
+                """|^(?:yes|yeah|yep|ok|okay|sure|looks\s+good|perfect)(?:\s+please)?$""",
+            I,
+        )
+        val ORGANIZE_STRONG = Regex(
+            """\b(?:re-?organi[sz]e|organi[sz]e|tidy(?:\s+up)?|sort\s+out|clean\s+up|re-?arrange|arrange|optimi[sz]e|balance|straighten(?:\s+out)?|plan\s+out)\b""",
+            I,
+        )
+        val ORGANIZE_WEAK = Regex(
+            """^(?:update|fix|complete|fill(?:\s+(?:in|up|out))?|improve|redo|correct|adjust|make|check|review|plan|set\s+up|build|create|repair|sort)\b(.*)$""",
+            I,
+        )
+        /** "my day is …", "my day starts …": the day's times on their own. */
+        val MY_DAY = Regex("""\bmy\s+day\s+(?:is|runs|goes)\b""", I)
+        val STEP_CHANGE = Regex("""\d|\b(?:to|until|till|at|rename|remove|delete)\b""")
+        val PUNCTUATION = Regex("""[,.;:!?&/]""")
+        val PROBLEMS = Regex("""\b(?:missing|gaps?|overlap\w*|idle|empty|proper(?:ly)?|clash\w*|holes?|conflicts?|messy|mess|order|sense|complete|everything)\b""")
+        val LISTING = Regex("""^(?:with|by\s+adding|adding|including|like|such\s+as|and\s+add)\b""")
+        val FILLER = setOf(
+            "it", "up", "out", "for", "me", "now", "please", "again", "the", "whole", "thing", "this", "all", "of", "and", "so", "that",
+            "if", "anything", "something", "is", "are", "was", "were", "missing", "properly", "proper", "better", "everything", "things",
+            "stuff", "regular", "steps", "step", "gaps", "gap", "overlaps", "overlap", "overlapping", "idle", "time", "times", "free",
+            "empty", "slots", "slot", "in", "between", "with", "make", "sure", "nothing", "clashes", "clashing", "any", "there", "day",
+            "my", "a", "bit", "little", "i", "please", "routine", "once", "more", "fully", "complete", "completely", "too", "also", "or",
+            "what's", "whats", "which", "need", "needs", "needed", "should", "be", "could", "can", "you", "fill", "fix", "add", "update",
+        )
+        val REGULAR_WORDS = setOf(
+            "lunch", "dinner", "breakfast", "supper", "work", "office", "study", "studies", "studying", "sleep", "bed", "bedtime", "wake",
+            "wakeup", "waking", "meals", "meal", "etc",
+        )
+        val LISTING_WORDS = setOf("with", "by", "adding", "including", "like", "such", "as", "etc", "add", "or", "and")
         val REMOVE = Regex("""^(?:remove|delete|drop|take\s+out|take\s+off|get\s+rid\s+of|cancel|cut)\s+(.+)$""", I)
         val LENGTH = Regex("""^(?:make|set)\s+(.+?)\s+((?:half\s+an?\s+hour|$AMOUNT_TEXT).*?)(?:\s+long)?$""", I)
         val CHANGE = Regex(
@@ -209,6 +327,18 @@ class RoutineCommandParser(private val today: () -> LocalDate = { LocalDate.now(
             I,
         )
         val ADD = Regex("""^(?:add|put|insert|include|schedule|plan)\s+(.+)$""", I)
+
+        const val DAY_TIME = """(\d{1,2})(?::(\d{2}))?\s*(am|pm|a\.m\.|p\.m\.)?(?![a-z\d])"""
+        val WAKE_AT = Regex(
+            """\b(?:wake(?:\s*up)?|wakes(?:\s+up)?|waking(?:\s+up)?|get(?:ting)?\s+up|start(?:s|ing)?(?:\s+my\s+day)?|begins?|day\s+starts?|rise)""" +
+                """\s+(?:is\s+)?(?:at|by|around|from|@)?\s*$DAY_TIME""",
+            I,
+        )
+        val BED_AT = Regex(
+            """\b(?:sleep|bed(?:time)?|go(?:ing)?\s+to\s+(?:bed|sleep)|end(?:s|ing)?(?:\s+my\s+day)?|finish(?:es)?|day\s+ends?|lights\s+out)""" +
+                """\s+(?:is\s+)?(?:at|by|around|@)?\s*$DAY_TIME""",
+            I,
+        )
 
         const val HOUR = """(\d{1,2})"""
         /** am or pm, not the start of a word ("7 amazing"). */

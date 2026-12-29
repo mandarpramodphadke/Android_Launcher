@@ -71,6 +71,7 @@ import com.ailauncher.domain.search.SearchKind
 import com.ailauncher.domain.util.bestEffort
 import com.ailauncher.presentation.components.LauncherTextField
 import com.ailauncher.presentation.components.ThemedSystemBarIcons
+import com.ailauncher.presentation.components.categoryName
 import com.ailauncher.presentation.system.CardSwitch
 import com.ailauncher.presentation.system.DashCard
 import com.ailauncher.presentation.system.Footnote
@@ -174,7 +175,7 @@ internal fun SearchContent(
                 suggested?.let { (reason, apps) ->
                     item(key = "suggested") {
                         DashCard("Suggested · $reason") {
-                            apps.forEach { app -> HitRow(Icons.Rounded.Apps, app.label, app.category?.displayName, onClick = { actions.onLaunch(app) }) }
+                            apps.forEach { app -> HitRow(Icons.Rounded.Apps, app.label, app.categoryName, onClick = { actions.onLaunch(app) }) }
                         }
                     }
                 }

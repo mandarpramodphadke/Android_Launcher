@@ -46,6 +46,13 @@ class QuickCommandParser(
     /** ROUTINE_ASSISTANT: the routine steps [input] asks for (one or more), or null for the model. */
     fun routineSteps(input: String): List<ToolCommand>? = if (routine) routines.parse(clean(input)) else null
 
+    /**
+     * ROUTINE_ASSISTANT (1.35): [input] as the answer to the routine's last question (the day's
+     * times for [pending], or "apply it" after a preview), or null.
+     */
+    fun routineReply(input: String, pending: ToolCommand.ManageRoutine, askedForTimes: Boolean): ToolCommand? =
+        if (routine) routines.reply(clean(input), pending, askedForTimes) else null
+
     fun parse(input: String): ToolCommand? {
         val text = clean(input).lowercase(Locale.ROOT)
         if (text.isEmpty() || text.length > MAX_LENGTH) return null

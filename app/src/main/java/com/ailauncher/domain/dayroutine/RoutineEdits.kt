@@ -173,7 +173,7 @@ object RoutineEdits {
     }
 
     /** A schedule for [days] (or today's kind of day), leaving out days another schedule already has. */
-    private fun newSchedule(days: Set<DayOfWeek>?, schedules: List<DaySchedule>, today: LocalDate): DaySchedule? {
+    fun newSchedule(days: Set<DayOfWeek>?, schedules: List<DaySchedule>, today: LocalDate): DaySchedule? {
         val wanted = days ?: if (today.dayOfWeek in DayRoutineRules.WEEKEND) DayRoutineRules.WEEKEND else DayRoutineRules.WEEKDAYS
         val free = wanted - schedules.flatMap { it.days }.toSet()
         if (free.isEmpty()) return null

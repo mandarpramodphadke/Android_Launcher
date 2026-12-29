@@ -336,6 +336,21 @@ class ToolRouter(private val now: () -> ZonedDateTime = { ZonedDateTime.now() })
                 title == null -> RoutineAction.SHOW
                 else -> throw IllegalArgumentException("Should I show the routine, or add, change, remove or tick off a step?")
             }
+        if (action == RoutineAction.ORGANIZE || action == RoutineAction.APPLY_ORGANIZE || action == RoutineAction.UNDO_ORGANIZE) {
+            fun clockArg(vararg keys: String): Int? = args.firstString(*keys)?.let { text ->
+                val time = parseClockTime(text) ?: throw IllegalArgumentException("I couldn't understand the time \"$text\"")
+                time.hour * 60 + time.minute
+            }
+            var wake = clockArg("wakeTime", "wake_time", "wake", "dayStart", "startOfDay")
+            var bed = clockArg("bedTime", "bed_time", "bed", "sleepTime", "dayEnd", "endOfDay")
+            // The times the user said win over the model's ("organize my routine from 6 to 11").
+            userText?.let { RoutineCommandParser { today }.dayWindow(it) }?.let { (w, b) ->
+                wake = w
+                bed = b
+            }
+            val organize = action == RoutineAction.ORGANIZE
+            return ToolCommand.ManageRoutine(action, days, wakeMinutes = wake.takeIf { organize }, bedMinutes = bed.takeIf { organize })
+        }
         if (action != RoutineAction.SHOW && title == null) throw IllegalArgumentException("Which step of the routine?")
         when (action) {
             RoutineAction.ADD_STEP -> if (start == null) throw IllegalArgumentException("What time should \u201c$title\u201d start?")
@@ -645,6 +660,8 @@ class ToolRouter(private val now: () -> ZonedDateTime = { ZonedDateTime.now() })
                 command.startMinutes?.let { put("startTime", "%02d:%02d".format(Locale.ROOT, it / 60, it % 60)) }
                 command.durationMinutes?.let { put("durationMinutes", it) }
                 command.newTitle?.let { put("newTitle", it) }
+                command.wakeMinutes?.let { put("wakeTime", "%02d:%02d".format(Locale.ROOT, it / 60, it % 60)) }
+                command.bedMinutes?.let { put("bedTime", "%02d:%02d".format(Locale.ROOT, it / 60, it % 60)) }
             }
             is ToolCommand.ManagePlanner -> {
                 put("action", command.action.wireName)
@@ -740,6 +757,13 @@ class ToolRouter(private val now: () -> ZonedDateTime = { ZonedDateTime.now() })
             ).joinToString(" · ")
             RoutineAction.REMOVE_STEP -> listOfNotNull("Routine · Remove $step", days).joinToString(" · ")
             RoutineAction.MARK_DONE -> "Routine · Tick off $step"
+            RoutineAction.ORGANIZE -> listOfNotNull(
+                "Routine · Organize your day",
+                if (c.wakeMinutes != null && c.bedMinutes != null) "${time(c.wakeMinutes)} to ${time(c.bedMinutes)}" else null,
+                days,
+            ).joinToString(" · ")
+            RoutineAction.APPLY_ORGANIZE -> "Routine · Save the organized routine"
+            RoutineAction.UNDO_ORGANIZE -> "Routine · Undo organizing"
         }
     }
 

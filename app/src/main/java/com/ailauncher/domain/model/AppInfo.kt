@@ -55,6 +55,8 @@ data class AppInfo(
     val installedAt: Long,
     val updatedAt: Long,
     val aliases: List<String> = emptyList(),
+    /** DETAILED_CATEGORIES: the app's category from the detailed list; [category] is then its broad group. */
+    val detailed: DetailedCategory? = null,
 ) {
     val label: String get() = customLabel?.takeIf { it.isNotBlank() } ?: systemLabel
     val isInDock: Boolean get() = dockPosition != null

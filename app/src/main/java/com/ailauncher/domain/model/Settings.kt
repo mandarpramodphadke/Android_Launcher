@@ -199,6 +199,11 @@ data class AssistantFeatures(
      * step, tick one off) through manage_routine, instead of the calendar or the day planner.
      */
     val routine: Boolean = false,
+    /**
+     * DETAILED_CATEGORIES (1.35): apps are sorted into the detailed list ([DetailedCategory]) by a
+     * table of well-known apps, keyword rules and the model, instead of the 13 broad categories.
+     */
+    val detailedCategories: Boolean = false,
 )
 
 /** When the assistant reads its replies aloud (SPOKEN_REPLIES). */

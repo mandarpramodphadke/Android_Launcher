@@ -76,7 +76,7 @@ internal fun CategoryCardsContent(state: DrawerUiState, callbacks: DrawerCallbac
         }
         state.folders.forEach { folder -> add(AppCard("folder-${folder.id}", folder.name, state.appsOf(folder), null, folder)) }
         state.categories.forEach { section ->
-            add(AppCard("cat-${section.category?.name ?: "none"}", section.category?.displayName ?: "Not sorted yet", section.apps, style.categoryColor(section.category), null))
+            add(AppCard("cat-${section.key}", section.title, section.apps, style.categoryColor(section.category), null))
         }
     }.filter { it.apps.isNotEmpty() }
     val gap = LauncherTheme.tokens.spacing.m

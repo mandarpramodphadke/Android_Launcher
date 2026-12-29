@@ -95,6 +95,7 @@ import com.ailauncher.domain.model.ContactMatch
 import com.ailauncher.domain.model.ContrastLevel
 import com.ailauncher.domain.model.CornerStyle
 import com.ailauncher.domain.model.CustomFolder
+import com.ailauncher.domain.model.DetailedCategory
 import com.ailauncher.domain.model.DeviceCalendar
 import com.ailauncher.domain.model.DockEntry
 import com.ailauncher.domain.model.DockStyle
@@ -178,6 +179,7 @@ import com.ailauncher.domain.system.ModelAdvice
 import com.ailauncher.domain.system.SystemInfoSections
 import com.ailauncher.domain.ui.SettingsCatalog
 import com.ailauncher.domain.ui.SettingsSection
+import com.ailauncher.domain.usecase.DetailedCategorizer
 import com.ailauncher.domain.vault.PrivateFilesState
 import com.ailauncher.domain.vault.PrivateImportProgress
 import com.ailauncher.presentation.automation.RoutineEditorActions
@@ -354,6 +356,13 @@ class ThemeScreenshotTest {
             add(Shot("drawer-material-you-folders") { Drawer(settings(AppTheme.MATERIAL_YOU, ThemeMode.DARK), DrawerTab.FOLDERS, DrawerLayout.GRID) })
             add(Shot("drawer-colourful-light-folders") { Drawer(settings(AppTheme.COLORFUL, ThemeMode.LIGHT), DrawerTab.FOLDERS, DrawerLayout.GRID) })
             add(Shot("drawer-colourful-light-categories") { Drawer(settings(AppTheme.COLORFUL, ThemeMode.LIGHT), DrawerTab.CATEGORIES, DrawerLayout.LIST) })
+            // 1.35 (full version): the owner's detailed categories.
+            add(Shot("drawer-detailed-categories-material-you-dark") {
+                Drawer(settings(AppTheme.MATERIAL_YOU, ThemeMode.DARK), DrawerTab.CATEGORIES, DrawerLayout.LIST, detailed = true)
+            })
+            add(Shot("drawer-detailed-categories-colourful-grid") {
+                Drawer(settings(AppTheme.COLORFUL, ThemeMode.LIGHT), DrawerTab.CATEGORIES, DrawerLayout.GRID, detailed = true)
+            })
             add(Shot("drawer-colourful-dark-grid") { Drawer(settings(AppTheme.COLORFUL, ThemeMode.DARK), DrawerTab.ALPHABETICAL, DrawerLayout.GRID) })
             add(Shot("drawer-amoled-list") { Drawer(settings(AppTheme.AMOLED), DrawerTab.ALPHABETICAL, DrawerLayout.LIST) })
             add(Shot("drawer-classic-dark-list") { Drawer(settings(AppTheme.CLASSIC, ThemeMode.DARK), DrawerTab.ALPHABETICAL, DrawerLayout.LIST) })
@@ -751,6 +760,16 @@ class ThemeScreenshotTest {
                     val routineCards = ToolCardCallbacks(onOpenDayRoutine = {})
                     add(Shot("chat-routine-material-you-dark") { Chat(settings(AppTheme.MATERIAL_YOU, ThemeMode.DARK), DailyAssistantFixture.routine, cardCallbacks = routineCards) })
                     add(Shot("chat-routine-classic-light") { Chat(settings(AppTheme.CLASSIC, ThemeMode.LIGHT), DailyAssistantFixture.routine, cardCallbacks = routineCards) })
+                    // 1.35: organizing the routine (asking for the day's times, then the preview with Apply).
+                    add(Shot("chat-routine-organize-ask-material-you-dark") {
+                        Chat(settings(AppTheme.MATERIAL_YOU, ThemeMode.DARK), DailyAssistantFixture.routineOrganize.take(2), cardCallbacks = routineCards)
+                    })
+                    add(Shot("chat-routine-organize-preview-classic-light") {
+                        Chat(settings(AppTheme.CLASSIC, ThemeMode.LIGHT), DailyAssistantFixture.routineOrganize.drop(2), cardCallbacks = routineCards)
+                    })
+                    add(Shot("chat-routine-organize-preview-amoled") {
+                        Chat(settings(AppTheme.AMOLED, ThemeMode.DARK), DailyAssistantFixture.routineOrganize.drop(2), cardCallbacks = routineCards)
+                    })
                 }
                 add(Shot("chat-daily-phone-slow-cyber-tech") {
                     Chat(settings(AppTheme.CYBER_TECH), DailyAssistantFixture.phoneSlow, regenerableId = DailyAssistantFixture.REGENERABLE_ID)
@@ -1298,10 +1317,13 @@ class ThemeScreenshotTest {
         work: WorkApps? = null,
         showingWork: Boolean = false,
         query: String = "",
+        /** DETAILED_CATEGORIES: sections from the owner's detailed list. */
+        detailed: Boolean = false,
     ) {
         AiLauncherTheme(settings) {
             Box(Modifier.fillMaxSize().background(DarkWallpaper)) {
-                val base = drawerState(tab, if (settings.minimalMode) DrawerLayout.LIST else layout, folders)
+                val drawn = drawerState(tab, if (settings.minimalMode) DrawerLayout.LIST else layout, folders)
+                val base = if (detailed) drawn.copy(categories = detailedSections()) else drawn
                 val searching = query.isNotBlank()
                 DrawerContent(
                     state = base.copy(
@@ -1380,6 +1402,18 @@ class ThemeScreenshotTest {
             newApps = if (look.style == DrawerStyle.SMART) byName.takeLast(2) else emptyList(),
             allByName = if (look.style == DrawerStyle.SMART) byName else emptyList(),
         )
+    }
+
+    /** DETAILED_CATEGORIES: the fixture apps sorted the way the instant sorter does, in the owner's order. */
+    private fun detailedSections(): List<CategorySection> {
+        val sorted = Apps.map { app ->
+            val detailed = DetailedCategorizer.known(app.packageName) ?: DetailedCategorizer.guess(app.packageName, app.label)
+                ?: app.category?.let(DetailedCategory::forGroup)
+            app.copy(category = detailed?.group ?: app.category, detailed = detailed)
+        }.groupBy { it.detailed }
+        return DetailedCategory.entries.mapNotNull { detailed ->
+            sorted[detailed]?.let { CategorySection(detailed.group, it.sortedBy { app -> app.label }, detailed) }
+        } + sorted[null]?.let { listOf(CategorySection(null, it)) }.orEmpty()
     }
 
     private fun drawerState(tab: DrawerTab, layout: DrawerLayout, folders: List<CustomFolder>) = DrawerUiState(

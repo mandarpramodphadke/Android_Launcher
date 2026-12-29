@@ -6,7 +6,9 @@ import com.ailauncher.domain.ai.Qwen3PromptBuilder
 import com.ailauncher.domain.ai.SystemPrompts
 import com.ailauncher.domain.model.AppCategory
 import com.ailauncher.domain.model.AppInfo
+import com.ailauncher.domain.model.AssistantFeatures
 import com.ailauncher.domain.model.CategorySource
+import com.ailauncher.domain.model.DetailedCategory
 import com.ailauncher.domain.model.GenerationEvent
 import com.ailauncher.domain.model.GenerationParams
 import com.ailauncher.domain.model.LlmPriority
@@ -34,11 +36,13 @@ class CategorizeAppsUseCase @Inject constructor(
     private val appRepository: AppRepository,
     private val modelRepository: ModelRepository,
     private val llm: LlmEngine,
+    private val features: AssistantFeatures,
 ) {
     data class Progress(val done: Int, val total: Int)
 
     /** @return the number of apps that received a category. */
     suspend operator fun invoke(force: Boolean, onProgress: suspend (Progress) -> Unit = {}): Int {
+        if (features.detailedCategories) return detailed(force, onProgress)
         val candidates = appRepository.apps.first()
             .distinctBy { it.packageName }
             .filter { needsCategorization(it, force) }
@@ -78,6 +82,91 @@ class CategorizeAppsUseCase @Inject constructor(
         return assigned
     }
 
+    /**
+     * DETAILED_CATEGORIES (1.35):
+     *  1. a category the user chose before 1.35 (one of the 13) becomes the detailed one in the same
+     *     group that the rules find, or the group's usual one; it stays the user's;
+     *  2. well-known apps and declared games: certain                                  -> SYSTEM
+     *  3. keyword rules, then what the app declares, shown at once                     -> HEURISTIC
+     *  4. the model, in batches, with a grammar of the detailed names                  -> AI
+     * Apps sorted before 1.35 are sorted again, once, by this pass.
+     */
+    private suspend fun detailed(force: Boolean, onProgress: suspend (Progress) -> Unit): Int {
+        val apps = appRepository.apps.first().distinctBy { it.packageName }
+        val candidates = apps.filter { needsDetailed(it, force) }
+        if (candidates.isEmpty()) return 0
+        val total = candidates.size
+
+        val (users, automatic) = candidates.partition { it.categorySource == CategorySource.USER }
+        val upgraded = users.mapNotNull { app ->
+            val group = app.category ?: return@mapNotNull null
+            val found = DetailedCategorizer.known(app.packageName) ?: DetailedCategorizer.guess(app.packageName, app.label)
+            app.packageName to (found?.takeIf { it.group == group } ?: DetailedCategory.forGroup(group))
+        }.toMap()
+        if (upgraded.isNotEmpty()) appRepository.setDetailedCategories(upgraded, CategorySource.USER)
+
+        val declared = automatic.associate { it.packageName to appRepository.declaredCategoryOf(it.packageName) }
+        val certain = automatic.mapNotNull { app ->
+            DetailedCategorizer.certain(app.packageName, declared[app.packageName])?.let { app.packageName to it }
+        }.toMap()
+        if (certain.isNotEmpty()) appRepository.setDetailedCategories(certain, CategorySource.SYSTEM)
+
+        val remaining = automatic.filter { it.packageName !in certain }
+        // A guess never replaces what the model chose (on a forced pass the model goes again below).
+        val guesses = remaining
+            .filter { it.detailed == null || it.categorySource == null || it.categorySource == CategorySource.HEURISTIC }
+            .mapNotNull { app -> DetailedCategorizer.guess(app.packageName, app.label, declared[app.packageName])?.let { app.packageName to it } }
+            .toMap()
+        if (guesses.isNotEmpty()) appRepository.setDetailedCategories(guesses, CategorySource.HEURISTIC)
+
+        var done = upgraded.size + certain.size
+        if (modelRepository.readyModelFile() == null || remaining.isEmpty()) {
+            onProgress(Progress(total, total))
+            return upgraded.size + certain.size + guesses.size
+        }
+        onProgress(Progress(done, total))
+        var assigned = upgraded.size + certain.size
+        for (batch in remaining.chunked(DETAILED_BATCH_SIZE)) {
+            val result = categorizeDetailedBatch(batch)
+            if (result.isNotEmpty()) appRepository.setDetailedCategories(result, CategorySource.AI)
+            assigned += result.size
+            done += batch.size
+            onProgress(Progress(done, total))
+        }
+        return assigned
+    }
+
+    private fun needsDetailed(app: AppInfo, force: Boolean): Boolean = when {
+        // The user's own choice: only a pre-1.35 one is turned into its detailed category.
+        app.categorySource == CategorySource.USER -> app.detailed == null && app.category != null
+        app.detailed == null -> true
+        app.categorySource == null || app.categorySource == CategorySource.HEURISTIC -> true
+        else -> force
+    }
+
+    private suspend fun categorizeDetailedBatch(batch: List<AppInfo>): Map<String, DetailedCategory> {
+        val packages = batch.map { it.packageName }
+        val prompt = Qwen3PromptBuilder.build(
+            messages = listOf(
+                PromptMessage(PromptMessage.Role.SYSTEM, SystemPrompts.detailedCategorizer),
+                PromptMessage(
+                    PromptMessage.Role.USER,
+                    SystemPrompts.categorizerRequest(batch.map { it.packageName to it.label }) + " " + Qwen3PromptBuilder.NO_THINK,
+                ),
+            ),
+            enableThinking = false,
+        )
+        val params = GenerationParams.fastAction(
+            maxTokens = batch.size * DETAILED_TOKENS_PER_APP + 16,
+            grammar = SystemPrompts.detailedCategorizerGrammar(packages),
+        )
+        val output = StringBuilder()
+        llm.generate(prompt, params, LlmPriority.BACKGROUND).collect { event ->
+            if (event is GenerationEvent.Token) output.append(event.text)
+        }
+        return parseDetailed(output.toString(), packages.toSet())
+    }
+
     private fun needsCategorization(app: AppInfo, force: Boolean): Boolean = when (app.categorySource) {
         null, CategorySource.HEURISTIC -> true
         CategorySource.AI -> force
@@ -111,7 +200,26 @@ class CategorizeAppsUseCase @Inject constructor(
     companion object {
         const val BATCH_SIZE = 16
         private const val TOKENS_PER_APP = 24
+
+        /** Smaller batches with the detailed list: its prompt is longer, and the names are too. */
+        const val DETAILED_BATCH_SIZE = 8
+        private const val DETAILED_TOKENS_PER_APP = 32
         private val json = Json { isLenient = true }
+
+        /** DETAILED_CATEGORIES: [parse] for the detailed list. */
+        fun parseDetailed(output: String, allowedPackages: Set<String>): Map<String, DetailedCategory> {
+            val start = output.indexOf('{')
+            val end = output.lastIndexOf('}')
+            if (start < 0 || end <= start) return emptyMap()
+            val obj = runCatching { json.parseToJsonElement(output.substring(start, end + 1)).jsonObject }
+                .getOrNull() ?: return emptyMap()
+            return buildMap {
+                for ((pkg, value) in obj) {
+                    if (pkg !in allowedPackages) continue
+                    DetailedCategory.fromName((value as? JsonPrimitive)?.contentOrNull)?.let { put(pkg, it) }
+                }
+            }
+        }
 
         /** Parses the model's JSON map, keeping only known package names and categories. */
         fun parse(output: String, allowedPackages: Set<String>): Map<String, AppCategory> {

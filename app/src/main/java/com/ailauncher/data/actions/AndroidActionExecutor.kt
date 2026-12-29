@@ -296,7 +296,11 @@ class AndroidActionExecutor @Inject constructor(
 
     private suspend fun sortApps(): ActionResult {
         val apps = appRepository.apps.first().distinctBy { it.packageName }
-        val pending = apps.count { it.categorySource == null || it.categorySource == CategorySource.HEURISTIC }
+        val pending = apps.count {
+            it.categorySource == null || it.categorySource == CategorySource.HEURISTIC ||
+                // DETAILED_CATEGORIES: sorted before 1.35 into one of the 13 broad categories.
+                (BuildConfig.DETAILED_CATEGORIES && it.detailed == null && it.category != null && it.categorySource != CategorySource.USER)
+        }
         if (pending == 0) {
             return ActionResult.ok("Your ${apps.size} apps are already organized. Long-press an app to change its category.")
         }

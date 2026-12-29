@@ -7,7 +7,7 @@ import com.ailauncher.data.local.entity.AppAliasEntity
 import com.ailauncher.data.local.entity.AppCategoryEntity
 import com.ailauncher.data.local.entity.AppPrefsEntity
 import com.ailauncher.domain.memory.MemoryExport
-import com.ailauncher.domain.model.AppCategory
+import com.ailauncher.domain.model.CategoryNames
 import com.ailauncher.domain.model.CategorySource
 import com.ailauncher.domain.model.LauncherSettings
 import com.ailauncher.domain.model.ModelConfig
@@ -124,9 +124,9 @@ class BackupRepositoryImpl @Inject constructor(
         val now = System.currentTimeMillis()
         appDao.upsertCategories(
             payload.categories.mapNotNull { c ->
-                val category = AppCategory.fromName(c.category) ?: return@mapNotNull null
+                val category = CategoryNames.stored(c.category) ?: return@mapNotNull null
                 val source = CategorySource.entries.firstOrNull { it.name == c.source } ?: CategorySource.AI
-                AppCategoryEntity(c.packageName, category.name, source.name, now)
+                AppCategoryEntity(c.packageName, category, source.name, now)
             },
         )
         appDao.upsertAliases(

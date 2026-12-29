@@ -24,6 +24,7 @@ import com.ailauncher.domain.ai.ToolDefinitions
 import com.ailauncher.domain.ai.ToolNames
 import com.ailauncher.domain.ai.ToolRouter
 import com.ailauncher.domain.ai.ToolRouting
+import com.ailauncher.domain.dayroutine.RoutineCards
 import com.ailauncher.domain.memory.MemoryRules
 import com.ailauncher.domain.memory.MemoryText
 import com.ailauncher.domain.model.AssistantFeatures
@@ -130,6 +131,14 @@ class ChatAgent @Inject constructor(
     /** AI_ACTIONS: the app the conversation last named, for "open it" in the next message. */
     @Volatile
     private var lastApp: String? = null
+
+    /**
+     * ROUTINE_ASSISTANT (1.35): "organize my routine" whose answer asked for the day's times (true)
+     * or showed the organized routine (false), so the next message can be just "6 am to 11 pm" or
+     * "apply it". Only for the next message.
+     */
+    @Volatile
+    private var routineQuestion: Pair<ToolCommand.ManageRoutine, Boolean>? = null
 
     /** Memory switched on in this build and in Settings; then [memories] is what the model sees. */
     @Volatile
@@ -287,6 +296,7 @@ class ChatAgent @Inject constructor(
     fun clearConversation(conversationId: String = ChatRepository.DEFAULT_CONVERSATION) {
         stop()
         lastApp = null
+        routineQuestion = null
         scope.launch { mutex.withLock { chatRepository.clear(conversationId) } }
     }
 
@@ -294,6 +304,10 @@ class ChatAgent @Inject constructor(
 
     /** The steps the phone runs itself for [text], or null for the model. */
     private suspend fun quickSteps(text: String): List<ToolCommand>? {
+        routineQuestion?.let { (pending, askedForTimes) ->
+            routineQuestion = null
+            quickCommands.routineReply(text, pending, askedForTimes)?.let { return listOf(it) }
+        }
         if (!features.actions) return quickCommands.routineSteps(text) ?: quickCommands.parse(text)?.let(::listOf)
         val apps = appRepository?.apps?.first().orEmpty()
         val now = System.currentTimeMillis()
@@ -625,7 +639,17 @@ class ChatAgent @Inject constructor(
         )
         chatRepository.updateToolInvocation(messageId, done)
         rememberApp(done)
+        rememberRoutineQuestion(done)
         return done
+    }
+
+    /** ROUTINE_ASSISTANT: an organized routine that asked for the day's times, or waits for Apply. */
+    private fun rememberRoutineQuestion(done: ToolInvocation) {
+        if (!features.routine || done.name != ToolNames.MANAGE_ROUTINE || done.status != ToolStatus.SUCCEEDED) return
+        val status = (done.resultData?.get("status") as? JsonPrimitive)?.contentOrNull
+        if (status != RoutineCards.STATUS_ASK && status != RoutineCards.STATUS_PREVIEW) return
+        val command = (toolRouter.route(RawToolCall(done.name, done.resolved ?: done.arguments)) as? ToolRouting.Valid)?.command
+        if (command is ToolCommand.ManageRoutine) routineQuestion = command to (status == RoutineCards.STATUS_ASK)
     }
 
     private fun invocationFor(

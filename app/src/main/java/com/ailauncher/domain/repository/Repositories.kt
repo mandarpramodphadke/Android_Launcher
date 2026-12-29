@@ -5,6 +5,8 @@ import com.ailauncher.domain.model.AppInfo
 import com.ailauncher.domain.model.AppSyncResult
 import com.ailauncher.domain.model.CategorizationProgress
 import com.ailauncher.domain.model.CategorySource
+import com.ailauncher.domain.model.DeclaredCategory
+import com.ailauncher.domain.model.DetailedCategory
 import com.ailauncher.domain.model.ChatMessage
 import com.ailauncher.domain.model.LauncherSettings
 import com.ailauncher.domain.model.Memory
@@ -39,6 +41,9 @@ interface AppRepository {
     suspend fun setCategories(categories: Map<String, AppCategory>, source: CategorySource)
     suspend fun resetAutomaticCategories()
 
+    /** DETAILED_CATEGORIES: stores categories from the detailed list (user overrides are kept unless [source] is USER). */
+    suspend fun setDetailedCategories(categories: Map<String, DetailedCategory>, source: CategorySource)
+
     suspend fun pinToDock(componentKey: String): Boolean
     suspend fun unpinFromDock(componentKey: String)
     suspend fun moveInDock(componentKey: String, offset: Int)
@@ -51,6 +56,9 @@ interface AppRepository {
 
     /** Android's own `android:appCategory`, used as a free, exact hint before the LLM. */
     fun systemCategoryOf(packageName: String): AppCategory?
+
+    /** DETAILED_CATEGORIES: what the app declares in `android:appCategory`, as it is (a hint, not an answer). */
+    fun declaredCategoryOf(packageName: String): DeclaredCategory?
 
     companion object {
         const val MAX_DOCK_SIZE = 5

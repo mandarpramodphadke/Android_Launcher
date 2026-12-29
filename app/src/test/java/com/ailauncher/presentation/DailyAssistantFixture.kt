@@ -6,11 +6,13 @@ import com.ailauncher.domain.assistant.DailyAssistant
 import com.ailauncher.domain.assistant.DayInputs
 import com.ailauncher.domain.dayroutine.DayRoutineRules
 import com.ailauncher.domain.dayroutine.DaySchedule
+import com.ailauncher.domain.dayroutine.OrganizeOutcome
 import com.ailauncher.domain.dayroutine.RoutineCards
 import com.ailauncher.domain.dayroutine.RoutineChange
 import com.ailauncher.domain.dayroutine.RoutineEdit
 import com.ailauncher.domain.dayroutine.RoutineEditOutcome
 import com.ailauncher.domain.dayroutine.RoutineEdits
+import com.ailauncher.domain.dayroutine.RoutineOrganizer
 import com.ailauncher.domain.dayroutine.RoutineStep
 import com.ailauncher.domain.dayroutine.StepKind
 import com.ailauncher.domain.model.AgendaEvent
@@ -155,6 +157,50 @@ object DailyAssistantFixture {
             message(4, ChatRole.ASSISTANT, "", listOf(tool(ToolNames.MANAGE_ROUTINE, "Routine · Change “Gym” · to 6:45 AM", move.message, movedCard))),
             message(5, ChatRole.USER, "Add a 45 minute run at 8 am to my weekend routine"),
             message(6, ChatRole.ASSISTANT, "", listOf(tool(ToolNames.MANAGE_ROUTINE, "Routine · Add “Run” · 8:00 AM · 45 min · for the weekend", "", null, ToolStatus.AWAITING_CONFIRMATION))),
+        )
+    }
+
+    /**
+     * ROUTINE_ASSISTANT (1.35): "update my routine" asks for the day's times (the routine has
+     * none), a tapped answer shows the organized routine with what changes and Apply.
+     */
+    val routineOrganize: List<ChatMessageUi> = run {
+        val weekdays = DaySchedule(
+            1, "Weekdays", DayRoutineRules.WEEKDAYS,
+            listOf(
+                RoutineStep(1, "Gym", StepKind.EXERCISE, 7 * 60, 60),
+                RoutineStep(2, "Breakfast", StepKind.MEAL, 7 * 60 + 30, 30),
+                RoutineStep(3, "Work", StepKind.WORK, 9 * 60, 8 * 60),
+                RoutineStep(4, "Study", StepKind.STUDY, 16 * 60, 90),
+            ),
+        )
+        val ask = RoutineCards.display(
+            sections = listOf(RoutineCards.section(weekdays, use24Hour = false)),
+            ask = "What time does your day start and end?",
+            replies = RoutineCards.dayWindowReplies(null, null, null),
+        )
+        val result = RoutineOrganizer.organize(weekdays, 6 * 60 + 30, 22 * 60 + 30) as OrganizeOutcome.Organized
+        val preview = RoutineCards.display(
+            listOf(RoutineCards.section(result.schedule, use24Hour = false, marked = result.changed)),
+            notes = result.notes,
+            apply = RoutineCards.APPLY_REQUEST,
+        )
+        listOf(
+            message(1, ChatRole.USER, "Update my routine if anything is missing"),
+            message(
+                2, ChatRole.ASSISTANT, "",
+                listOf(tool(ToolNames.MANAGE_ROUTINE, "Routine · Organize your day", "Your Weekdays routine has no wake-up time or bedtime yet.", ask)),
+            ),
+            message(3, ChatRole.USER, "Organize my routine from 6:30 AM to 10:30 PM"),
+            message(
+                4, ChatRole.ASSISTANT, "",
+                listOf(
+                    tool(
+                        ToolNames.MANAGE_ROUTINE, "Routine · Organize your day · 6:30 AM to 10:30 PM",
+                        "Here is Weekdays organized (${result.notes.size} changes). Nothing is saved until you tap Apply.", preview,
+                    ),
+                ),
+            ),
         )
     }
 

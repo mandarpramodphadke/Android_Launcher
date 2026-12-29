@@ -6,7 +6,7 @@ import com.ailauncher.domain.dayroutine.DayRoutineRules
 import com.ailauncher.domain.dayroutine.DaySchedule
 import com.ailauncher.domain.dayroutine.RoutineStep
 import com.ailauncher.domain.dayroutine.StepKind
-import com.ailauncher.domain.model.AppCategory
+import com.ailauncher.domain.model.CategoryNames
 import com.ailauncher.domain.model.Memory
 import com.ailauncher.domain.model.MemoryCategory
 import com.ailauncher.domain.model.MemoryImportance
@@ -124,7 +124,7 @@ object ProfileValidator {
             val cat = ProfileCategory.APP_ORGANIZATION
             tooMany(cat, "app categories", o.categories.size, MAX_CATEGORIES)
             tooMany(cat, "nicknames", o.aliases.size, MAX_ALIASES)
-            val bad = o.categories.count { !validPackage(it.packageName) || AppCategory.fromName(it.category) == null } +
+            val bad = o.categories.count { !validPackage(it.packageName) || CategoryNames.stored(it.category) == null } +
                 o.aliases.count { it.alias.isBlank() || it.alias.length > 60 || !validComponent(it.app) }
             if (bad > 0) warn(cat, "$bad categor${if (bad == 1) "y or nickname looks" else "ies or nicknames look"} wrong and will be skipped.")
         }

@@ -14,6 +14,7 @@ WorkManager, Navigation Compose and Coil. No account, no Google Play services, n
 
 ## Contents
 
+1. [What's new in 1.35: 91 app categories, and "organize my routine"](#whats-new-in-135-91-app-categories-and-organize-my-routine)
 1. [What's new in 1.34: change your Daily routine by asking Aura](#whats-new-in-134-change-your-daily-routine-by-asking-aura)
 1. [What's new in 1.33: work apps in the app drawer](#whats-new-in-133-work-apps-in-the-app-drawer)
 1. [What's new in 1.32: Private Space with clones and private files](#whats-new-in-132-private-space-with-clones-and-private-files)
@@ -57,6 +58,47 @@ WorkManager, Navigation Compose and Coil. No account, no Google Play services, n
 8. [Verification performed](#verification-performed)
 9. [Known limitations](#known-limitations)
 10. [Deliverables map](#deliverables-map)
+
+---
+
+## What's new in 1.35: 91 app categories, and "organize my routine"
+
+Full version first (flags `DETAILED_CATEGORIES` and `ROUTINE_ASSISTANT`).
+
+**App categories.** Most apps used to land in Productivity: Android's own "productivity" label was
+taken as final, and there were only 13 groups. The AI Smart tab now uses the owner's list of 91
+categories (AI & Assistants, Office & Productivity, Games, Chat & Messaging, Social Media … Exam
+Prep & Flashcards, Document Printing), in that order, showing only the ones that have apps.
+
+- **How apps are sorted:** a table of more than 700 well-known apps (global and Indian: WhatsApp, Gmail,
+  Drive, PhonePe, Swiggy, Zerodha, Company Portal …) is certain; then keyword rules on the app's
+  name ("PDF Scanner", "Metro Rail", "Expense Tracker"); then the on-device model, eight apps at a
+  time, for the rest. Android's own label is only a last guess (a declared game stays a game).
+- **First start after updating:** the drawer sorts every app again once, in the background. Apps
+  you moved yourself stay where you put them (a 13-group choice becomes the closest detailed one).
+- **Move an app:** long-press → Category now lists all 91, with a search box.
+- **Everything else keeps working:** suggestions, smart folders, routines and search still see the
+  13 broad groups; each detailed category belongs to one of them. Backups and profile exports
+  carry the detailed names; older ones still import.
+
+**Organize my routine.** "Update my routine if anything is missing", "organize my routine", "fix
+the overlaps in my routine", "organize my weekday routine from 6:30 am to 10:30 pm".
+
+- **The day runs from wake-up to bedtime:** the routine's Wake up and Bed steps, or the times you
+  give. If there are none, Aura asks "What time does your day start and end?" with three answers to
+  tap; typing "6 am to 11 pm" works too.
+- **Regular steps that are missing are added near their usual time:** wake up, breakfast, work
+  (on a weekday schedule, split for lunch), lunch, study, dinner and sleep. A long work block with
+  no break gets lunch in the middle.
+- **Overlaps and idle time:** overlapping steps move apart (a step that runs into work ends before
+  work instead), steps before waking up or after bedtime move into the day, and an idle hour or
+  more becomes free time (free time next to it grows instead). Nothing is deleted, and your own
+  steps keep their ticks for today.
+- **Shown first:** the card lists the new day with the changed steps highlighted and "What
+  changes", and nothing is saved until **Apply**. After saving, **Undo** puts it back as it was
+  (unless the routine was changed again in between).
+- **Permissions:** none. Nothing leaves the phone.
+- **Installing 1.35.0 (full version):** it updates over 1.34.0 (same key).
 
 ---
 

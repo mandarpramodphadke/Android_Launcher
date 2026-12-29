@@ -58,7 +58,7 @@ object ActionRegistry {
         ActionSpec(ToolNames.MANAGE_PLANNER, listOf("action", "date?", "start?", "duration?", "title?"), Confirmation.ALWAYS, null, "Saved block read back", "Overlaps are reported", true),
         ActionSpec(ToolNames.SUMMARIZE_NOTIFICATIONS, listOf("appName?"), Confirmation.NEVER, "Notification access (opt-in)", "Read only", "Asks for notification access", true),
         ActionSpec(ToolNames.CONTACT_ACTION, listOf("action", "contactName", "message?"), Confirmation.ALWAYS, "Contacts", "Dialer or messaging app opened", "No such contact", true),
-        ActionSpec(ToolNames.MANAGE_ROUTINE, listOf("action", "days?", "title?", "startTime?", "durationMinutes?", "newTitle?"), Confirmation.SETTING, null, "Saved routine read back", "No such step / day clash / which schedule?", true),
+        ActionSpec(ToolNames.MANAGE_ROUTINE, listOf("action", "days?", "title?", "startTime?", "durationMinutes?", "newTitle?", "wakeTime?", "bedTime?"), Confirmation.SETTING, null, "Saved routine read back; organize shows the result before saving", "No such step / day clash / which schedule? / when does the day start and end?", true),
         ActionSpec(ToolNames.PLAN_NEXT_STEP, emptyList(), Confirmation.NEVER, null, "Read only", "Nothing planned", false),
         ActionSpec(ToolNames.PREPARE_WORK_MODE, emptyList(), Confirmation.NEVER, null, "Read only", "Nothing for work", false),
         ActionSpec(ToolNames.FIND_APP, listOf("query"), Confirmation.NEVER, null, "Read only", "No app matches, closest names", false),
@@ -85,7 +85,9 @@ object ActionRegistry {
                 is ToolCommand.LaunchApp -> openAppsWithoutAsking
                 is ToolCommand.ManageMemory -> command.action == MemoryAction.SAVE
                 // Ticking a step off is what the user just said they did, and is unticked in one tap.
-                is ToolCommand.ManageRoutine -> command.action == RoutineAction.MARK_DONE
+                // Apply and Undo are the buttons under an organized routine the user has just seen.
+                is ToolCommand.ManageRoutine -> command.action == RoutineAction.MARK_DONE ||
+                    command.action == RoutineAction.APPLY_ORGANIZE || command.action == RoutineAction.UNDO_ORGANIZE
                 else -> false
             }
             Confirmation.ALWAYS, null -> false

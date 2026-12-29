@@ -111,7 +111,6 @@ class RoutineAssistantTest {
             "can you modify my daily routine using AI?",
             "What is a good morning routine?",
             "how do I build a better routine",
-            "plan my routine for weekends",
         ).forEach { assertWithMessage(it).that(parser.parse(it)).isNull() }
     }
 

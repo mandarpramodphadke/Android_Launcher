@@ -16,8 +16,27 @@ import java.util.Locale
 object RoutineCards {
     const val KIND = "routine"
 
-    /** One schedule as the card shows it; [view] adds today's ticks, [changed] marks the step just edited. */
-    fun section(schedule: DaySchedule, use24Hour: Boolean, view: DayView? = null, changed: RoutineStep? = null): JsonObject = buildJsonObject {
+    /** 1.35: "organize my routine" needs the day's start and end; the card asks. */
+    const val STATUS_ASK = "needs_day_window"
+
+    /** 1.35: the organized routine, shown and not saved yet (Apply saves it). */
+    const val STATUS_PREVIEW = "preview"
+
+    /** What the Apply and Undo buttons under an organized routine send. */
+    const val APPLY_REQUEST = "Apply the organized routine"
+    const val UNDO_ORGANIZE_REQUEST = "Undo organizing my routine"
+
+    /**
+     * One schedule as the card shows it; [view] adds today's ticks, [changed] marks the step just
+     * edited, and [marked] the steps an organized routine added or moved.
+     */
+    fun section(
+        schedule: DaySchedule,
+        use24Hour: Boolean,
+        view: DayView? = null,
+        changed: RoutineStep? = null,
+        marked: List<RoutineStep> = emptyList(),
+    ): JsonObject = buildJsonObject {
         put("name", schedule.name)
         put("days", DayRoutineRules.daysText(schedule.days))
         view?.let { put("progress", "${it.done} of ${it.total} done today") }
@@ -30,21 +49,58 @@ object RoutineCards {
                     put("title", step.title)
                     put("kind", step.kind.name)
                     states[step.id]?.let { put("state", it.name.lowercase(Locale.ROOT)) }
-                    if (changed != null && step.title == changed.title && step.startMinutes == changed.startMinutes) put("changed", true)
+                    val isMarked = marked.any { it.title == step.title && it.startMinutes == step.startMinutes }
+                    if (isMarked || (changed != null && step.title == changed.title && step.startMinutes == changed.startMinutes)) put("changed", true)
                 }
             }
         }
     }
 
-    fun display(sections: List<JsonObject>, undo: String? = null): JsonObject = buildJsonObject {
+    /**
+     * The card: [sections], then [notes] (what organizing changed), [ask] with [replies] to tap,
+     * and the [apply] and [undo] requests.
+     */
+    fun display(
+        sections: List<JsonObject>,
+        undo: String? = null,
+        notes: List<String> = emptyList(),
+        apply: String? = null,
+        ask: String? = null,
+        replies: List<String> = emptyList(),
+    ): JsonObject = buildJsonObject {
         put("kind", KIND)
+        ask?.let { put("ask", it) }
+        if (replies.isNotEmpty()) putJsonArray("replies") { replies.forEach { add(it) } }
         putJsonArray("schedules") { sections.forEach { add(it) } }
+        if (notes.isNotEmpty()) putJsonArray("notes") { notes.forEach { add(it) } }
+        apply?.let { put("apply", it) }
         undo?.let { put("undo", it) }
     }
 
+    /**
+     * Requests to tap when the day's times are missing: "Organize my routine for weekdays from
+     * 6:30 AM to 10:30 PM", around the wake-up or bedtime the routine already has.
+     */
+    fun dayWindowReplies(days: Set<DayOfWeek>?, wake: Int?, bed: Int?): List<String> {
+        fun time(minutes: Int) = DayRoutineRules.timeText(Math.floorMod(minutes, DayRoutineRules.MINUTES_PER_DAY), use24Hour = false)
+        val where = days?.let { " for ${RoutineDays.phrase(it)}" }.orEmpty()
+        val pairs = when {
+            wake != null -> listOf(16 * 60, 16 * 60 + 30, 17 * 60).map { wake to wake + it }
+            bed != null -> listOf(17 * 60, 16 * 60 + 30, 16 * 60).map { bed - it to bed }
+            else -> listOf(6 * 60 to 22 * 60, 6 * 60 + 30 to 22 * 60 + 30, 7 * 60 to 23 * 60)
+        }
+        return pairs.map { (from, to) -> "Organize my routine$where from ${time(from)} to ${time(to)}" }
+    }
+
     /** For the model: each schedule's steps as "07:00 Gym (1 h, done)". */
-    fun data(schedules: List<Pair<DaySchedule, DayView?>>, use24Hour: Boolean, status: String? = null): JsonObject = buildJsonObject {
+    fun data(
+        schedules: List<Pair<DaySchedule, DayView?>>,
+        use24Hour: Boolean,
+        status: String? = null,
+        notes: List<String> = emptyList(),
+    ): JsonObject = buildJsonObject {
         status?.let { put("status", it) }
+        if (notes.isNotEmpty()) putJsonArray("changes") { notes.forEach { add(it) } }
         putJsonArray("schedules") {
             schedules.forEach { (schedule, view) ->
                 val states = view?.steps?.associate { it.step.id to it.state }.orEmpty()

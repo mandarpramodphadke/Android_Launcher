@@ -205,10 +205,10 @@ object ToolDefinitions {
     private val manageRoutine = function(
         name = ToolNames.MANAGE_ROUTINE,
         description = "Show or change the user's Daily routine in this launcher (repeating steps such as wake up, gym, work, study, bed). " +
-            "Use it, not the calendar or manage_planner, whenever the user says routine.",
+            "Use it, not the calendar or manage_planner, whenever the user says routine. organize fills in missing meals, work and study and fixes overlaps.",
         required = listOf("action"),
     ) {
-        enumProperty("action", RoutineAction.entries.map { it.wireName })
+        enumProperty("action", RoutineAction.entries.filter { it.forModel }.map { it.wireName })
         property("days", "string", "weekdays, weekend, every day, a day name or tomorrow; default today.")
         property("title", "string", "The step, e.g. Gym.")
         property("startTime", "string", "HH:MM, 24-hour.")

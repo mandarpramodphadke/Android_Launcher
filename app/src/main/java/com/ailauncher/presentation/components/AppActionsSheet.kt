@@ -56,12 +56,14 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
+import com.ailauncher.BuildConfig
 import com.ailauncher.data.packages.ShortcutIconData
 import com.ailauncher.domain.model.AppCategory
 import com.ailauncher.domain.model.AppInfo
 import com.ailauncher.domain.model.AppShortcut
 import com.ailauncher.domain.model.CategorySource
 import com.ailauncher.domain.model.CustomFolder
+import com.ailauncher.domain.model.DetailedCategory
 
 /** Everything the long-press menu can do with an app. */
 interface AppActionHandler {
@@ -71,6 +73,9 @@ interface AppActionHandler {
     fun hide(app: AppInfo)
     fun rename(app: AppInfo, label: String?)
     fun setCategory(app: AppInfo, category: AppCategory)
+
+    /** DETAILED_CATEGORIES: the user's choice from the detailed list. */
+    fun setDetailedCategory(app: AppInfo, category: DetailedCategory) = Unit
     fun moveInDock(app: AppInfo, offset: Int) = Unit
     suspend fun shortcuts(app: AppInfo): List<AppShortcut> = emptyList()
     fun launchShortcut(shortcut: AppShortcut, sourceBounds: Rect?, options: Bundle?) = Unit
@@ -113,7 +118,7 @@ fun AppActionsSheet(
                 Spacer(Modifier.width(16.dp))
                 Column {
                     Text(app.label, style = MaterialTheme.typography.titleMedium)
-                    val category = app.category?.displayName ?: "Uncategorized"
+                    val category = app.categoryName ?: "Uncategorized"
                     val source = when (app.categorySource) {
                         CategorySource.AI -> " · sorted by AI"
                         CategorySource.USER -> " · set by you"
@@ -214,7 +219,17 @@ fun AppActionsSheet(
             },
         )
     }
-    if (pickingCategory) {
+    if (pickingCategory && BuildConfig.DETAILED_CATEGORIES) {
+        DetailedCategoryPickerDialog(
+            current = app.shownDetailed,
+            onDismiss = { pickingCategory = false },
+            onPick = {
+                handler.setDetailedCategory(app, it)
+                pickingCategory = false
+                onDismiss()
+            },
+        )
+    } else if (pickingCategory) {
         CategoryPickerDialog(
             current = app.category,
             onDismiss = { pickingCategory = false },

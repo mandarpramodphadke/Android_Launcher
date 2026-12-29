@@ -62,8 +62,8 @@ android {
         applicationId = "com.ailauncher"
         minSdk = libs.versions.minSdk.get().toInt()
         targetSdk = libs.versions.targetSdk.get().toInt()
-        versionCode = 37
-        versionName = "1.34.0"
+        versionCode = 38
+        versionName = "1.35.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables.useSupportLibrary = true
@@ -176,6 +176,9 @@ android {
     // The first feature to graduate: on in both versions after the owner's phone test (1.33.0).
     // 1.34: ROUTINE_ASSISTANT (the assistant reads and changes the Daily routine: "add gym at 7 am
     // to my weekday routine", "move lunch to 1:30", "mark gym done"; needs DAILY_ROUTINE).
+    // 1.35: DETAILED_CATEGORIES (the owner's list of 91 app categories for the drawer, sorted by a
+    // table of well-known apps, keyword rules and the model; Android's "productivity" is only a guess).
+    // ROUTINE_ASSISTANT also gains "organize my routine".
     flavorDimensions += "distribution"
     productFlavors {
         create("full") {
@@ -232,6 +235,7 @@ android {
             buildConfigField("boolean", "APP_CLONES", "true")
             buildConfigField("boolean", "WORK_APPS", "true")
             buildConfigField("boolean", "ROUTINE_ASSISTANT", "true")
+            buildConfigField("boolean", "DETAILED_CATEGORIES", "true")
         }
         create("play") {
             dimension = "distribution"
@@ -290,6 +294,7 @@ android {
             // Graduated in 1.33.0: tested on the owner's phone, and Play's policy check passed.
             buildConfigField("boolean", "WORK_APPS", "true")
             buildConfigField("boolean", "ROUTINE_ASSISTANT", "false")
+            buildConfigField("boolean", "DETAILED_CATEGORIES", "false")
         }
     }
 

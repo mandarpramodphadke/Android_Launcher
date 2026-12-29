@@ -3,6 +3,7 @@ package com.ailauncher.domain.ai
 import com.ailauncher.domain.model.AppCategory
 import com.ailauncher.domain.model.AssistantProfile
 import com.ailauncher.domain.model.AssistantTone
+import com.ailauncher.domain.model.DetailedCategory
 import com.ailauncher.domain.model.ResponseLength
 import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
@@ -183,6 +184,23 @@ object SystemPrompts {
         append("{\"com.example.notes\": \"Productivity\"}.")
     }
 
+    /**
+     * DETAILED_CATEGORIES (1.35): the categorizer with the detailed list. Two examples per category
+     * keep it near 1,200 tokens, so a batch of 8 apps still fits a 2048-token context. Static, like every prompt here.
+     */
+    val detailedCategorizer: String = buildString {
+        append("You sort the apps of an Android launcher into categories. ")
+        append("Give every app exactly one category from this list (examples in brackets):\n")
+        DetailedCategory.entries.forEach { c ->
+            append(c.displayName).append(" (").append(c.examples.split(", ").take(2).joinToString(", ")).append(")\n")
+        }
+        append("\nPick the most specific category that fits: Chat & Messaging for WhatsApp, Notes & To-Do for Keep, ")
+        append("Calendar & Email for Gmail, Video Sharing for YouTube. Use Office & Productivity only for documents, ")
+        append("spreadsheets and slides, and Utilities & Tools only when nothing else fits.\n")
+        append("Reply with one JSON object that maps each packageName to its category, for example ")
+        append("{\"com.example.notes\": \"Notes & To-Do\"}.")
+    }
+
     fun categorizerRequest(apps: List<Pair<String, String>>): String = buildString {
         append("Categorize these apps:\n")
         apps.forEach { (pkg, label) ->
@@ -198,6 +216,19 @@ object SystemPrompts {
     fun categorizerGrammar(packageNames: List<String>): String {
         val keys = packageNames.joinToString(" | ") { "\"\\\"" + gbnfEscape(it) + "\\\"\"" }
         val values = AppCategory.entries.joinToString(" | ") { "\"\\\"" + it.displayName + "\\\"\"" }
+        return """
+            root ::= "{" ws pair ( "," ws pair )* ws "}"
+            pair ::= key ws ":" ws category
+            key ::= $keys
+            category ::= $values
+            ws ::= [ \t\n]{0,2}
+        """.trimIndent()
+    }
+
+    /** DETAILED_CATEGORIES: [categorizerGrammar] with the detailed list's names as the only values. */
+    fun detailedCategorizerGrammar(packageNames: List<String>): String {
+        val keys = packageNames.joinToString(" | ") { "\"\\\"" + gbnfEscape(it) + "\\\"\"" }
+        val values = DetailedCategory.entries.joinToString(" | ") { "\"\\\"" + gbnfEscape(it.displayName) + "\\\"\"" }
         return """
             root ::= "{" ws pair ( "," ws pair )* ws "}"
             pair ::= key ws ":" ws category

@@ -18,6 +18,7 @@ import com.ailauncher.domain.model.AppInfo
 import com.ailauncher.domain.model.CategorizationProgress
 import com.ailauncher.domain.model.CategorySource
 import com.ailauncher.domain.model.CustomFolder
+import com.ailauncher.domain.model.DetailedCategory
 import com.ailauncher.domain.model.DrawerLayout
 import com.ailauncher.domain.model.DrawerLook
 import com.ailauncher.domain.model.DrawerSort
@@ -42,6 +43,7 @@ import com.ailauncher.domain.search.FuzzyMatcher
 import com.ailauncher.domain.suggestions.AppSuggestionRanker
 import com.ailauncher.domain.suggestions.SuggestionContext
 import com.ailauncher.presentation.components.LauncherAppsViewModel
+import com.ailauncher.presentation.components.shownDetailed
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -64,8 +66,16 @@ import javax.inject.Inject
 
 data class AlphaSection(val key: String, val apps: List<AppInfo>)
 
-/** [category] is null for apps that have not been categorized yet. */
-data class CategorySection(val category: AppCategory?, val apps: List<AppInfo>)
+/**
+ * [category] is null for apps that have not been categorized yet. DETAILED_CATEGORIES: [detailed] is
+ * the section's detailed category, and [category] its broad group (for the theme's colours).
+ */
+data class CategorySection(val category: AppCategory?, val apps: List<AppInfo>, val detailed: DetailedCategory? = null) {
+    val title: String get() = detailed?.displayName ?: category?.displayName ?: "Not sorted yet"
+
+    /** Unique per section: several detailed sections share a broad group. */
+    val key: String get() = detailed?.name ?: category?.name ?: "none"
+}
 
 data class DrawerUiState(
     val loading: Boolean = true,
@@ -219,7 +229,7 @@ class AppDrawerViewModel @Inject constructor(
             }.map { it.first },
             totalApps = visible.size,
             notSortedByAi = visible.distinctBy { it.packageName }
-                .count { it.categorySource == null || it.categorySource == CategorySource.HEURISTIC },
+                .count { it.categorySource == null || it.categorySource == CategorySource.HEURISTIC || needsDetailedSort(it) },
             progress = extras.progress,
             modelReady = extras.modelReady,
             folders = extras.folders,
@@ -295,6 +305,14 @@ class AppDrawerViewModel @Inject constructor(
     }
 
     private fun buildCategories(sortedApps: List<AppInfo>): List<CategorySection> {
+        if (BuildConfig.DETAILED_CATEGORIES) {
+            // The owner's order; only categories that have apps.
+            val byDetailed = sortedApps.groupBy { it.shownDetailed }
+            val known = DetailedCategory.entries.mapNotNull { detailed ->
+                byDetailed[detailed]?.let { apps -> CategorySection(detailed.group, apps.sortedWith(compareByDescending<AppInfo> { it.launchCount }), detailed) }
+            }
+            return known + byDetailed[null]?.let { listOf(CategorySection(null, it)) }.orEmpty()
+        }
         val grouped = sortedApps.groupBy { it.category }
         val known = AppCategory.entries.mapNotNull { category ->
             grouped[category]?.let { apps ->
@@ -304,6 +322,10 @@ class AppDrawerViewModel @Inject constructor(
         val other = grouped[null]?.let { listOf(CategorySection(null, it)) }.orEmpty()
         return known + other
     }
+
+    /** DETAILED_CATEGORIES: sorted before 1.35, into one of the 13 broad categories, and not by the user. */
+    private fun needsDetailedSort(app: AppInfo) =
+        BuildConfig.DETAILED_CATEGORIES && app.detailed == null && app.category != null && app.categorySource != CategorySource.USER
 
     private fun sectionKey(label: String): String {
         val first = FuzzyMatcher.normalize(label).firstOrNull() ?: return "#"

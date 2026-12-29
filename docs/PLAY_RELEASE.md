@@ -67,9 +67,26 @@ Google Play doesn't allow, such as all-files access, stay in the full version.
 | 1.32 | Private Space screen with Apps, Clones and Files tabs; clones in a work profile AI Launcher owns ("clone space"), with pause, own lock and delete; private files (photos, videos, audio, documents) encrypted on the phone with viewers for photos, video and audio, PDF and text; FLAG_SECURE while open; a Private Space gesture | `PRIVATE_FILES`, `APP_CLONES` | Full only: waiting for a phone test. `APP_CLONES` can't go to Play as it is (see the policy check below); `PRIVATE_FILES` could, after the phone test |
 | 1.33 | Personal and Work in the app drawer for a work profile (Company Portal or another employer app): work apps with their badge, search, open, App info, and the work apps on/off switch | `WORK_APPS` | **In both versions** since 1.33.0: worked on the owner's phone with a Company Portal work profile (29 December 2026), and the policy check below passed |
 | 1.34 | The Daily routine in chat: show it, add, move, rename, resize or remove steps (several in one message), tick one off, Undo and Open Daily routine; routine requests no longer read the calendar; a `manage_routine` tool for the model | `ROUTINE_ASSISTANT` | Full only: waiting for a phone test (also needs `DAILY_ROUTINE`) |
+| 1.35 | The owner's 91 app categories in the AI Smart tab (a table of well-known apps, keyword rules, then the on-device model; Android's own label only as a last guess; one re-sort after updating; a 91-category picker); "organize my routine": missing regular steps, overlaps and idle time fixed between wake-up and bedtime, asking for the day's times when the routine has none, shown before Apply, with Undo | `DETAILED_CATEGORIES`; organizing is part of `ROUTINE_ASSISTANT` | Full only: waiting for a phone test |
 
 Policy check for 1.17: no new permission and no new data. Widget styles are stored with each
 widget on the phone (and in exported profiles, as part of the home screen).
+
+Policy check for 1.35:
+
+- **`DETAILED_CATEGORIES` can graduate after the phone test.** It needs no permission and adds
+  nothing to the manifest. It reads each app's name, package name and Android's declared category,
+  as the 13-group sorting already did, and the categories stay in the app's own database (no
+  migration: the same column holds the detailed name).
+- **Data safety form:** unchanged. The app list is sorted on the phone, by the built-in table and
+  rules or by the on-device model; nothing is sent anywhere.
+- **Organizing the routine** is part of `ROUTINE_ASSISTANT` and goes with it. It is worked out on
+  the phone (no model needed); nothing is saved until the user taps Apply, and Undo puts it back.
+  The model can only show an organized routine (`organize`); saving and undoing are the card's
+  buttons and are not offered to the model.
+- **AI-generated content:** the model's category for an app is a label from a fixed list; the user
+  can change it from the app's long-press menu.
+- **Log Center:** counts and timings only, never app names, step names or times.
 
 Policy check for 1.34:
 

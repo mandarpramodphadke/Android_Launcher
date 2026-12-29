@@ -20,6 +20,7 @@ import android.provider.Settings
 import android.util.Log
 import androidx.core.content.edit
 import androidx.core.net.toUri
+import com.ailauncher.BuildConfig
 import com.ailauncher.data.automation.LaunchSignals
 import com.ailauncher.data.home.DockCoordinator
 import com.ailauncher.data.local.dao.AppDao
@@ -33,7 +34,10 @@ import com.ailauncher.domain.model.AppCategory
 import com.ailauncher.domain.model.AppInfo
 import com.ailauncher.domain.model.AppShortcut
 import com.ailauncher.domain.model.AppSyncResult
+import com.ailauncher.domain.model.CategoryNames
 import com.ailauncher.domain.model.CategorySource
+import com.ailauncher.domain.model.DeclaredCategory
+import com.ailauncher.domain.model.DetailedCategory
 import com.ailauncher.domain.repository.AppRepository
 import com.ailauncher.domain.repository.CategorizationScheduler
 import com.ailauncher.domain.search.FuzzyMatcher
@@ -128,7 +132,7 @@ class PackageRepository @Inject constructor(
                 removed = removed.map { it.substringBefore('/') }.distinct(),
                 updated = updated.map { it.packageName }.distinct(),
             )
-            if (result.added.isNotEmpty()) categorizationScheduler.schedule(force = false)
+            if (result.added.isNotEmpty() || detailedUpgradeDue()) categorizationScheduler.schedule(force = false)
             result
         }
     }
@@ -299,6 +303,55 @@ class PackageRepository @Inject constructor(
 
     override suspend fun resetAutomaticCategories() = appDao.deleteAutomaticCategories()
 
+    /**
+     * DETAILED_CATEGORIES: true once, on the first sync after updating to 1.35, so apps sorted into the
+     * 13 broad categories are sorted again into the detailed list (the pass skips user choices).
+     */
+    private fun detailedUpgradeDue(): Boolean {
+        if (!BuildConfig.DETAILED_CATEGORIES || internalPrefs.getBoolean(KEY_DETAILED_SORTED, false)) return false
+        internalPrefs.edit { putBoolean(KEY_DETAILED_SORTED, true) }
+        return true
+    }
+
+    override suspend fun setDetailedCategories(categories: Map<String, DetailedCategory>, source: CategorySource) {
+        if (categories.isEmpty()) return
+        val userOwned = if (source == CategorySource.USER) emptySet() else {
+            appDao.categoriesFor(categories.keys.toList())
+                .filter { it.source == CategorySource.USER.name }
+                .mapTo(HashSet()) { it.packageName }
+        }
+        val now = System.currentTimeMillis()
+        appDao.upsertCategories(
+            categories.filterKeys { it !in userOwned }
+                .map { (pkg, category) -> AppCategoryEntity(pkg, category.name, source.name, now) },
+        )
+    }
+
+    override fun declaredCategoryOf(packageName: String): DeclaredCategory? {
+        val info = applicationInfo(packageName) ?: return null
+        return when (info.category) {
+            ApplicationInfo.CATEGORY_GAME -> DeclaredCategory.GAME
+            ApplicationInfo.CATEGORY_AUDIO -> DeclaredCategory.AUDIO
+            ApplicationInfo.CATEGORY_VIDEO -> DeclaredCategory.VIDEO
+            ApplicationInfo.CATEGORY_IMAGE -> DeclaredCategory.IMAGE
+            ApplicationInfo.CATEGORY_SOCIAL -> DeclaredCategory.SOCIAL
+            ApplicationInfo.CATEGORY_NEWS -> DeclaredCategory.NEWS
+            ApplicationInfo.CATEGORY_MAPS -> DeclaredCategory.MAPS
+            ApplicationInfo.CATEGORY_PRODUCTIVITY -> DeclaredCategory.PRODUCTIVITY
+            ApplicationInfo.CATEGORY_ACCESSIBILITY -> DeclaredCategory.ACCESSIBILITY
+            else -> null
+        }
+    }
+
+    private fun applicationInfo(packageName: String): ApplicationInfo? = runCatching {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            pm.getApplicationInfo(packageName, PackageManager.ApplicationInfoFlags.of(0L))
+        } else {
+            @Suppress("DEPRECATION")
+            pm.getApplicationInfo(packageName, 0)
+        }
+    }.getOrNull()
+
     override suspend fun addAlias(componentKey: String, alias: String) {
         val normalized = FuzzyMatcher.normalize(alias)
         if (normalized.isEmpty()) return
@@ -308,14 +361,7 @@ class PackageRepository @Inject constructor(
     override suspend fun removeAlias(alias: String) = appDao.deleteAlias(FuzzyMatcher.normalize(alias))
 
     override fun systemCategoryOf(packageName: String): AppCategory? {
-        val info = runCatching {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                pm.getApplicationInfo(packageName, PackageManager.ApplicationInfoFlags.of(0L))
-            } else {
-                @Suppress("DEPRECATION")
-                pm.getApplicationInfo(packageName, 0)
-            }
-        }.getOrNull() ?: return null
+        val info = applicationInfo(packageName) ?: return null
         return when (info.category) {
             ApplicationInfo.CATEGORY_GAME -> AppCategory.GAMES
             ApplicationInfo.CATEGORY_AUDIO, ApplicationInfo.CATEGORY_VIDEO -> AppCategory.MEDIA
@@ -378,13 +424,20 @@ class PackageRepository @Inject constructor(
         return candidates.firstOrNull()?.activityInfo?.packageName
     }
 
-    private fun AppRow.toDomain(aliases: List<String>) = AppInfo(
+    private fun AppRow.toDomain(aliases: List<String>): AppInfo {
+        // A detailed category (1.35) or, from before, one of the 13 broad ones.
+        val (broad, detailed) = CategoryNames.read(category)
+        return toDomain(aliases, broad, detailed)
+    }
+
+    private fun AppRow.toDomain(aliases: List<String>, broad: AppCategory?, detailed: DetailedCategory?) = AppInfo(
         componentKey = componentKey,
         packageName = packageName,
         activityName = activityName,
         systemLabel = label,
         customLabel = customLabel,
-        category = category?.let { name -> AppCategory.entries.firstOrNull { it.name == name } },
+        category = broad,
+        detailed = detailed,
         categorySource = categorySource?.let { name -> CategorySource.entries.firstOrNull { it.name == name } },
         isHidden = isHidden ?: false,
         dockPosition = dockPosition,
@@ -400,5 +453,6 @@ class PackageRepository @Inject constructor(
         const val TAG = "PackageRepository"
         const val SYNC_DEBOUNCE_MS = 400L
         const val KEY_DOCK_SEEDED = "dock_seeded"
+        const val KEY_DETAILED_SORTED = "detailed_categories_sorted"
     }
 }

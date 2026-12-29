@@ -167,9 +167,14 @@ sealed interface ToolCommand {
         val startMinutes: Int? = null,
         val durationMinutes: Int? = null,
         val newTitle: String? = null,
+        /** ORGANIZE: when the day starts and ends (minutes after midnight), when the user said. */
+        val wakeMinutes: Int? = null,
+        val bedMinutes: Int? = null,
     ) : ToolCommand {
         override val toolName get() = ToolNames.MANAGE_ROUTINE
-        override val isReadOnly get() = action == RoutineAction.SHOW
+
+        /** ORGANIZE only shows what it would change; APPLY_ORGANIZE saves it. */
+        override val isReadOnly get() = action == RoutineAction.SHOW || action == RoutineAction.ORGANIZE
     }
 
     /**
@@ -318,8 +323,16 @@ enum class PlannerAction(val wireName: String) {
 }
 
 /** ROUTINE_ASSISTANT: what manage_routine does. */
-enum class RoutineAction(val wireName: String) {
-    SHOW("show"), ADD_STEP("add_step"), CHANGE_STEP("change_step"), REMOVE_STEP("remove_step"), MARK_DONE("mark_done");
+enum class RoutineAction(val wireName: String, val forModel: Boolean = true) {
+    SHOW("show"), ADD_STEP("add_step"), CHANGE_STEP("change_step"), REMOVE_STEP("remove_step"), MARK_DONE("mark_done"),
+
+    /** 1.35: fill in the regular steps and fix overlaps and idle time (shown first, not saved). */
+    ORGANIZE("organize"),
+
+    /** The Apply and Undo buttons under an organized routine; not offered to the model. */
+    APPLY_ORGANIZE("apply_organize", forModel = false),
+    UNDO_ORGANIZE("undo_organize", forModel = false),
+    ;
 
     companion object {
         fun fromWire(value: String?): RoutineAction? = when (value?.trim()?.lowercase()?.replace(' ', '_')?.replace('-', '_')) {
@@ -328,6 +341,9 @@ enum class RoutineAction(val wireName: String) {
             "change_step", "change", "update", "move", "edit", "reschedule", "rename", "update_step", "move_step" -> CHANGE_STEP
             "remove_step", "remove", "delete", "drop", "delete_step" -> REMOVE_STEP
             "mark_done", "done", "complete", "check", "tick", "tick_off", "check_off", "finish" -> MARK_DONE
+            "organize", "organise", "reorganize", "tidy", "fix", "fill", "fill_gaps", "complete_routine", "organize_routine", "fix_routine" -> ORGANIZE
+            "apply_organize" -> APPLY_ORGANIZE
+            "undo_organize" -> UNDO_ORGANIZE
             else -> null
         }
     }

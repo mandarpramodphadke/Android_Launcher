@@ -12,12 +12,15 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.Undo
+import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Repeat
+import androidx.compose.material3.Button
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.SuggestionChip
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -44,19 +47,54 @@ import kotlinx.serialization.json.jsonObject
 /**
  * ROUTINE_ASSISTANT (1.34): the Daily routine in chat, from manage_routine's display: each
  * schedule with its steps (the one just changed in the accent colour, today's ticks), then "Open
- * Daily routine" and, after a change, "Undo".
+ * Daily routine" and, after a change, "Undo". 1.35, organizing: the question for the day's times
+ * with answers to tap, what changes, and "Apply".
  */
 @Composable
 internal fun RoutineCard(display: JsonObject, callbacks: ToolCardCallbacks) {
     val spacing = LauncherTheme.tokens.spacing
     val sections = display.objects("schedules")
     Column(verticalArrangement = Arrangement.spacedBy(spacing.s)) {
+        display.text("ask")?.let { question ->
+            Text(question, style = MaterialTheme.typography.titleSmall, modifier = Modifier.semantics { heading() })
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(spacing.s), verticalArrangement = Arrangement.spacedBy(spacing.xs)) {
+                display.texts("replies").forEach { reply ->
+                    SuggestionChip(
+                        onClick = { callbacks.onSend(reply) },
+                        label = { Text(reply.substringAfter(" from ", reply), maxLines = 1) },
+                        modifier = Modifier.semantics { contentDescription = reply },
+                    )
+                }
+            }
+            Text(
+                "Or type your times, like “6 am to 11 pm”.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
         sections.forEachIndexed { index, section ->
             HorizontalDivider()
             if (index > 0) Spacer(Modifier.padding(top = spacing.xxs))
             RoutineSection(section)
         }
+        val notes = display.texts("notes")
+        if (notes.isNotEmpty()) {
+            HorizontalDivider()
+            Text("What changes", style = MaterialTheme.typography.labelLarge, modifier = Modifier.semantics { heading() })
+            Column(verticalArrangement = Arrangement.spacedBy(spacing.xxs)) {
+                notes.forEach { note ->
+                    Text("• $note", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+        }
         FlowRow(horizontalArrangement = Arrangement.spacedBy(spacing.s)) {
+            display.text("apply")?.let { request ->
+                Button(onClick = { callbacks.onSend(request) }) {
+                    Icon(Icons.Rounded.Check, null, Modifier.size(18.dp))
+                    Spacer(Modifier.width(spacing.s))
+                    Text("Apply")
+                }
+            }
             callbacks.onOpenDayRoutine?.let { open ->
                 OutlinedButton(onClick = open) {
                     Icon(Icons.Rounded.Repeat, null, Modifier.size(18.dp))
@@ -159,4 +197,5 @@ private fun RoutineStepRow(step: JsonObject) {
 }
 
 private fun JsonObject.text(key: String): String? = (this[key] as? JsonPrimitive)?.contentOrNull
+private fun JsonObject.texts(key: String): List<String> = (this[key] as? JsonArray)?.mapNotNull { (it as? JsonPrimitive)?.contentOrNull }.orEmpty()
 private fun JsonObject.objects(key: String): List<JsonObject> = (this[key] as? JsonArray)?.mapNotNull { runCatching { it.jsonObject }.getOrNull() }.orEmpty()

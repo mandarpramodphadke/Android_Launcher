@@ -10,6 +10,7 @@ import com.ailauncher.domain.model.AppCategory
 import com.ailauncher.domain.model.AppInfo
 import com.ailauncher.domain.model.AppShortcut
 import com.ailauncher.domain.model.CategorySource
+import com.ailauncher.domain.model.DetailedCategory
 import com.ailauncher.domain.model.CustomFolder
 import com.ailauncher.domain.repository.AppRepository
 import com.ailauncher.domain.repository.DockRepository
@@ -91,6 +92,10 @@ abstract class LauncherAppsViewModel(
 
     override fun setCategory(app: AppInfo, category: AppCategory) {
         viewModelScope.launch { appRepository.setCategory(app.packageName, category, CategorySource.USER) }
+    }
+
+    override fun setDetailedCategory(app: AppInfo, category: DetailedCategory) {
+        viewModelScope.launch { appRepository.setDetailedCategories(mapOf(app.packageName to category), CategorySource.USER) }
     }
 
     override suspend fun shortcuts(app: AppInfo): List<AppShortcut> = shortcutRepository.shortcuts(app.packageName)
