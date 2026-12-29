@@ -194,6 +194,11 @@ data class AssistantFeatures(
      * settings screens), several steps in one request, and "it" for the app just mentioned.
      */
     val actions: Boolean = false,
+    /**
+     * ROUTINE_ASSISTANT (1.34): the Daily routine in chat (show it, add, move, rename or remove a
+     * step, tick one off) through manage_routine, instead of the calendar or the day planner.
+     */
+    val routine: Boolean = false,
 )
 
 /** When the assistant reads its replies aloud (SPOKEN_REPLIES). */

@@ -62,8 +62,8 @@ android {
         applicationId = "com.ailauncher"
         minSdk = libs.versions.minSdk.get().toInt()
         targetSdk = libs.versions.targetSdk.get().toInt()
-        versionCode = 36
-        versionName = "1.33.0"
+        versionCode = 37
+        versionName = "1.34.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables.useSupportLibrary = true
@@ -174,6 +174,8 @@ android {
     // 1.33: WORK_APPS (a Personal / Work switch in the app drawer for a work profile, such as one
     // from Company Portal: work apps with their badge, search, and the work apps on/off switch).
     // The first feature to graduate: on in both versions after the owner's phone test (1.33.0).
+    // 1.34: ROUTINE_ASSISTANT (the assistant reads and changes the Daily routine: "add gym at 7 am
+    // to my weekday routine", "move lunch to 1:30", "mark gym done"; needs DAILY_ROUTINE).
     flavorDimensions += "distribution"
     productFlavors {
         create("full") {
@@ -229,6 +231,7 @@ android {
             buildConfigField("boolean", "PRIVATE_FILES", "true")
             buildConfigField("boolean", "APP_CLONES", "true")
             buildConfigField("boolean", "WORK_APPS", "true")
+            buildConfigField("boolean", "ROUTINE_ASSISTANT", "true")
         }
         create("play") {
             dimension = "distribution"
@@ -286,6 +289,7 @@ android {
             buildConfigField("boolean", "APP_CLONES", "false")
             // Graduated in 1.33.0: tested on the owner's phone, and Play's policy check passed.
             buildConfigField("boolean", "WORK_APPS", "true")
+            buildConfigField("boolean", "ROUTINE_ASSISTANT", "false")
         }
     }
 

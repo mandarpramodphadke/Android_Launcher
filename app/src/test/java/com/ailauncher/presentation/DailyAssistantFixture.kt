@@ -6,6 +6,11 @@ import com.ailauncher.domain.assistant.DailyAssistant
 import com.ailauncher.domain.assistant.DayInputs
 import com.ailauncher.domain.dayroutine.DayRoutineRules
 import com.ailauncher.domain.dayroutine.DaySchedule
+import com.ailauncher.domain.dayroutine.RoutineCards
+import com.ailauncher.domain.dayroutine.RoutineChange
+import com.ailauncher.domain.dayroutine.RoutineEdit
+import com.ailauncher.domain.dayroutine.RoutineEditOutcome
+import com.ailauncher.domain.dayroutine.RoutineEdits
 import com.ailauncher.domain.dayroutine.RoutineStep
 import com.ailauncher.domain.dayroutine.StepKind
 import com.ailauncher.domain.model.AgendaEvent
@@ -127,6 +132,29 @@ object DailyAssistantFixture {
                     tool(ToolNames.TOGGLE_SETTING, "Turn on Do Not Disturb", "", null, ToolStatus.AWAITING_CONFIRMATION),
                 ),
             ),
+        )
+    }
+
+    /** ROUTINE_ASSISTANT: the routine shown, a step moved (with Undo), and an addition waiting for Confirm. */
+    val routine: List<ChatMessageUi> = run {
+        val weekdays = DaySchedule(1, "Weekdays", DayRoutineRules.WEEKDAYS, steps)
+        val view = day.routine!!
+        val shown = RoutineCards.display(listOf(RoutineCards.section(weekdays, use24Hour = false, view = view)))
+        val move = RoutineEdits.apply(RoutineEdit(RoutineChange.CHANGE, title = "gym", startMinutes = 6 * 60 + 45), listOf(weekdays), date, use24Hour = false)
+            as RoutineEditOutcome.Save
+        val moved = move.schedules.single()
+        val movedView = DayRoutineRules.dayView(date, moved, mapOf(1L to 0L, 2L to 0L), 9 * 60 + 41)
+        val movedCard = RoutineCards.display(
+            listOf(RoutineCards.section(moved, use24Hour = false, view = movedView, changed = move.after)),
+            RoutineCards.undo(RoutineChange.CHANGE, move.before, move.after, moved.days),
+        )
+        listOf(
+            message(1, ChatRole.USER, "What's my routine?"),
+            message(2, ChatRole.ASSISTANT, "", listOf(tool(ToolNames.MANAGE_ROUTINE, "Show your routine for today", "Today's routine (Weekdays): 2 of 4 done · next Read at 9:00 PM", shown))),
+            message(3, ChatRole.USER, "Move gym to 6:45 in my routine"),
+            message(4, ChatRole.ASSISTANT, "", listOf(tool(ToolNames.MANAGE_ROUTINE, "Routine · Change “Gym” · to 6:45 AM", move.message, movedCard))),
+            message(5, ChatRole.USER, "Add a 45 minute run at 8 am to my weekend routine"),
+            message(6, ChatRole.ASSISTANT, "", listOf(tool(ToolNames.MANAGE_ROUTINE, "Routine · Add “Run” · 8:00 AM · 45 min · for the weekend", "", null, ToolStatus.AWAITING_CONFIRMATION))),
         )
     }
 

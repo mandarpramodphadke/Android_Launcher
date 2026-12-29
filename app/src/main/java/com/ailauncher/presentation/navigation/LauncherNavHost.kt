@@ -371,6 +371,7 @@ fun LauncherNavHost(
                             onBack = { navController.popBackStack() },
                             onOpenModelSetup = { navController.navigate(ModelSetupRoute()) },
                             onOpenPlanner = { tab -> navController.navigate(PlannerRoute(tab.name)) { launchSingleTop = true } },
+                            onOpenDayRoutine = openDayRoutine,
                             onOpenSystemInfo = openSystemInfo,
                         )
                     }

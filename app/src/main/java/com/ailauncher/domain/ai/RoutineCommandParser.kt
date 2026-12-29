@@ -1,0 +1,253 @@
+package com.ailauncher.domain.ai
+
+import com.ailauncher.domain.dayroutine.DayRoutineRules
+import com.ailauncher.domain.dayroutine.RoutineDays
+import java.time.DayOfWeek
+import java.time.LocalDate
+import java.util.Locale
+
+/**
+ * ROUTINE_ASSISTANT (1.34): requests about the Daily routine, worked out on the phone so they never
+ * reach the calendar or the day planner: "add gym at 7 am to my weekday routine", "move lunch to
+ * 1:30 in my routine", "remove study from my weekend routine", "mark gym done in my routine",
+ * "what's my routine tomorrow?". Only messages that say "routine" (and not Smart Routines, which
+ * are automations) are taken; anything else, or a routine request it can't read, goes on as before.
+ */
+class RoutineCommandParser(private val today: () -> LocalDate = { LocalDate.now() }) {
+
+    /** The steps [input] asks for (several for "add gym at 7 and study at 8 to my routine"), or null. */
+    fun parse(input: String): List<ToolCommand.ManageRoutine>? {
+        val text = input.trim().trimEnd('?', '!', '.').trim()
+        if (text.isEmpty() || !mentionsRoutine(text)) return null
+        val days = RoutineDays.parse(selector(text), today())
+        val core = strip(text)
+        if (core.isEmpty() || SHOW.matches(core)) return listOf(ToolCommand.ManageRoutine(RoutineAction.SHOW, days))
+        DONE.matchEntire(core)?.let { m ->
+            val title = stepName(m.groupValues[1]) ?: return null
+            return listOf(ToolCommand.ManageRoutine(RoutineAction.MARK_DONE, days, title = title))
+        }
+        RENAME.matchEntire(core)?.let { m ->
+            val title = stepName(m.groupValues[1]) ?: return null
+            val newTitle = name(m.groupValues[2]) ?: return null
+            return listOf(ToolCommand.ManageRoutine(RoutineAction.CHANGE_STEP, days, title = title, newTitle = newTitle))
+        }
+        REMOVE.matchEntire(core)?.let { m ->
+            val title = stepName(m.groupValues[1]) ?: return null
+            return listOf(ToolCommand.ManageRoutine(RoutineAction.REMOVE_STEP, days, title = title))
+        }
+        LENGTH.matchEntire(core)?.let { m ->
+            val title = stepName(m.groupValues[1]) ?: return null
+            val minutes = duration(m.groupValues[2]) ?: return null
+            return listOf(ToolCommand.ManageRoutine(RoutineAction.CHANGE_STEP, days, title = title, durationMinutes = minutes))
+        }
+        CHANGE.matchEntire(core)?.let { m ->
+            val title = stepName(m.groupValues[1]) ?: return null
+            val target = m.groupValues[2].trim()
+            val timing = timing(target, title, bareHour = true)
+            if (timing.start == null && timing.duration == null) {
+                // "change gym to workout": a new name.
+                val newTitle = name(target) ?: return null
+                return listOf(ToolCommand.ManageRoutine(RoutineAction.CHANGE_STEP, days, title = title, newTitle = newTitle))
+            }
+            return listOf(ToolCommand.ManageRoutine(RoutineAction.CHANGE_STEP, days, title = title, startMinutes = timing.start, durationMinutes = timing.duration))
+        }
+        ADD.matchEntire(core)?.let { m ->
+            val rest = m.groupValues[1]
+            val parts = rest.split(LIST).map { it.trim() }.filter { it.isNotEmpty() }
+            if (parts.size > 1) {
+                val steps = parts.map { part -> addStep(part, days) }
+                if (steps.all { it != null }) return steps.filterNotNull()
+            }
+            // Not a list of timed steps ("add rock and roll at 7"): one step, named by all of it.
+            return addStep(rest, days)?.let(::listOf)
+        }
+        return null
+    }
+
+    /** Says "routine" (my, daily, weekday … routine) and isn't about Smart Routines. */
+    fun mentionsRoutine(text: String): Boolean = ROUTINE.containsMatchIn(text) && !SMART.containsMatchIn(text)
+
+    private fun addStep(part: String, days: Set<DayOfWeek>?): ToolCommand.ManageRoutine? {
+        val title = stepName(part) ?: return null
+        val timing = timing(part, title, bareHour = false)
+        // Without a time the model asks for one: nothing is added at a made-up time.
+        val start = timing.start ?: return null
+        return ToolCommand.ManageRoutine(RoutineAction.ADD_STEP, days, title = title, startMinutes = start, durationMinutes = timing.duration)
+    }
+
+    /** The words that say which schedule: "weekday routine", "routine for weekends", "on mondays". */
+    private fun selector(text: String): String =
+        (ROUTINE_PHRASE.findAll(text) + DAYS_PHRASE.findAll(text)).joinToString(" ") { it.value }
+
+    /** [text] without the routine, its days and polite words: "add gym at 7 am for an hour". */
+    private fun strip(text: String): String {
+        var s = ROUTINE_PHRASE.replace(text, " ")
+        s = DAYS_PHRASE.replace(s, " ")
+        s = POLITE.replace(s.replace(SPACES, " ").trim(), "")
+        return s.replace(SPACES, " ").trim().trim(',', '.', ':', '-').trim()
+    }
+
+    /** The step named in [text] without its time and length ("gym at 7 am for an hour" → "gym"). */
+    private fun stepName(text: String): String? = name(TIMING_WORDS.fold(text) { s, regex -> regex.replace(s, " ") })
+
+    /** A step's name: no quotes, articles or "step" ("the gym step" → "gym"); null when nothing is left. */
+    private fun name(text: String): String? {
+        val cleaned = text.replace(SPACES, " ").trim()
+            .trim(',', '.', ':', '"', '“', '”', '\'', '‘', '’').trim()
+            .replace(ARTICLE, "").replace(STEP_WORD, "").replace(TRAILING_LINK, "")
+            .trim().trim('"', '“', '”', '\'', '‘', '’').trim()
+        return cleaned.take(DayRoutineRules.MAX_TITLE).trim().takeIf { it.isNotEmpty() && !TIME_ONLY.matches(it) }
+    }
+
+    private data class Timing(val start: Int?, val duration: Int?)
+
+    /** "at 7 am", "7:30", "from 7 to 8 am", "for 45 minutes", "for an hour"; [bareHour]: "to 7". */
+    private fun timing(text: String, title: String, bareHour: Boolean): Timing {
+        RANGE.find(text)?.let { m ->
+            val endMeridiem = m.groupValues[6]
+            val start = clock(m.groupValues[1], m.groupValues[2], m.groupValues[3].ifEmpty { endMeridiem }, title)
+            val end = clock(m.groupValues[4], m.groupValues[5], endMeridiem, title)
+            if (start != null && end != null) {
+                val length = Math.floorMod(end - start, DayRoutineRules.MINUTES_PER_DAY)
+                return Timing(start, length.takeIf { it in 1..DayRoutineRules.MAX_DURATION })
+            }
+        }
+        val duration = DURATION.find(text)?.let { duration(it.value) }
+        val rest = DURATION.replace(text, " ")
+        val start = when {
+            NOON.containsMatchIn(rest) -> 12 * 60
+            MIDNIGHT.containsMatchIn(rest) -> 0
+            else -> {
+                val m = MERIDIEM.find(rest) ?: CLOCK.find(rest) ?: AT_HOUR.find(rest)
+                    ?: if (bareHour) BARE_HOUR.matchEntire(rest.trim()) else null
+                m?.let { clock(it.groupValues[1], it.groupValues.getOrElse(2) { "" }, it.groupValues.getOrElse(3) { "" }, title) }
+            }
+        }
+        return Timing(start, duration)
+    }
+
+    /**
+     * Minutes after midnight. Without am or pm a bare hour is read the way a day usually goes: 1
+     * to 6 in the afternoon (waking up and exercise excepted), 7 to 11 in the morning (dinner, bed
+     * and the evening excepted). The card shows the time before anything is saved.
+     */
+    private fun clock(hourText: String, minuteText: String, meridiem: String, title: String): Int? {
+        var hour = hourText.toIntOrNull() ?: return null
+        val minute = minuteText.ifEmpty { "0" }.toIntOrNull() ?: return null
+        val lower = title.lowercase(Locale.ROOT)
+        when (meridiem.lowercase(Locale.ROOT).replace(".", "")) {
+            "pm" -> if (hour in 1..11) hour += 12
+            "am" -> if (hour == 12) hour = 0
+            else -> when {
+                hourText.length == 2 && hourText.startsWith("0") -> Unit
+                hour in 1..6 && !EARLY.containsMatchIn(lower) -> hour += 12
+                hour in 7..11 && LATE.containsMatchIn(lower) -> hour += 12
+            }
+        }
+        return if (hour in 0..23 && minute in 0..59) hour * 60 + minute else null
+    }
+
+    /** "45 minutes", "an hour", "1.5 hours", "1 h 30 min", "half an hour", "an hour and a half". */
+    private fun duration(text: String): Int? {
+        val t = text.lowercase(Locale.ROOT)
+        if (HALF_HOUR.containsMatchIn(t)) return 30
+        if (HOUR_AND_HALF.containsMatchIn(t)) return 90
+        val amounts = AMOUNT.findAll(t).toList()
+        if (amounts.isEmpty()) return null
+        val minutes = amounts.sumOf { m ->
+            val amount = m.groupValues[1].toDoubleOrNull() ?: NUMBERS[m.groupValues[1]] ?: 0.0
+            if (m.groupValues[2].startsWith("h")) amount * 60 else amount
+        }.toInt()
+        return minutes.takeIf { it in 1..DayRoutineRules.MAX_DURATION }
+    }
+
+    private companion object {
+        val I = setOf(RegexOption.IGNORE_CASE)
+        const val DAY_WORDS = "(?:mon|tues|wednes|thurs|fri|satur|sun)day"
+        const val WHEN = """(?:week\s*days?|weekends?|every\s*day|today|tomorrow|$DAY_WORDS's|${DAY_WORDS}s?)"""
+
+        val ROUTINE = Regex("""\broutine\b""", I)
+        /** Smart Routines ("make a routine when I get home") are automations, not the day's steps. */
+        val SMART = Regex("""\b(?:smart|automation|automated|automatic)\s+routines?\b|\broutines\b|\bwhen(?:ever)?\s+i\b|\bif\s+i\b|\btrigger""", I)
+
+        /** "to my weekday routine", "in the daily routine", "from my routine for weekends", "my routine on mondays". */
+        val ROUTINE_PHRASE = Regex(
+            """(?:\b(?:to|in|into|on|from|of|out\s+of|for|within)\s+)?(?:\b(?:my|the|our|today's|todays|tomorrow's)\s+)?""" +
+                """(?:\b(?:daily|day|morning|evening|night|weekday|weekdays|weekend|weekends|everyday|every\s*day|$DAY_WORDS(?:'s)?)\s+)*""" +
+                """\broutine(?:'s)?\b""" +
+                """(?:\s+(?:for|on)\s+(?:the\s+)?$WHEN(?:(?:\s*,\s*|\s+and\s+)$WHEN)*\b|\s+(?:today|tomorrow)\b)?""",
+            I,
+        )
+        /** Days said apart from "routine": "on weekdays", "for the weekend", "every Monday", "every day". */
+        val DAYS_PHRASE = Regex("""\b(?:on|for|every|each)\s+(?:the\s+)?(?:week\s*days?|weekends?|${DAY_WORDS}s?)\b|\bevery\s*day\b""", I)
+        val POLITE = Regex(
+            """^(?:please|pls|hey|can\s+you|could\s+you|would\s+you|will\s+you|kindly|i\s+want\s+to|i'd\s+like\s+to|i\s+would\s+like\s+to|let's|lets)\s+|\s+please$""",
+            I,
+        )
+        val SPACES = Regex("""\s+""")
+        val LIST = Regex("""\s*,\s*(?:and\s+)?|\s+and\s+""", I)
+        val ARTICLE = Regex("""^(?:a|an|the|my|new)\s+""", I)
+        val STEP_WORD = Regex("""\s+step$|^step\s+(?:called\s+|named\s+)?""", I)
+        val TRAILING_LINK = Regex("""\s+(?:at|for|from|to|on|by|around)$""", I)
+        val TIME_ONLY = Regex("""^[\d:\s]*(?:am|pm)?$""", I)
+
+        val SHOW = Regex(
+            """^(?:show|view|see|open|read|check|tell|list|display|give|what|what's|whats|how|how's)""" +
+                """(?:\s+(?:me|us|out|in|on|is|are|does|do|look|looks|like|the|steps?|for|of|now|it|about|was|will|be|today|tomorrow|today's|whole|full|current|all|next|up|coming|left|remaining|i|have|got|planned|there))*$""",
+            I,
+        )
+        val DONE = Regex(
+            """^(?:mark|tick(?:\s+off)?|check\s+off|complete|finish|finished|done\s+with|i\s+(?:did|finished|completed|have\s+done|'ve\s+done|am\s+done\s+with))\s+(.+?)""" +
+                """(?:\s+(?:as\s+)?(?:done|complete|completed|finished|off))?$""",
+            I,
+        )
+        val RENAME = Regex("""^rename\s+(.+?)\s+(?:to|as)\s+(.+)$""", I)
+        val REMOVE = Regex("""^(?:remove|delete|drop|take\s+out|take\s+off|get\s+rid\s+of|cancel|cut)\s+(.+)$""", I)
+        val LENGTH = Regex("""^(?:make|set)\s+(.+?)\s+((?:half\s+an?\s+hour|$AMOUNT_TEXT).*?)(?:\s+long)?$""", I)
+        val CHANGE = Regex(
+            """^(?:move|change|shift|reschedule|update|push|set|make)\s+(?:the\s+)?(?:time\s+of\s+|start\s+of\s+|length\s+of\s+)?(.+?)\s+(?:to|for|until|till)\s+(.+)$""",
+            I,
+        )
+        val ADD = Regex("""^(?:add|put|insert|include|schedule|plan)\s+(.+)$""", I)
+
+        const val HOUR = """(\d{1,2})"""
+        /** am or pm, not the start of a word ("7 amazing"). */
+        const val MER = """(am|pm|a\.m\.|p\.m\.)(?![a-z])"""
+        const val MER_OPT = """(?:$MER)?"""
+        val RANGE = Regex("""\b(?:from\s+|between\s+)?$HOUR(?::(\d{2}))?\s*$MER_OPT\s*(?:-|–|to|till|until|and)\s*$HOUR(?::(\d{2}))?\s*$MER_OPT(?=\s|$|,)""", I)
+        val MERIDIEM = Regex("""\b$HOUR(?::(\d{2}))?\s*$MER""", I)
+        val CLOCK = Regex("""\b([01]?\d|2[0-3]):([0-5]\d)\b""")
+        val AT_HOUR = Regex("""\b(?:at|by|around|from)\s+$HOUR\b(?!\s*(?:min|hour|hr|h\b|:))""", I)
+        val BARE_HOUR = Regex("""^$HOUR(?::(\d{2}))?$""")
+        val NOON = Regex("""\bnoon\b""", I)
+        val MIDNIGHT = Regex("""\bmidnight\b""", I)
+        /** A length: digits ("90 min", "1.5h") or a word and a space ("an hour"), so "7 am" is never "a minute". */
+        const val WORD_NUMBER = """(?:an?|one|two|three|four|five|six|ten|fifteen|twenty|thirty|forty|forty-five|ninety)"""
+        const val LENGTH_UNIT = """(?:hours?|hrs?|h|minutes?|mins?|m)"""
+        const val AMOUNT_TEXT = """(?:\d+(?:\.\d+)?\s*$LENGTH_UNIT|$WORD_NUMBER[\s-]+(?:hours?|hrs?|minutes?|mins?))\b"""
+        val DURATION = Regex(
+            """\b(?:for\s+)?(?:half\s+an?\s+hour|(?:an?|one)\s+hour\s+and\s+a\s+half|$AMOUNT_TEXT(?:\s+(?:and\s+)?\d+\s*(?:minutes?|mins?|m)\b)?)(?:\s+long)?""",
+            I,
+        )
+        val AMOUNT = Regex("""(\d+(?:\.\d+)?|$WORD_NUMBER(?=[\s-]))[\s-]*(hours?|hrs?|h|minutes?|mins?|m)\b""")
+        val HALF_HOUR = Regex("""\bhalf\s+an?\s+hour\b""")
+        val HOUR_AND_HALF = Regex("""\b(?:an?|one)\s+hour\s+and\s+a\s+half\b""")
+        val NUMBERS = mapOf(
+            "a" to 1.0, "an" to 1.0, "one" to 1.0, "two" to 2.0, "three" to 3.0, "four" to 4.0, "five" to 5.0, "six" to 6.0,
+            "ten" to 10.0, "fifteen" to 15.0, "twenty" to 20.0, "thirty" to 30.0, "forty" to 40.0, "forty-five" to 45.0, "ninety" to 90.0,
+        )
+        /** What is taken out of "a 30 minute walk at 6 pm" to leave the step's name. */
+        val TIMING_WORDS = listOf(
+            RANGE,
+            DURATION,
+            Regex("""\b(?:at|by|around|from)\s+(?:noon|midnight|\d{1,2}(?::\d{2})?\s*$MER_OPT)""", I),
+            MERIDIEM,
+            CLOCK,
+            Regex("""\b(?:at\s+)?(?:noon|midnight)\b""", I),
+        )
+        /** Early in the day even without "am". */
+        val EARLY = Regex("""\b(?:wake|get\s+up|gym|work\s*out|workout|run|jog|walk|yoga|exercise|meditat|pray|swim)""")
+        /** Late in the day even without "pm". */
+        val LATE = Regex("""\b(?:dinner|supper|bed|sleep|evening|night|tv|relax)""")
+    }
+}

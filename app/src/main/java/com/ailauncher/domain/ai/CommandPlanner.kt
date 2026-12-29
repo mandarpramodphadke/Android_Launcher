@@ -27,6 +27,9 @@ class CommandPlanner(
     data class Context(val lastApp: String? = null, val isAppName: (String) -> Boolean = { false })
 
     fun plan(text: String, context: Context = Context()): List<ToolCommand>? {
+        // ROUTINE_ASSISTANT: a message about the Daily routine is read whole, never split into
+        // steps or taken for an app or a folder ("add gym to my routine").
+        if (quick.isRoutine(text)) return quick.routineSteps(text)
         val clauses = split(text)
         if (clauses.size in 2..MAX_STEPS) steps(clauses, context)?.let { return it }
         return clause(text, context.lastApp, context, inPlan = false)?.let(::listOf)

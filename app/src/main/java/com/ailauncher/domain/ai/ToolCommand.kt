@@ -4,6 +4,7 @@ import com.ailauncher.domain.model.ContactActionType
 import com.ailauncher.domain.model.FileActivityMode
 import com.ailauncher.domain.model.FileTypeFilter
 import com.ailauncher.domain.model.TodoPriority
+import java.time.DayOfWeek
 import java.time.LocalDate
 
 /**
@@ -24,7 +25,7 @@ sealed interface ToolCommand {
      * DAILY_ASSISTANT: the card already answers ("what should I do next?", "prepare work mode"),
      * worked out on the phone, so the model isn't woken to explain it.
      */
-    val answersItself: Boolean get() = this == PlanNextStep || this == PrepareWorkMode || this is FindApp
+    val answersItself: Boolean get() = this == PlanNextStep || this == PrepareWorkMode || this is FindApp || this is ManageRoutine
 
     /**
      * AI_ACTIONS (1.24): launcher actions the phone plans and runs itself ("add Spotify to my
@@ -151,6 +152,24 @@ sealed interface ToolCommand {
     ) : ToolCommand {
         override val toolName get() = ToolNames.MANAGE_PLANNER
         override val isReadOnly get() = action == PlannerAction.GET_DAY_PLAN
+    }
+
+    /**
+     * ROUTINE_ASSISTANT (1.34): the Daily routine in AI Launcher (the user's own repeating steps),
+     * not the calendar. [days] picks the schedule ("weekdays", "Saturday"); null is today's.
+     */
+    data class ManageRoutine(
+        val action: RoutineAction,
+        val days: Set<DayOfWeek>? = null,
+        /** The step to add, or the one to change, remove or tick off. */
+        val title: String? = null,
+        /** Minutes after midnight. */
+        val startMinutes: Int? = null,
+        val durationMinutes: Int? = null,
+        val newTitle: String? = null,
+    ) : ToolCommand {
+        override val toolName get() = ToolNames.MANAGE_ROUTINE
+        override val isReadOnly get() = action == RoutineAction.SHOW
     }
 
     /**
@@ -298,6 +317,22 @@ enum class PlannerAction(val wireName: String) {
     }
 }
 
+/** ROUTINE_ASSISTANT: what manage_routine does. */
+enum class RoutineAction(val wireName: String) {
+    SHOW("show"), ADD_STEP("add_step"), CHANGE_STEP("change_step"), REMOVE_STEP("remove_step"), MARK_DONE("mark_done");
+
+    companion object {
+        fun fromWire(value: String?): RoutineAction? = when (value?.trim()?.lowercase()?.replace(' ', '_')?.replace('-', '_')) {
+            "show", "get", "list", "view", "read", "show_routine", "get_routine" -> SHOW
+            "add_step", "add", "create", "insert", "new", "add_to_routine" -> ADD_STEP
+            "change_step", "change", "update", "move", "edit", "reschedule", "rename", "update_step", "move_step" -> CHANGE_STEP
+            "remove_step", "remove", "delete", "drop", "delete_step" -> REMOVE_STEP
+            "mark_done", "done", "complete", "check", "tick", "tick_off", "check_off", "finish" -> MARK_DONE
+            else -> null
+        }
+    }
+}
+
 enum class DeviceSetting(val wireName: String, val displayName: String) {
     WIFI("wifi", "Wi-Fi"),
     BLUETOOTH("bluetooth", "Bluetooth"),
@@ -353,6 +388,9 @@ object ToolNames {
     const val GET_MODEL_PERFORMANCE = "get_model_performance"
     const val PLAN_NEXT_STEP = "plan_next_step"
     const val PREPARE_WORK_MODE = "prepare_work_mode"
+
+    // ROUTINE_ASSISTANT (1.34): declared to the model only in builds that have it.
+    const val MANAGE_ROUTINE = "manage_routine"
 
     // AI_ACTIONS (1.24): quick commands only, never declared to the model.
     const val FIND_APP = "find_app"

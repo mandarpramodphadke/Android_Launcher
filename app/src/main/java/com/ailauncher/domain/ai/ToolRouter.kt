@@ -1,6 +1,8 @@
 package com.ailauncher.domain.ai
 
 import com.ailauncher.domain.ai.ModelOutputParser.string
+import com.ailauncher.domain.dayroutine.DayRoutineRules
+import com.ailauncher.domain.dayroutine.RoutineDays
 import com.ailauncher.domain.model.ContactActionType
 import com.ailauncher.domain.model.FileActivityMode
 import com.ailauncher.domain.model.FileTypeFilter
@@ -95,6 +97,8 @@ class ToolRouter(private val now: () -> ZonedDateTime = { ZonedDateTime.now() })
                 valid(manageTodo(call.arguments, call.name, userText))
             ToolNames.MANAGE_PLANNER, "planner", "plan_day", "schedule_block", "day_plan", "get_day_plan" ->
                 valid(managePlanner(call.arguments, call.name, userText))
+            ToolNames.MANAGE_ROUTINE, "routine", "daily_routine", "manage_daily_routine", "edit_routine", "update_routine", "get_routine", "show_routine" ->
+                valid(manageRoutine(call.arguments, call.name, userText))
             ToolNames.SUMMARIZE_NOTIFICATIONS, "get_notifications", "read_notifications", "notifications", "notification_digest" ->
                 valid(ToolCommand.SummarizeNotifications(call.arguments.firstString("appName", "app_name", "app")?.takeUnless { it.lowercase(Locale.ROOT) in ALL_APPS }))
             ToolNames.CONTACT_ACTION, "call_contact", "call", "send_sms", "send_message", "sms", "whatsapp", "text_contact", "message_contact" ->
@@ -304,6 +308,50 @@ class ToolRouter(private val now: () -> ZonedDateTime = { ZonedDateTime.now() })
             TodoAction.LIST -> ToolCommand.ManageTodo(action, listName = listName)
             else -> ToolCommand.ManageTodo(action, title = title, todoId = id)
         }
+    }
+
+    /** ROUTINE_ASSISTANT: the Daily routine; the days and times the user said win over the model's. */
+    private fun manageRoutine(args: JsonObject, toolName: String, userText: String?): ToolCommand {
+        val today = now().toLocalDate()
+        val title = args.firstString("title", "step", "name", "stepTitle", "step_title", "what", "activity")?.trim()?.takeIf { it.isNotEmpty() }
+        val newTitle = args.firstString("newTitle", "new_title", "newName", "new_name", "rename")?.trim()?.takeIf { it.isNotEmpty() }
+        var days = args.firstString("days", "day", "schedule", "when")?.let { RoutineDays.parse(it, today, abbreviations = true) }
+        var start = args.firstString("startTime", "start_time", "start", "time", "at")?.let { text ->
+            val time = parseClockTime(text) ?: throw IllegalArgumentException("I couldn't understand the time \"$text\"")
+            time.hour * 60 + time.minute
+        }
+        var duration = args.int("durationMinutes") ?: args.int("duration_minutes") ?: args.int("minutes")
+            ?: args.string("duration")?.let { parseDuration(it)?.let { s -> (s / 60).toInt() } }
+        if (userText != null) {
+            RoutineDays.parse(userText, today)?.let { days = it }
+            val lower = userText.lowercase(Locale.ROOT)
+            if (!TIME_RANGE.containsMatchIn(lower) && TIME_MENTIONS.findAll(lower).count() == 1) {
+                ArgumentGrounding.mentionedTime(userText)?.let { start = it.hour * 60 + it.minute }
+            }
+            ArgumentGrounding.mentionedDurationMinutes(userText)?.let { duration = it }
+        }
+        val action = RoutineAction.fromWire(args.firstString("action", "operation", "op"))
+            ?: when {
+                toolName.equals("get_routine", ignoreCase = true) || toolName.equals("show_routine", ignoreCase = true) -> RoutineAction.SHOW
+                title == null -> RoutineAction.SHOW
+                else -> throw IllegalArgumentException("Should I show the routine, or add, change, remove or tick off a step?")
+            }
+        if (action != RoutineAction.SHOW && title == null) throw IllegalArgumentException("Which step of the routine?")
+        when (action) {
+            RoutineAction.ADD_STEP -> if (start == null) throw IllegalArgumentException("What time should \u201c$title\u201d start?")
+            RoutineAction.CHANGE_STEP -> if (start == null && duration == null && newTitle == null) {
+                throw IllegalArgumentException("What should change about \u201c$title\u201d: its time, how long it lasts or its name?")
+            }
+            else -> Unit
+        }
+        return ToolCommand.ManageRoutine(
+            action = action,
+            days = days,
+            title = title.takeIf { action != RoutineAction.SHOW },
+            startMinutes = start.takeIf { action == RoutineAction.ADD_STEP || action == RoutineAction.CHANGE_STEP },
+            durationMinutes = duration?.coerceIn(0, DayRoutineRules.MAX_DURATION).takeIf { action == RoutineAction.ADD_STEP || action == RoutineAction.CHANGE_STEP },
+            newTitle = newTitle.takeIf { action == RoutineAction.CHANGE_STEP },
+        )
     }
 
     private fun managePlanner(args: JsonObject, toolName: String, userText: String?): ToolCommand {
@@ -523,6 +571,7 @@ class ToolRouter(private val now: () -> ZonedDateTime = { ZonedDateTime.now() })
         is ToolCommand.QueryFilesByActivity -> filesSummary(command)
         is ToolCommand.ManageTodo -> todoSummary(command)
         is ToolCommand.ManagePlanner -> plannerSummary(command)
+        is ToolCommand.ManageRoutine -> routineSummary(command)
         is ToolCommand.SummarizeNotifications -> command.appName?.let { "Read notifications from $it" } ?: "Read today's notifications"
         is ToolCommand.FindApp -> "Find ${command.query}"
         is ToolCommand.PinApp -> if (command.pin) "Add ${command.appName} to favourites" else "Remove ${command.appName} from favourites"
@@ -588,6 +637,14 @@ class ToolRouter(private val now: () -> ZonedDateTime = { ZonedDateTime.now() })
                 command.priority?.let { put("priority", it.wireName) }
                 command.dueAtMillis?.let { put("dueTimestampMillis", it) }
                 command.todoId?.let { put("todoId", it) }
+            }
+            is ToolCommand.ManageRoutine -> {
+                put("action", command.action.wireName)
+                command.days?.let { put("days", RoutineDays.phrase(it)) }
+                command.title?.let { put("title", it) }
+                command.startMinutes?.let { put("startTime", "%02d:%02d".format(Locale.ROOT, it / 60, it % 60)) }
+                command.durationMinutes?.let { put("durationMinutes", it) }
+                command.newTitle?.let { put("newTitle", it) }
             }
             is ToolCommand.ManagePlanner -> {
                 put("action", command.action.wireName)
@@ -658,6 +715,32 @@ class ToolRouter(private val now: () -> ZonedDateTime = { ZonedDateTime.now() })
         TodoAction.COMPLETE -> "Mark done · ${c.title ?: "task #${c.todoId}"}"
         TodoAction.DELETE -> "Delete to-do · ${c.title ?: "task #${c.todoId}"}"
         TodoAction.LIST -> c.listName?.let { "Show the $it list" } ?: "Show your to-dos"
+    }
+
+    /** "Routine · Add Gym · 7:00 AM · 1 h · weekdays". */
+    private fun routineSummary(c: ToolCommand.ManageRoutine): String {
+        fun time(minutes: Int) = LocalTime.of(minutes / 60 % 24, minutes % 60).format(timeFormatter)
+        val days = c.days?.let { "for " + RoutineDays.phrase(it) }
+        fun named(text: String) = "\u201c" + text.replaceFirstChar { it.titlecase(Locale.getDefault()) } + "\u201d"
+        val step = c.title?.let(::named)
+        return when (c.action) {
+            RoutineAction.SHOW -> "Show your routine " + (days ?: "for today")
+            RoutineAction.ADD_STEP -> listOfNotNull(
+                "Routine · Add $step",
+                c.startMinutes?.let(::time),
+                c.durationMinutes?.takeIf { it > 0 }?.let(DayRoutineRules::durationText),
+                days,
+            ).joinToString(" · ")
+            RoutineAction.CHANGE_STEP -> listOfNotNull(
+                "Routine · Change $step",
+                c.newTitle?.let { "rename to ${named(it)}" },
+                c.startMinutes?.let { "to ${time(it)}" },
+                c.durationMinutes?.let { if (it > 0) DayRoutineRules.durationText(it) else "no set length" },
+                days,
+            ).joinToString(" · ")
+            RoutineAction.REMOVE_STEP -> listOfNotNull("Routine · Remove $step", days).joinToString(" · ")
+            RoutineAction.MARK_DONE -> "Routine · Tick off $step"
+        }
     }
 
     private fun plannerSummary(c: ToolCommand.ManagePlanner): String {

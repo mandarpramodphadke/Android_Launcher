@@ -46,6 +46,7 @@ import coil3.compose.AsyncImage
 import com.ailauncher.data.packages.AppIconData
 import com.ailauncher.domain.assistant.AssistantCards
 import com.ailauncher.presentation.components.formatBytes
+import com.ailauncher.domain.dayroutine.RoutineCards
 import com.ailauncher.presentation.planner.PlannerTab
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
@@ -87,6 +88,8 @@ class ToolCardCallbacks(
     val onGrant: (String) -> Unit = {},
     /** DAILY_ASSISTANT: sends a request as if typed ("Set a timer for 25 minutes"); actions still ask first. */
     val onSend: (String) -> Unit = {},
+    /** ROUTINE_ASSISTANT: opens the Daily routine; null where it can't be opened. */
+    val onOpenDayRoutine: (() -> Unit)? = null,
 )
 
 /** Interactive extras under a tool card, driven by the executor's `display` payload. */
@@ -101,6 +104,7 @@ fun ToolResultExtras(display: JsonObject?, callbacks: ToolCardCallbacks) {
             "todo", "todo_list" -> LinkButton(Icons.Rounded.Checklist, "Open to-dos") { callbacks.onOpenPlanner(PlannerTab.TODOS) }
             "planner" -> LinkButton(Icons.Rounded.ViewTimeline, "Open planner") { callbacks.onOpenPlanner(PlannerTab.PLAN) }
             AssistantCards.TIMELINE -> TimelineCard(display, callbacks)
+            RoutineCards.KIND -> RoutineCard(display, callbacks)
             AssistantCards.WORK_MODE -> WorkModeCard(display, callbacks)
             AssistantCards.DEVICE -> DeviceCard(display)
             "app_matches" -> AppMatches(display.array("apps").mapNotNull { json -> unusedApp(json)?.let { it to json.string("reasons").orEmpty() } }, callbacks)

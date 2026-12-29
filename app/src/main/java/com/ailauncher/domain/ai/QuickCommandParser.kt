@@ -31,8 +31,20 @@ class QuickCommandParser(
      * prepare_work_mode, and more ways of saying the phone is slow for the health check.
      */
     private val dailyAssistant: Boolean = false,
+    /**
+     * ROUTINE_ASSISTANT: messages about the Daily routine ("add gym at 7 to my routine") →
+     * manage_routine; they are never read as any other quick command.
+     */
+    private val routine: Boolean = false,
     private val now: () -> ZonedDateTime = { ZonedDateTime.now() },
 ) {
+    private val routines = RoutineCommandParser { now().toLocalDate() }
+
+    /** ROUTINE_ASSISTANT: whether [input] is about the Daily routine (then only [routineSteps] reads it). */
+    fun isRoutine(input: String): Boolean = routine && routines.mentionsRoutine(clean(input))
+
+    /** ROUTINE_ASSISTANT: the routine steps [input] asks for (one or more), or null for the model. */
+    fun routineSteps(input: String): List<ToolCommand>? = if (routine) routines.parse(clean(input)) else null
 
     fun parse(input: String): ToolCommand? {
         val text = clean(input).lowercase(Locale.ROOT)
@@ -41,6 +53,7 @@ class QuickCommandParser(
         val original = clean(input)
         // Longer inputs are only quick commands when they are clearly a message or a task.
         if (memory) memoryCommand(text, original)?.let { return it }
+        if (routine && routines.mentionsRoutine(original)) return routines.parse(original)?.singleOrNull()
         if (text.length > SHORT_LENGTH) return parseDictated(original) ?: troubleshootQuestion(text) ?: deviceQuestion(text) ?: scheduleQuestion(text)
 
         ORGANIZE.matchEntire(text)?.let { return ToolCommand.SortApps }

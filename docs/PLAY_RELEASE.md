@@ -66,9 +66,22 @@ Google Play doesn't allow, such as all-files access, stay in the full version.
 | 1.31 | (Removed in 1.32.) A finder for the phone maker's own private space | `PHONE_SPACES` (removed) | Never reached Play: it couldn't open vivo's Private space on the owner's phone |
 | 1.32 | Private Space screen with Apps, Clones and Files tabs; clones in a work profile AI Launcher owns ("clone space"), with pause, own lock and delete; private files (photos, videos, audio, documents) encrypted on the phone with viewers for photos, video and audio, PDF and text; FLAG_SECURE while open; a Private Space gesture | `PRIVATE_FILES`, `APP_CLONES` | Full only: waiting for a phone test. `APP_CLONES` can't go to Play as it is (see the policy check below); `PRIVATE_FILES` could, after the phone test |
 | 1.33 | Personal and Work in the app drawer for a work profile (Company Portal or another employer app): work apps with their badge, search, open, App info, and the work apps on/off switch | `WORK_APPS` | **In both versions** since 1.33.0: worked on the owner's phone with a Company Portal work profile (29 December 2026), and the policy check below passed |
+| 1.34 | The Daily routine in chat: show it, add, move, rename, resize or remove steps (several in one message), tick one off, Undo and Open Daily routine; routine requests no longer read the calendar; a `manage_routine` tool for the model | `ROUTINE_ASSISTANT` | Full only: waiting for a phone test (also needs `DAILY_ROUTINE`) |
 
 Policy check for 1.17: no new permission and no new data. Widget styles are stored with each
 widget on the phone (and in exported profiles, as part of the home screen).
+
+Policy check for 1.34:
+
+- **`ROUTINE_ASSISTANT` can graduate after the phone test, together with `DAILY_ROUTINE`.** It
+  needs no permission and adds nothing to the manifest. Asking about the routine now reads no
+  calendar, so it asks for the calendar permission less often.
+- **Data safety form:** unchanged. The routine is the same on-device data as before; requests are
+  read on the phone or by the on-device model, and nothing is sent anywhere.
+- **AI-generated content:** the model can only propose a change; adding, changing and removing
+  steps wait for the user's Confirm, and every change has Undo. Ticking a step off runs at once
+  (it is what the user said they did) and is unticked on the routine screen.
+- **Log Center:** the tool name, outcome and time only, never step names.
 
 Policy check for 1.33:
 

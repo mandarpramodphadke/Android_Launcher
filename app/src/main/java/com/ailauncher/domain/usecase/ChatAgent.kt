@@ -121,6 +121,7 @@ class ChatAgent @Inject constructor(
         memory = features.memory,
         troubleshooting = features.aiCore,
         dailyAssistant = features.dailyAssistant,
+        routine = features.routine,
     )
 
     /** AI_ACTIONS: requests the phone plans into steps itself. */
@@ -172,7 +173,13 @@ class ChatAgent @Inject constructor(
     }
 
     /** The tool set: fixed per n_ctx, build and memory switch, so the KV-cached prefix stays valid. */
-    private fun tools() = ToolDefinitions.forContext(llm.contextSize, features.betterAnswers, memory = memoryOn, troubleshooting = features.aiCore)
+    private fun tools() = ToolDefinitions.forContext(
+        llm.contextSize,
+        features.betterAnswers,
+        memory = memoryOn,
+        troubleshooting = features.aiCore,
+        routine = features.routine,
+    )
     private val mutex = Mutex()
 
     @Volatile
@@ -287,7 +294,7 @@ class ChatAgent @Inject constructor(
 
     /** The steps the phone runs itself for [text], or null for the model. */
     private suspend fun quickSteps(text: String): List<ToolCommand>? {
-        if (!features.actions) return quickCommands.parse(text)?.let(::listOf)
+        if (!features.actions) return quickCommands.routineSteps(text) ?: quickCommands.parse(text)?.let(::listOf)
         val apps = appRepository?.apps?.first().orEmpty()
         val now = System.currentTimeMillis()
         val context = CommandPlanner.Context(lastApp) { words ->

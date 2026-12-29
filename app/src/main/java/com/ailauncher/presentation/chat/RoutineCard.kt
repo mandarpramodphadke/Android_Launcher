@@ -1,0 +1,162 @@
+package com.ailauncher.presentation.chat
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.Undo
+import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.Repeat
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import com.ailauncher.domain.dayroutine.StepKind
+import com.ailauncher.presentation.dayroutine.KindBadge
+import com.ailauncher.presentation.theme.LauncherTheme
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.booleanOrNull
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.jsonObject
+
+/**
+ * ROUTINE_ASSISTANT (1.34): the Daily routine in chat, from manage_routine's display: each
+ * schedule with its steps (the one just changed in the accent colour, today's ticks), then "Open
+ * Daily routine" and, after a change, "Undo".
+ */
+@Composable
+internal fun RoutineCard(display: JsonObject, callbacks: ToolCardCallbacks) {
+    val spacing = LauncherTheme.tokens.spacing
+    val sections = display.objects("schedules")
+    Column(verticalArrangement = Arrangement.spacedBy(spacing.s)) {
+        sections.forEachIndexed { index, section ->
+            HorizontalDivider()
+            if (index > 0) Spacer(Modifier.padding(top = spacing.xxs))
+            RoutineSection(section)
+        }
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(spacing.s)) {
+            callbacks.onOpenDayRoutine?.let { open ->
+                OutlinedButton(onClick = open) {
+                    Icon(Icons.Rounded.Repeat, null, Modifier.size(18.dp))
+                    Spacer(Modifier.width(spacing.s))
+                    Text("Open Daily routine")
+                }
+            }
+            display.text("undo")?.let { request ->
+                TextButton(onClick = { callbacks.onSend(request) }) {
+                    Icon(Icons.AutoMirrored.Rounded.Undo, null, Modifier.size(18.dp))
+                    Spacer(Modifier.width(spacing.s))
+                    Text("Undo")
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun RoutineSection(section: JsonObject) {
+    val spacing = LauncherTheme.tokens.spacing
+    val name = section.text("name").orEmpty()
+    val days = section.text("days")
+    val progress = section.text("progress")
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Text(
+            listOfNotNull(name, days).joinToString(" · "),
+            style = MaterialTheme.typography.labelLarge,
+            modifier = Modifier.weight(1f).semantics { heading() },
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+        progress?.let {
+            Text(it, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
+    val steps = section.objects("steps")
+    if (steps.isEmpty()) {
+        Text("No steps yet.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        return
+    }
+    Column(verticalArrangement = Arrangement.spacedBy(spacing.xs)) {
+        steps.forEach { RoutineStepRow(it) }
+    }
+}
+
+@Composable
+private fun RoutineStepRow(step: JsonObject) {
+    val spacing = LauncherTheme.tokens.spacing
+    val time = step.text("time").orEmpty()
+    val title = step.text("title").orEmpty()
+    val length = step.text("length")
+    val state = step.text("state")
+    val changed = (step["changed"] as? JsonPrimitive)?.booleanOrNull == true
+    val kind = StepKind.fromName(step.text("kind"))
+    val stateLabel = when (state) {
+        "done" -> "done"
+        "now" -> "now"
+        "next" -> "next"
+        "missed" -> "not ticked off"
+        else -> null
+    }
+    val accent = MaterialTheme.colorScheme.primary
+    val description = listOfNotNull(time, title, length, stateLabel, if (changed) "just changed" else null).joinToString(", ")
+    Row(
+        Modifier.fillMaxWidth().testTag("routine-step").clearAndSetSemantics { contentDescription = description },
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            time,
+            style = MaterialTheme.typography.labelMedium,
+            color = if (changed) accent else MaterialTheme.colorScheme.onSurfaceVariant,
+            fontWeight = if (changed) FontWeight.SemiBold else FontWeight.Normal,
+            modifier = Modifier.widthIn(min = 64.dp),
+            maxLines = 1,
+        )
+        KindBadge(kind, 24.dp)
+        Spacer(Modifier.width(spacing.s))
+        Column(Modifier.weight(1f)) {
+            Text(
+                title,
+                style = MaterialTheme.typography.bodyMedium,
+                color = if (changed) accent else MaterialTheme.colorScheme.onSurface,
+                fontWeight = if (changed || state == "now") FontWeight.SemiBold else FontWeight.Normal,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            val notes = listOfNotNull(length, stateLabel.takeIf { state != "done" })
+            if (notes.isNotEmpty()) {
+                Text(
+                    notes.joinToString(" · "),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = if (state == "now" || state == "next") accent else MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                )
+            }
+        }
+        if (state == "done") Icon(Icons.Rounded.CheckCircle, "Done", Modifier.size(20.dp), tint = accent)
+    }
+}
+
+private fun JsonObject.text(key: String): String? = (this[key] as? JsonPrimitive)?.contentOrNull
+private fun JsonObject.objects(key: String): List<JsonObject> = (this[key] as? JsonArray)?.mapNotNull { runCatching { it.jsonObject }.getOrNull() }.orEmpty()

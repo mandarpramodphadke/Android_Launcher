@@ -14,6 +14,7 @@ WorkManager, Navigation Compose and Coil. No account, no Google Play services, n
 
 ## Contents
 
+1. [What's new in 1.34: change your Daily routine by asking Aura](#whats-new-in-134-change-your-daily-routine-by-asking-aura)
 1. [What's new in 1.33: work apps in the app drawer](#whats-new-in-133-work-apps-in-the-app-drawer)
 1. [What's new in 1.32: Private Space with clones and private files](#whats-new-in-132-private-space-with-clones-and-private-files)
 1. [What's new in 1.30: the low-power look, faster start-up and an accessibility check](#whats-new-in-130-the-low-power-look-faster-start-up-and-an-accessibility-check)
@@ -56,6 +57,36 @@ WorkManager, Navigation Compose and Coil. No account, no Google Play services, n
 8. [Verification performed](#verification-performed)
 9. [Known limitations](#known-limitations)
 10. [Deliverables map](#deliverables-map)
+
+---
+
+## What's new in 1.34: change your Daily routine by asking Aura
+
+Full version first (flag `ROUTINE_ASSISTANT`, with the Daily routine). Asking Aura about "my
+routine" used to reach the calendar and the day planner. Now it reads and changes the Daily
+routine you keep in AI Launcher (weekday, weekend or any days), and the calendar isn't touched.
+
+- **Show it:** "What's my routine?", "show my weekend routine", "my routine tomorrow". The card
+  lists the steps with their times and lengths, ticks off what's done today and marks what's on
+  now and next.
+- **Add steps:** "add gym at 7 am to my weekday routine", "add a 30 minute walk at 6 pm to my
+  routine", "add wake up at 6, gym at 7 and breakfast at 8 to my routine" (one card per step).
+  Without am or pm, an hour is read the way a day goes: lunch at 1 is 1 PM, wake up at 6 is 6 AM,
+  dinner at 8 is 8 PM. A day without a schedule gets one (for example "Weekends").
+- **Change steps:** "move lunch to 1:30 in my routine", "make gym 90 minutes", "rename gym to
+  workout", "remove study from my weekend routine". Steps are found by name, also by part of it
+  ("lunch" finds "Lunch break"). "Every day" changes each schedule.
+- **Tick off:** "mark gym done in my routine" ticks it off for today straight away.
+- **Asks first:** adding, changing and removing show what will happen, with Confirm. After a change
+  the card has **Undo** and **Open Daily routine**. Reminders and the routine widget follow the
+  change, as with an edit made on the routine screen.
+- **Worked out on the phone:** these requests are read without the AI model, so they work before a
+  model is downloaded. Other ways of saying it go to the model, which now has a `manage_routine`
+  tool ("use it, not the calendar, whenever the user says routine").
+- **Not Smart Routines:** "routines" and requests like "when I get home…" are still the
+  automations of Smart Routines.
+- **Permissions:** none. Nothing leaves the phone.
+- **Installing 1.34.0 (full version):** it updates over 1.33.0 (same key).
 
 ---
 

@@ -77,6 +77,7 @@ class AndroidActionExecutor @Inject constructor(
     private val diagnostics: DiagnosticsToolExecutor,
     private val daily: DailyAssistantToolExecutor,
     private val launcherActions: LauncherActionExecutor,
+    private val routine: RoutineToolExecutor,
 ) : ActionExecutor {
 
     /** Runs a tool. The Log Center gets its name, outcome and time, never its arguments. */
@@ -161,6 +162,7 @@ class AndroidActionExecutor @Inject constructor(
         ToolCommand.GetModelPerformance -> diagnostics.modelPerformance()
         ToolCommand.PlanNextStep -> daily.nextStep()
         ToolCommand.PrepareWorkMode -> daily.workMode()
+        is ToolCommand.ManageRoutine -> routine.run(command)
         is ToolCommand.FindApp -> launcherActions.findApp(command)
         is ToolCommand.PinApp -> launcherActions.pinApp(command)
         is ToolCommand.AddAppToFolder -> launcherActions.addToFolder(command)

@@ -23,7 +23,7 @@ class ActionRegistryTest {
 
     @Test
     fun theModelIsToldOnlyAboutModelTools() {
-        val declared = ToolDefinitions.forContext(8192, deviceInfo = true, memory = true, troubleshooting = true)
+        val declared = ToolDefinitions.forContext(8192, deviceInfo = true, memory = true, troubleshooting = true, routine = true)
             .map { (it["function"] as JsonObject)["name"]!!.jsonPrimitive.content }
         assertThat(ActionRegistry.ALL.filter { it.modelTool }.map { it.name }).containsExactlyElementsIn(declared)
         // The launcher actions stay out of the prompt (and so out of the KV cache).

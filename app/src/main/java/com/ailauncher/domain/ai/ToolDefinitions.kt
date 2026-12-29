@@ -41,7 +41,13 @@ object ToolDefinitions {
      * The tool set for a context window. Fixed per n_ctx (and build), so the KV-cached prefix stays
      * valid. [deviceInfo] adds get_device_info (the build's BETTER_ANSWERS switch).
      */
-    fun forContext(contextSize: Int, deviceInfo: Boolean = false, memory: Boolean = false, troubleshooting: Boolean = false): List<JsonObject> {
+    fun forContext(
+        contextSize: Int,
+        deviceInfo: Boolean = false,
+        memory: Boolean = false,
+        troubleshooting: Boolean = false,
+        routine: Boolean = false,
+    ): List<JsonObject> {
         val full = contextSize >= FULL_TOOLSET_MIN_CONTEXT
         var tools = if (full) all else compact
         if (deviceInfo) {
@@ -53,6 +59,9 @@ object ToolDefinitions {
         // [memory] (ASSISTANT_MEMORY) adds manage_memory to the full set; at 2048 tokens the quick
         // commands ("remember …", "forget …") still work.
         if (memory && full) tools = tools + manageMemory
+        // [routine] (ROUTINE_ASSISTANT) adds manage_routine to the full set, after the planner it
+        // is told apart from; at 2048 tokens the quick commands ("add gym at 7 to my routine") work.
+        if (routine && full) tools = tools.indexOf(managePlanner).let { at -> tools.take(at + 1) + manageRoutine + tools.drop(at + 1) }
         return tools
     }
 
@@ -190,6 +199,21 @@ object ToolDefinitions {
         property("durationMinutes", "integer", "Default 60.")
         property("title", "string")
         property("blockId", "integer")
+    }
+
+    /** ROUTINE_ASSISTANT: the user's own repeating day in AI Launcher, not the calendar. */
+    private val manageRoutine = function(
+        name = ToolNames.MANAGE_ROUTINE,
+        description = "Show or change the user's Daily routine in this launcher (repeating steps such as wake up, gym, work, study, bed). " +
+            "Use it, not the calendar or manage_planner, whenever the user says routine.",
+        required = listOf("action"),
+    ) {
+        enumProperty("action", RoutineAction.entries.map { it.wireName })
+        property("days", "string", "weekdays, weekend, every day, a day name or tomorrow; default today.")
+        property("title", "string", "The step, e.g. Gym.")
+        property("startTime", "string", "HH:MM, 24-hour.")
+        property("durationMinutes", "integer")
+        property("newTitle", "string")
     }
 
     private val listUnusedApps = function(

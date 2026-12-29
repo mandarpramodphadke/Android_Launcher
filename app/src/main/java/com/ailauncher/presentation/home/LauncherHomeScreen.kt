@@ -1036,6 +1036,7 @@ fun LauncherHomeScreen(
                             onBack = { scope.launch { panels.animateTo(HomePanel.HOME) } },
                             onOpenModelSetup = onOpenModelSetup,
                             onOpenPlanner = onOpenPlannerTab,
+                            onOpenDayRoutine = onOpenDayRoutine,
                             onOpenSystemInfo = openSystemInfo,
                             pendingPrompt = pendingPrompt,
                             onPromptConsumed = { pendingPrompt = null },

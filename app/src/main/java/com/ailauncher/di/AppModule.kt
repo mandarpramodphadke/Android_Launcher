@@ -219,6 +219,7 @@ object AppModule {
         aiCore = BuildConfig.AI_CORE,
         dailyAssistant = BuildConfig.DAILY_ASSISTANT,
         actions = BuildConfig.AI_ACTIONS,
+        routine = BuildConfig.ROUTINE_ASSISTANT && BuildConfig.DAILY_ROUTINE,
     )
 }
 

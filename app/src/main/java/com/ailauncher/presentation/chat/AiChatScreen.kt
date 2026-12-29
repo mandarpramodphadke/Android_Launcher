@@ -88,6 +88,7 @@ import androidx.compose.material.icons.rounded.Timer
 import androidx.compose.material.icons.rounded.TipsAndUpdates
 import androidx.compose.material.icons.rounded.ToggleOn
 import androidx.compose.material.icons.rounded.Tune
+import androidx.compose.material.icons.rounded.Repeat
 import androidx.compose.material.icons.rounded.ViewTimeline
 import androidx.compose.material.icons.rounded.Work
 import androidx.compose.material3.AlertDialog
@@ -177,6 +178,9 @@ import kotlinx.serialization.json.jsonPrimitive
 import java.io.File
 
 /** DAILY_ASSISTANT: the day-to-day requests first. */
+/** ROUTINE_ASSISTANT: a message about the Daily routine (not Smart Routines, which say "routines"). */
+private val ROUTINE_WORD = Regex("""\broutine\b""", RegexOption.IGNORE_CASE)
+
 private val DAILY_ACTIONS = listOf(
     "What should I do next?",
     "Prepare work mode",
@@ -202,6 +206,8 @@ fun AiChatScreen(
     onBack: () -> Unit,
     onOpenModelSetup: () -> Unit,
     onOpenPlanner: (PlannerTab) -> Unit = {},
+    /** ROUTINE_ASSISTANT: opens the Daily routine from a routine card. */
+    onOpenDayRoutine: (() -> Unit)? = null,
     /** The System info page; when set, swiping left (onwards from home) or the chip icon opens it. */
     onOpenSystemInfo: (() -> Unit)? = null,
     /** A message to send once (the panel was opened with a prompt); then [onPromptConsumed]. */
@@ -308,10 +314,14 @@ fun AiChatScreen(
             "notification_access" -> showDigestDisclosure = true
         }
     }
-    fun needsCalendar(text: String) = text.contains("my day", ignoreCase = true) || text.contains("schedule", ignoreCase = true) ||
-        text.contains("agenda", ignoreCase = true) || text.contains("free", ignoreCase = true) ||
-        // DAILY_ASSISTANT: "what should I do next?" and work mode read today's calendar too.
-        (BuildConfig.DAILY_ASSISTANT && (text.contains(" next", ignoreCase = true) || text.contains("work mode", ignoreCase = true)))
+    // ROUTINE_ASSISTANT: the Daily routine is the launcher's own; asking about it reads no calendar.
+    fun needsCalendar(text: String): Boolean {
+        if (BuildConfig.ROUTINE_ASSISTANT && ROUTINE_WORD.containsMatchIn(text)) return false
+        return text.contains("my day", ignoreCase = true) || text.contains("schedule", ignoreCase = true) ||
+            text.contains("agenda", ignoreCase = true) || text.contains("free", ignoreCase = true) ||
+            // DAILY_ASSISTANT: "what should I do next?" and work mode read today's calendar too.
+            (BuildConfig.DAILY_ASSISTANT && (text.contains(" next", ignoreCase = true) || text.contains("work mode", ignoreCase = true)))
+    }
 
     fun send(text: String) {
         val trimmed = text.trim()
@@ -338,6 +348,7 @@ fun AiChatScreen(
         onOpenPlanner = onOpenPlanner,
         onGrant = grant,
         onSend = ::send,
+        onOpenDayRoutine = onOpenDayRoutine,
     )
 
     fun sendInput() {
@@ -975,6 +986,7 @@ private fun toolPresentation(name: String): Pair<ImageVector, String> = when (na
     ToolNames.QUERY_FILES_BY_ACTIVITY -> Icons.Rounded.FolderOpen to "Files"
     ToolNames.MANAGE_TODO -> Icons.Rounded.Checklist to "To-do"
     ToolNames.MANAGE_PLANNER -> Icons.Rounded.ViewTimeline to "Day planner"
+    ToolNames.MANAGE_ROUTINE -> Icons.Rounded.Repeat to "Daily routine"
     ToolNames.SUMMARIZE_NOTIFICATIONS -> Icons.Rounded.NotificationsActive to "Notifications"
     ToolNames.CONTACT_ACTION -> Icons.Rounded.Call to "Contact"
     ToolNames.GET_SYSTEM_HEALTH -> Icons.Rounded.MonitorHeart to "Phone health"

@@ -747,6 +747,11 @@ class ThemeScreenshotTest {
             if (BuildConfig.DAILY_ASSISTANT) {
                 add(Shot("chat-daily-next-step-material-you") { Chat(settings(AppTheme.MATERIAL_YOU, ThemeMode.DARK), DailyAssistantFixture.nextStep) })
                 add(Shot("chat-daily-work-mode-classic-light") { Chat(settings(AppTheme.CLASSIC, ThemeMode.LIGHT), DailyAssistantFixture.workMode) })
+                if (BuildConfig.ROUTINE_ASSISTANT) {
+                    val routineCards = ToolCardCallbacks(onOpenDayRoutine = {})
+                    add(Shot("chat-routine-material-you-dark") { Chat(settings(AppTheme.MATERIAL_YOU, ThemeMode.DARK), DailyAssistantFixture.routine, cardCallbacks = routineCards) })
+                    add(Shot("chat-routine-classic-light") { Chat(settings(AppTheme.CLASSIC, ThemeMode.LIGHT), DailyAssistantFixture.routine, cardCallbacks = routineCards) })
+                }
                 add(Shot("chat-daily-phone-slow-cyber-tech") {
                     Chat(settings(AppTheme.CYBER_TECH), DailyAssistantFixture.phoneSlow, regenerableId = DailyAssistantFixture.REGENERABLE_ID)
                 })
@@ -1398,7 +1403,13 @@ class ThemeScreenshotTest {
 
     /** The assistant screen as the app draws it (top bar, conversation, input with quick actions). */
     @Composable
-    private fun Chat(settings: LauncherSettings, conversation: List<ChatMessageUi>, wallpaper: Boolean = false, regenerableId: Long? = null) {
+    private fun Chat(
+        settings: LauncherSettings,
+        conversation: List<ChatMessageUi>,
+        wallpaper: Boolean = false,
+        regenerableId: Long? = null,
+        cardCallbacks: ToolCardCallbacks = ToolCardCallbacks(),
+    ) {
         AiLauncherTheme(settings) {
             Box(Modifier.fillMaxSize().then(if (wallpaper) Modifier.background(DarkWallpaper) else Modifier)) {
             if (wallpaper) ChatBackdrop(ChatBackground.WALLPAPER, null, null, 0.55f)
@@ -1434,7 +1445,7 @@ class ThemeScreenshotTest {
                     shared = null,
                     listState = rememberLazyListState(),
                     padding = padding,
-                    cardCallbacks = ToolCardCallbacks(),
+                    cardCallbacks = cardCallbacks,
                     onConfirm = { _, _ -> },
                     onCancel = { _, _ -> },
                     onReport = {},
