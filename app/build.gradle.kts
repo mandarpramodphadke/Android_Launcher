@@ -173,6 +173,7 @@ android {
     // (second copies of apps in a work profile that AI Launcher makes and owns, the "clone space").
     // 1.33: WORK_APPS (a Personal / Work switch in the app drawer for a work profile, such as one
     // from Company Portal: work apps with their badge, search, and the work apps on/off switch).
+    // The first feature to graduate: on in both versions after the owner's phone test (1.33.0).
     flavorDimensions += "distribution"
     productFlavors {
         create("full") {
@@ -283,7 +284,8 @@ android {
             buildConfigField("boolean", "LOW_POWER_VISUALS", "false")
             buildConfigField("boolean", "PRIVATE_FILES", "false")
             buildConfigField("boolean", "APP_CLONES", "false")
-            buildConfigField("boolean", "WORK_APPS", "false")
+            // Graduated in 1.33.0: tested on the owner's phone, and Play's policy check passed.
+            buildConfigField("boolean", "WORK_APPS", "true")
         }
     }
 

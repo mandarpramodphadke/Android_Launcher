@@ -61,7 +61,7 @@ WorkManager, Navigation Compose and Coil. No account, no Google Play services, n
 
 ## What's new in 1.33: work apps in the app drawer
 
-Full version first (flag `WORK_APPS`). A work profile set up by Company Portal (Microsoft Intune) or
+Both versions (flag `WORK_APPS`, tried in the full version first). A work profile set up by Company Portal (Microsoft Intune) or
 another employer app keeps its apps (Outlook, Teams, Word…) apart from your own, so they didn't
 show in AI Launcher's drawer. Now they do.
 
@@ -80,7 +80,9 @@ show in AI Launcher's drawer. Now they do.
 - **Not shown under Work:** AI Launcher's own clone space (it stays in Private Space ▸ Clones),
   the phone's own app clones, and Android 15's private space.
 - **Permissions:** none. Android lets the home app list and open work apps.
-- **Google Play version:** unchanged for now; see [docs/PLAY_RELEASE.md](docs/PLAY_RELEASE.md).
+- **Google Play version:** the same. It is the first feature to reach the Play version, after it
+  worked on a real phone with a Company Portal work profile; see
+  [docs/PLAY_RELEASE.md](docs/PLAY_RELEASE.md).
 - **Installing 1.33.0 (full version):** it updates over 1.32.0 (same key).
 
 ---

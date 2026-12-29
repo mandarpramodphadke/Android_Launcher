@@ -65,15 +65,16 @@ Google Play doesn't allow, such as all-files access, stay in the full version.
 | 1.30 | Low-power look (off, with battery saver or always): Reduced motion, no haptics, blur, wallpaper motion, gradient, texture, pulsing indicators or ticking seconds while it is on. Both versions: the app's own Baseline Profile (faster start-up), the engine countdown only while visible, drawer rows reused by kind | `LOW_POWER_VISUALS` | Full only: waiting for a phone test (the start-up and scrolling changes are in both versions) |
 | 1.31 | (Removed in 1.32.) A finder for the phone maker's own private space | `PHONE_SPACES` (removed) | Never reached Play: it couldn't open vivo's Private space on the owner's phone |
 | 1.32 | Private Space screen with Apps, Clones and Files tabs; clones in a work profile AI Launcher owns ("clone space"), with pause, own lock and delete; private files (photos, videos, audio, documents) encrypted on the phone with viewers for photos, video and audio, PDF and text; FLAG_SECURE while open; a Private Space gesture | `PRIVATE_FILES`, `APP_CLONES` | Full only: waiting for a phone test. `APP_CLONES` can't go to Play as it is (see the policy check below); `PRIVATE_FILES` could, after the phone test |
-| 1.33 | Personal and Work in the app drawer for a work profile (Company Portal or another employer app): work apps with their badge, search, open, App info, and the work apps on/off switch | `WORK_APPS` | Full only: waiting for a phone test. Can graduate after it (see the policy check below) |
+| 1.33 | Personal and Work in the app drawer for a work profile (Company Portal or another employer app): work apps with their badge, search, open, App info, and the work apps on/off switch | `WORK_APPS` | **In both versions** since 1.33.0: worked on the owner's phone with a Company Portal work profile (29 December 2026), and the policy check below passed |
 
 Policy check for 1.17: no new permission and no new data. Widget styles are stored with each
 widget on the phone (and in exported profiles, as part of the home screen).
 
 Policy check for 1.33:
 
-- **`WORK_APPS` can graduate after the phone test.** It needs no permission and adds nothing to the
-  manifest. A home app may list, open and pause a work profile's apps with Android's
+- **`WORK_APPS` graduated in 1.33.0, after the phone test.** It needs no permission and adds
+  nothing to the manifest; the main manifest's `<queries>` for launcher activities already covers
+  the work profile's apps. A home app may list, open and pause a work profile's apps with Android's
   `LauncherApps` and `UserManager` APIs (every launcher does). AI Launcher doesn't make or manage
   the work profile, so the Device Policy rules don't apply.
 - **Data safety form:** unchanged. The list of work apps is read when the drawer needs it, kept in

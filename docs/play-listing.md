@@ -33,6 +33,8 @@ AN ASSISTANT THAT RESPECTS YOUR PRIVACY
 A HOME SCREEN THAT STAYS OUT OF YOUR WAY
 • Swipeable pages with apps, folders and widgets on a 4- or 5-column grid.
 • An app drawer you pull up with your finger, with A–Z, AI-sorted categories and your folders.
+• Work apps too: with a work profile (for example from Company Portal), the drawer has Personal
+  and Work, and a switch to turn work apps on or off.
 • Five suggested apps based on your habits, the time of day and your headphones.
 • Folders with a purpose, such as "Work: apps for my job", on any page or in the dock.
 • Private Space: hide apps behind your fingerprint, face or PIN.

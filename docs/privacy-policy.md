@@ -59,10 +59,10 @@ use the feature that needs them, and you can withdraw them at any time in Androi
   you set up the clone space, Android makes a separate profile that AI Launcher looks after, and
   AI Launcher can install a copy of an app there after you confirm on Android's install screen.
   Clones keep their own data inside that profile; deleting the clone space deletes it.
-- **Work apps** (only in the version installed outside Google Play for now). If your phone has a
-  work profile, for example from Company Portal, the app drawer lists its apps so you can open
-  them, and can turn work apps on or off when you ask. AI Launcher only reads the list of work
-  apps, keeps it in memory, and never sends it anywhere; it doesn't read the apps' data.
+- **Work apps.** If your phone has a work profile, for example from Company Portal, the app
+  drawer lists its apps so you can open them, and can turn work apps on or off when you ask.
+  AI Launcher only reads the list of work apps, keeps it in memory, and never sends it anywhere;
+  it doesn't read the apps' data.
 - **Voice input.** Speech is turned into text by your phone's speech-recognition app (the app
   asks it to work offline where possible); that app's own privacy policy applies.
 - **Reading replies aloud** (optional). The assistant's replies are spoken by your phone's
