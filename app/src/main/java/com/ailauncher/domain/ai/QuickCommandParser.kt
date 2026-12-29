@@ -53,6 +53,13 @@ class QuickCommandParser(
     fun routineReply(input: String, pending: ToolCommand.ManageRoutine, askedForTimes: Boolean): ToolCommand? =
         if (routine) routines.reply(clean(input), pending, askedForTimes) else null
 
+    /**
+     * ROUTINE_ASSISTANT (1.36): [input] as a follow-up to the routine request [last] that names
+     * other days only ("what about weekends?", "same for Saturday"), or null.
+     */
+    fun routineFollowUp(input: String, last: ToolCommand.ManageRoutine): ToolCommand? =
+        if (routine) routines.followUp(clean(input), last) else null
+
     fun parse(input: String): ToolCommand? {
         val text = clean(input).lowercase(Locale.ROOT)
         if (text.isEmpty() || text.length > MAX_LENGTH) return null

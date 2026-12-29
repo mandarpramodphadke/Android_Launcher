@@ -14,6 +14,7 @@ WorkManager, Navigation Compose and Coil. No account, no Google Play services, n
 
 ## Contents
 
+1. [What's new in 1.36: follow-up questions keep the conversation](#whats-new-in-136-follow-up-questions-keep-the-conversation)
 1. [What's new in 1.35: 91 app categories, and "organize my routine"](#whats-new-in-135-91-app-categories-and-organize-my-routine)
 1. [What's new in 1.34: change your Daily routine by asking Aura](#whats-new-in-134-change-your-daily-routine-by-asking-aura)
 1. [What's new in 1.33: work apps in the app drawer](#whats-new-in-133-work-apps-in-the-app-drawer)
@@ -58,6 +59,38 @@ WorkManager, Navigation Compose and Coil. No account, no Google Play services, n
 8. [Verification performed](#verification-performed)
 9. [Known limitations](#known-limitations)
 10. [Deliverables map](#deliverables-map)
+
+---
+
+## What's new in 1.36: follow-up questions keep the conversation
+
+Full version first (flag `CHAT_CONTEXT`; routine follow-ups are part of `ROUTINE_ASSISTANT`).
+After "See my routine and check if anything is missing", a follow-up such as "what about
+weekends" used to be answered as if it were the first question. The earlier question and its
+routine had been left out of the prompt to make room for the reply: the space was worked out by
+a rough guess (characters ÷ 3) that took the fixed part of the prompt for about 3,100 tokens when
+it is 2,500, and counted a routine's times for fewer tokens than they are.
+
+- **Routine follow-ups are worked out on the phone:** right after a routine card, "what about
+  weekends", "and Saturday?", "same for the weekend", "weekends too" or "and tomorrow?" do the
+  same thing (show, organize, add, move or remove) for those days. Anything else goes to the model
+  as before. "See my routine and check if anything is missing" is now read as "organize".
+- **The last five questions always go to the model** with their answers, and up to four more
+  until the next fold. The newest one stays as it was (with a routine's steps, or a long answer),
+  so "is lunch long enough there?" or "make it shorter" work. Older ones are compacted: answers
+  cut to their start, a tool's result to its message, and no time line.
+- **After that, older questions are compacted, five at a time,** into one line each ("Q: … → A:
+  …", up to ten lines), before the oldest whole question. Folding five at a time keeps each prompt
+  the start of the next one, so the model's prompt cache still holds it and answers start as fast.
+- **The size is counted, not guessed:** the model counts the fixed part of the prompt (system
+  prompt and tools) once, and the rest is estimated from its letters, digits and other characters
+  so that it never comes out below the real count. If it doesn't all fit, answers are shortened
+  first, then fewer lines are kept, and only on a 2,048-token context fewer than five questions.
+- **Thinking mode** now keeps earlier questions too: a quarter of the context is left for thinking
+  and the answer instead of half.
+- **Nothing extra runs:** compacting needs no model run (no extra battery), and nothing leaves the
+  phone. **Permissions:** none.
+- **Installing 1.36.0 (full version):** it updates over 1.35.0 (same key).
 
 ---
 
@@ -1679,7 +1712,11 @@ shader variants are skipped at build time (ggml detects this).
 **`llm_engine.cpp` features**:
 - **Prefix KV caching.** The longest common token prefix with the previous request is reused.
   System prompts are kept free of the clock so the ~1k-token tools block is evaluated once, and
-  `ChatAgent.warmUp()` pre-fills it when the chat opens.
+  `ChatAgent.warmUp()` pre-fills it when the chat opens. With `CHAT_CONTEXT` (1.36),
+  `ConversationWindow` picks the earlier questions (the last five whole, older ones folded five at
+  a time into lines) so that each prompt starts with the one before it, and the fixed prefix is
+  counted once with the model's tokenizer (`LlmEngine.countTokens`); the rest uses
+  `TokenEstimate`, which is never below Qwen3's own count on the measured samples.
 - **Grammar-constrained sampling** with rejection sampling: the expensive full-vocabulary grammar
   check runs only when needed.
 - **UTF-8-safe streaming.** Multi-byte characters are never split across callbacks.

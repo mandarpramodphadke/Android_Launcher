@@ -62,8 +62,8 @@ android {
         applicationId = "com.ailauncher"
         minSdk = libs.versions.minSdk.get().toInt()
         targetSdk = libs.versions.targetSdk.get().toInt()
-        versionCode = 38
-        versionName = "1.35.0"
+        versionCode = 39
+        versionName = "1.36.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables.useSupportLibrary = true
@@ -179,6 +179,9 @@ android {
     // 1.35: DETAILED_CATEGORIES (the owner's list of 91 app categories for the drawer, sorted by a
     // table of well-known apps, keyword rules and the model; Android's "productivity" is only a guess).
     // ROUTINE_ASSISTANT also gains "organize my routine".
+    // 1.36: CHAT_CONTEXT (follow-up questions: the last five questions and answers always reach the
+    // model, older ones folded into one line each; the system prompt counted by the model's own
+    // tokenizer). ROUTINE_ASSISTANT also reads "what about weekends?" after a routine request.
     flavorDimensions += "distribution"
     productFlavors {
         create("full") {
@@ -236,6 +239,7 @@ android {
             buildConfigField("boolean", "WORK_APPS", "true")
             buildConfigField("boolean", "ROUTINE_ASSISTANT", "true")
             buildConfigField("boolean", "DETAILED_CATEGORIES", "true")
+            buildConfigField("boolean", "CHAT_CONTEXT", "true")
         }
         create("play") {
             dimension = "distribution"
@@ -295,6 +299,7 @@ android {
             buildConfigField("boolean", "WORK_APPS", "true")
             buildConfigField("boolean", "ROUTINE_ASSISTANT", "false")
             buildConfigField("boolean", "DETAILED_CATEGORIES", "false")
+            buildConfigField("boolean", "CHAT_CONTEXT", "false")
         }
     }
 

@@ -166,6 +166,14 @@ object SystemPrompts {
     fun userTurnContext(sentAt: ZonedDateTime): String =
         "[Local time: ${sentAt.format(contextFormatter)}]"
 
+    /**
+     * CHAT_CONTEXT (1.36): older questions of this chat, one line each, put before the oldest
+     * question that is still there in whole. Changes only when five more are folded in, so the
+     * prompt before it stays cached.
+     */
+    fun earlierChat(lines: List<String>): String =
+        lines.joinToString("\n", prefix = "[Earlier in this chat, oldest first:\n", postfix = "]")
+
     /** e.g. "[Custom folders: Work (apps for my job), Travel]"; opened with launch_app. */
     fun folderContext(folders: List<Pair<String, String?>>): String =
         folders.take(MAX_FOLDERS_IN_CONTEXT).joinToString(prefix = "[Custom folders: ", postfix = "]") { (name, description) ->

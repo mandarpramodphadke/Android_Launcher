@@ -96,7 +96,8 @@ README.md describes the app; docs/PLAY_RELEASE.md describes the Play version and
   `MOTION_ENGINE` (1.26), `CLOCK_STUDIO`, `BATTERY_STUDIO` and `WIDGET_LIBRARY` (1.27), `WALLPAPER_STUDIO` (1.28),
   `PERSONALIZATION_STUDIO` (1.29),
   `LOW_POWER_VISUALS` (1.30), `PRIVATE_FILES` and `APP_CLONES` (1.32; 1.31's `PHONE_SPACES` was
-  removed), `ROUTINE_ASSISTANT` (1.34; 1.35 adds "organize my routine"), `DETAILED_CATEGORIES` (1.35);
+  removed), `ROUTINE_ASSISTANT` (1.34; 1.35 adds "organize my routine", 1.36 follow-ups such as "what about
+  weekends"), `DETAILED_CATEGORIES` (1.35), `CHAT_CONTEXT` (1.36);
   table in docs/PLAY_RELEASE.md. Their policy check passed: no device identifiers, and no new
   permission except `SET_WALLPAPER` (1.28, normal, in `src/full/AndroidManifest.xml` until it graduates).
   `APP_CLONES` adds `REQUEST_INSTALL_PACKAGES`, a signature permission and a profile-owner admin

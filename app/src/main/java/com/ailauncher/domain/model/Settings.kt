@@ -204,6 +204,13 @@ data class AssistantFeatures(
      * table of well-known apps, keyword rules and the model, instead of the 13 broad categories.
      */
     val detailedCategories: Boolean = false,
+    /**
+     * CHAT_CONTEXT (1.36): follow-up questions keep the conversation. The last five questions and
+     * answers always reach the model (older tool results cut to their message), older ones are
+     * folded five at a time into one line each, and the static prompt is counted by the model's
+     * own tokenizer instead of guessed.
+     */
+    val chatContext: Boolean = false,
 )
 
 /** When the assistant reads its replies aloud (SPOKEN_REPLIES). */

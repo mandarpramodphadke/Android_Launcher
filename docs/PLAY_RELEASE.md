@@ -68,9 +68,22 @@ Google Play doesn't allow, such as all-files access, stay in the full version.
 | 1.33 | Personal and Work in the app drawer for a work profile (Company Portal or another employer app): work apps with their badge, search, open, App info, and the work apps on/off switch | `WORK_APPS` | **In both versions** since 1.33.0: worked on the owner's phone with a Company Portal work profile (29 December 2026), and the policy check below passed |
 | 1.34 | The Daily routine in chat: show it, add, move, rename, resize or remove steps (several in one message), tick one off, Undo and Open Daily routine; routine requests no longer read the calendar; a `manage_routine` tool for the model | `ROUTINE_ASSISTANT` | Full only: waiting for a phone test (also needs `DAILY_ROUTINE`) |
 | 1.35 | The owner's 91 app categories in the AI Smart tab (a table of well-known apps, keyword rules, then the on-device model; Android's own label only as a last guess; one re-sort after updating; a 91-category picker); "organize my routine": missing regular steps, overlaps and idle time fixed between wake-up and bedtime, asking for the day's times when the routine has none, shown before Apply, with Undo | `DETAILED_CATEGORIES`; organizing is part of `ROUTINE_ASSISTANT` | Full only: waiting for a phone test |
+| 1.36 | Follow-up questions keep the conversation: the last five questions always reach the model with their answers, older ones compacted five at a time into one line each; the prompt size counted with the model's tokenizer instead of guessed; a quarter of the context left for thinking; routine follow-ups ("what about weekends", "and Saturday?") worked out on the phone | `CHAT_CONTEXT`; routine follow-ups are part of `ROUTINE_ASSISTANT` | Full only: waiting for a phone test |
 
 Policy check for 1.17: no new permission and no new data. Widget styles are stored with each
 widget on the phone (and in exported profiles, as part of the home screen).
+
+Policy check for 1.36:
+
+- **`CHAT_CONTEXT` can graduate after the phone test.** It needs no permission and adds nothing
+  to the manifest. It changes which earlier messages of the chat, already stored on the phone, go
+  into the on-device model's prompt; nothing new is stored and nothing is sent anywhere.
+- **Data safety form:** unchanged. Compacting older questions is plain text shortening on the
+  phone (no extra model run), and the folded lines exist only in the prompt.
+- **Routine follow-ups** are part of `ROUTINE_ASSISTANT` and go with it: they only repeat the last
+  routine request for other days, and organizing still saves nothing until the user taps Apply.
+- **AI-generated content:** unchanged; replies still carry the report option.
+- **Log Center:** nothing new is logged (no prompts, questions, answers or token counts per message).
 
 Policy check for 1.35:
 

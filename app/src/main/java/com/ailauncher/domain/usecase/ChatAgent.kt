@@ -19,6 +19,7 @@ import com.ailauncher.domain.ai.Qwen3PromptBuilder
 import com.ailauncher.domain.ai.RawToolCall
 import com.ailauncher.domain.ai.SystemPrompts
 import com.ailauncher.domain.ai.ToggleState
+import com.ailauncher.domain.ai.TokenEstimate
 import com.ailauncher.domain.ai.ToolCommand
 import com.ailauncher.domain.ai.ToolDefinitions
 import com.ailauncher.domain.ai.ToolNames
@@ -140,6 +141,17 @@ class ChatAgent @Inject constructor(
     @Volatile
     private var routineQuestion: Pair<ToolCommand.ManageRoutine, Boolean>? = null
 
+    /**
+     * ROUTINE_ASSISTANT (1.36): the routine request of the last message (typed, tapped or the
+     * model's), so the next one can be just "what about weekends?". Cleared by any other message.
+     */
+    @Volatile
+    private var lastRoutine: ToolCommand.ManageRoutine? = null
+
+    /** CHAT_CONTEXT: the static system prompt and tools, and their length in the model's own tokens. */
+    @Volatile
+    private var countedPrefix: Pair<String, Int>? = null
+
     /** Memory switched on in this build and in Settings; then [memories] is what the model sees. */
     @Volatile
     private var memoryOn = false
@@ -219,8 +231,10 @@ class ChatAgent @Inject constructor(
                 _busy.value = true
                 try {
                     chatRepository.insert(newMessage(conversationId, ChatRole.USER, trimmed, mode))
+                    val followed = lastRoutine
+                    lastRoutine = null
                     // With memory switched off in Settings, "remember …" goes to the model like any other text.
-                    val steps = quickSteps(trimmed)?.takeUnless { list -> list.any { it is ToolCommand.ManageMemory && !memoryOn } }
+                    val steps = quickSteps(trimmed, followed)?.takeUnless { list -> list.any { it is ToolCommand.ManageMemory && !memoryOn } }
                     when {
                         steps == null -> runAgentLoop(conversationId, mode)
                         steps.size == 1 -> handleQuickCommand(conversationId, steps.single(), mode)
@@ -285,6 +299,8 @@ class ChatAgent @Inject constructor(
             )
             try {
                 llm.generate(prefix, GenerationParams.fastAction(maxTokens = 0), LlmPriority.BACKGROUND).collect { }
+                // CHAT_CONTEXT: the model is loaded now, so the prompt's fixed part can be counted.
+                if (features.chatContext) countPrefixOnce()
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {
@@ -297,17 +313,20 @@ class ChatAgent @Inject constructor(
         stop()
         lastApp = null
         routineQuestion = null
+        lastRoutine = null
         scope.launch { mutex.withLock { chatRepository.clear(conversationId) } }
     }
 
     // ------------------------------------------------------------------------------------------ //
 
-    /** The steps the phone runs itself for [text], or null for the model. */
-    private suspend fun quickSteps(text: String): List<ToolCommand>? {
+    /** The steps the phone runs itself for [text] (after the routine request [followed]), or null for the model. */
+    private suspend fun quickSteps(text: String, followed: ToolCommand.ManageRoutine? = null): List<ToolCommand>? {
         routineQuestion?.let { (pending, askedForTimes) ->
             routineQuestion = null
             quickCommands.routineReply(text, pending, askedForTimes)?.let { return listOf(it) }
         }
+        // "What about weekends?" right after a routine request: the same request for those days.
+        followed?.let { last -> quickCommands.routineFollowUp(text, last)?.let { return listOf(it) } }
         if (!features.actions) return quickCommands.routineSteps(text) ?: quickCommands.parse(text)?.let(::listOf)
         val apps = appRepository?.apps?.first().orEmpty()
         val now = System.currentTimeMillis()
@@ -453,19 +472,22 @@ class ChatAgent @Inject constructor(
         val settings = settingsRepository.launcherSettings.first()
         profile = settings.assistant
         val modelConfig = if (features.aiCore) settingsRepository.modelConfig.first() else null
-        val history = chatRepository.messages(conversationId, HISTORY_LIMIT)
+        val history = chatRepository.messages(conversationId, if (features.chatContext) CONTEXT_HISTORY_LIMIT else HISTORY_LIMIT)
         val placeholder = newMessage(conversationId, ChatRole.ASSISTANT, "", mode).copy(status = MessageStatus.STREAMING)
         val message = placeholder.copy(id = chatRepository.insert(placeholder))
 
         val raw = StringBuilder()
         var stats: GenerationStats? = null
         val folders = folderContext(history.lastOrNull { it.role == ChatRole.USER }?.content)
+        // CHAT_CONTEXT: older questions folded into lines, and the compacted ones (no time line).
+        var earlier: List<String> = emptyList()
+        var compacted: Set<Long> = emptySet()
 
         /** Streams one completion for [turns] into [raw]; returns the turns that fitted the context. */
         suspend fun stream(turns: List<ChatMessage>): List<ChatMessage> {
             var window = turns
             while (true) {
-                val prompt = buildPrompt(window, mode, folders)
+                val prompt = buildPrompt(window, mode, folders, earlier = earlier, compacted = compacted)
                 val params = paramsFor(mode, prompt, modelConfig)
                 try {
                     llm.generate(prompt, params).collect { event ->
@@ -479,15 +501,30 @@ class ChatAgent @Inject constructor(
                     }
                     return window
                 } catch (e: LlmException.ContextOverflow) {
+                    if (raw.isNotEmpty()) throw e
                     val shorter = dropOldestTurn(window)
-                    if (shorter.size == window.size || raw.isNotEmpty()) throw e
-                    window = shorter
+                    when {
+                        shorter.size < window.size -> window = shorter
+                        // CHAT_CONTEXT: only the question is left; the folded lines go last.
+                        earlier.isNotEmpty() -> earlier = emptyList()
+                        else -> throw e
+                    }
                 }
             }
         }
 
         try {
-            val window = stream(trimToContext(history, mode))
+            val start = if (features.chatContext) {
+                countPrefixIfIdle()
+                fitConversation(history, mode, folders).also {
+                    earlier = it.earlier
+                    compacted = it.compacted
+                }.turns
+            } else {
+                trimToContext(history, mode)
+            }
+            val window = stream(start)
+            if (features.chatContext) countPrefixOnce()
             // Asked to write an email, the 1.7B model sometimes calls a tool that doesn't exist
             // ("write_email"). Tell it so, the way a tool would, and keep only its second answer.
             val madeUp = if (features.betterAnswers && stats?.stopReason != StopReason.CANCELLED) {
@@ -661,6 +698,7 @@ class ChatAgent @Inject constructor(
     ): ToolInvocation {
         // Reading tools, saving a memory, opening an app when allowed and the launcher actions run at once.
         val autoRun = ActionRegistry.autoRuns(command, settings.autoConfirmAppLaunch)
+        if (features.routine && command is ToolCommand.ManageRoutine) lastRoutine = command
         return ToolInvocation(
             id = newId(),
             name = command.toolName,
@@ -684,16 +722,21 @@ class ChatAgent @Inject constructor(
         mode: InferenceMode,
         folderContext: String? = null,
         profile: AssistantProfile = this.profile,
+        /** CHAT_CONTEXT: older questions as lines ([ConversationWindow]), before the first turn. */
+        earlier: List<String> = emptyList(),
+        /** CHAT_CONTEXT: earlier questions written without their time line (message ids). */
+        compacted: Set<Long> = emptySet(),
     ): String {
         val messages = mutableListOf(PromptMessage(PromptMessage.Role.SYSTEM, systemPrompt(profile)))
         val lastUser = history.indexOfLast { it.role == ChatRole.USER }
+        val firstUser = history.indexOfFirst { it.role == ChatRole.USER }
         // Folders and relevant memories go with the latest request only, like the local time.
         val latestContext = listOfNotNull(folderContext, memoryContext(history.getOrNull(lastUser)?.content)).joinToString(" ").ifEmpty { null }
         for ((index, m) in history.withIndex()) {
             when (m.role) {
                 ChatRole.USER -> messages += PromptMessage(
                     PromptMessage.Role.USER,
-                    renderUserTurn(m, latestContext.takeIf { index == lastUser }),
+                    renderUserTurn(m, latestContext.takeIf { index == lastUser }, earlier.takeIf { index == firstUser }.orEmpty(), m.id in compacted),
                 )
                 ChatRole.ASSISTANT -> {
                     if (m.status == MessageStatus.ERROR || m.status == MessageStatus.STREAMING) continue
@@ -713,10 +756,11 @@ class ChatAgent @Inject constructor(
         return Qwen3PromptBuilder.build(messages, tools(), enableThinking = mode == InferenceMode.REASONING)
     }
 
-    private fun renderUserTurn(m: ChatMessage, folderContext: String? = null): String {
+    private fun renderUserTurn(m: ChatMessage, folderContext: String? = null, earlier: List<String> = emptyList(), compacted: Boolean = false): String {
         val sentAt = Instant.ofEpochMilli(m.createdAt).atZone(ZoneId.systemDefault())
         val context = SystemPrompts.userTurnContext(sentAt) + folderContext?.let { " $it" }.orEmpty()
-        val base = m.content + "\n\n" + context
+        val before = if (earlier.isEmpty()) "" else SystemPrompts.earlierChat(earlier) + "\n\n"
+        val base = if (compacted) before + m.content else before + m.content + "\n\n" + context
         return if (m.mode == InferenceMode.FAST_ACTION) base + " " + Qwen3PromptBuilder.NO_THINK else base
     }
 
@@ -758,6 +802,74 @@ class ChatAgent @Inject constructor(
         return PromptJson.encode(data)
     }
 
+    /**
+     * CHAT_CONTEXT: the fullest [ConversationWindow] that leaves room for the reply: five earlier
+     * questions whenever they fit, then fewer, down to the question alone.
+     */
+    private fun fitConversation(history: List<ChatMessage>, mode: InferenceMode, folders: String?): ConversationWindow.Window {
+        val reserve = replyReserve(mode)
+        var window = ConversationWindow.Window(emptyList(), history)
+        for (shape in ConversationWindow.shapes(history)) {
+            window = ConversationWindow.window(history, shape)
+            val prompt = buildPrompt(window.turns, mode, folders, earlier = window.earlier, compacted = window.compacted)
+            if (promptTokens(prompt) + reserve <= llm.contextSize) return window
+        }
+        return window
+    }
+
+    /**
+     * Tokens kept free for the reply. CHAT_CONTEXT: a quarter of the context in Reasoning mode
+     * (1,024 of 4,096) instead of half, or there was no room for any earlier question at all.
+     */
+    private fun replyReserve(mode: InferenceMode): Int {
+        val share = if (features.chatContext && mode == InferenceMode.REASONING) llm.contextSize / 4 else llm.contextSize / 2
+        return minOf(GenerationParams.forMode(mode).maxTokens, share)
+    }
+
+    /**
+     * The prompt's length in tokens. CHAT_CONTEXT: the static system prompt and tools as the model
+     * counted them ([countPrefixOnce]) plus [TokenEstimate] for the rest; before that, the estimate
+     * alone. Otherwise ≈3 characters a token, as before.
+     */
+    private fun promptTokens(prompt: String): Int {
+        if (!features.chatContext) return estimateTokens(prompt)
+        val (prefix, tokens) = countedPrefix ?: return TokenEstimate.of(prompt)
+        return if (prompt.startsWith(prefix)) tokens + TokenEstimate.of(prompt.substring(prefix.length)) else TokenEstimate.of(prompt)
+    }
+
+    /** CHAT_CONTEXT: counts the system prompt and tools with the model's tokenizer, once for each prefix, off the reply's path. */
+    private fun countPrefixOnce() {
+        val prefix = staticPrefix()
+        if (countedPrefix?.first == prefix) return
+        scope.launch { count(prefix) }
+    }
+
+    /** CHAT_CONTEXT: [countPrefixOnce] right away when the model is loaded and idle (a count takes milliseconds then). */
+    private suspend fun countPrefixIfIdle() {
+        if (llm.state.value !is EngineState.Ready) return
+        val prefix = staticPrefix()
+        if (countedPrefix?.first == prefix) return
+        count(prefix)
+    }
+
+    private suspend fun count(prefix: String) {
+        val tokens = try {
+            llm.countTokens(prefix)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            null // no model loaded, or it is being swapped: the estimate stays
+        }
+        if (tokens != null && tokens > 0) countedPrefix = prefix to tokens
+    }
+
+    /** The system prompt and tools as every prompt starts (the part the warm-up caches). */
+    internal fun staticPrefix(): String = Qwen3PromptBuilder.build(
+        messages = listOf(PromptMessage(PromptMessage.Role.SYSTEM, systemPrompt(profile))),
+        tools = tools(),
+        addGenerationPrompt = false,
+    )
+
     /** Drops the oldest turns until the prompt (≈3 chars/token) leaves room for the reply. */
     private fun trimToContext(history: List<ChatMessage>, mode: InferenceMode): List<ChatMessage> {
         val reserve = minOf(GenerationParams.forMode(mode).maxTokens, llm.contextSize / 2)
@@ -780,7 +892,7 @@ class ChatAgent @Inject constructor(
     private fun paramsFor(mode: InferenceMode, prompt: String, config: ModelConfig? = null): GenerationParams {
         // AI_CORE: the Model Lab profile (sampling and length only; the prompt is unchanged).
         val base = if (features.aiCore && config != null) ModelProfiles.params(mode, config.profile, config.custom) else GenerationParams.forMode(mode)
-        val room = (llm.contextSize - estimateTokens(prompt) - 16).coerceAtLeast(64)
+        val room = (llm.contextSize - promptTokens(prompt) - 16).coerceAtLeast(64)
         return base.copy(maxTokens = minOf(base.maxTokens, room))
     }
 
@@ -816,6 +928,9 @@ class ChatAgent @Inject constructor(
     private companion object {
         const val MAX_TOOL_ROUNDS = 3
         const val HISTORY_LIMIT = 40
+
+        /** CHAT_CONTEXT: enough messages for 15 questions (5 whole, 10 as lines) with tool rounds. */
+        const val CONTEXT_HISTORY_LIMIT = 80
 
         /** The turn's answer is the newest message. */
         const val READ_ALOUD_LOOKBACK = 1

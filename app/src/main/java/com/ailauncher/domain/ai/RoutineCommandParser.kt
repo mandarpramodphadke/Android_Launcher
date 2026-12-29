@@ -16,6 +16,9 @@ import java.util.Locale
  * 1.35: "organize my routine", "update my routine if anything is missing", "fix the overlaps in
  * my routine", "organize my routine from 6:30 am to 10:30 pm"; and the answers that follow it
  * ([reply]): the day's times when they were asked for, or "apply it" after the preview.
+ *
+ * 1.36: "see my routine and check if anything is missing", "is anything missing in my routine?";
+ * and a follow-up that names other days only ([followUp]): "what about weekends?".
  */
 class RoutineCommandParser(private val today: () -> LocalDate = { LocalDate.now() }) {
 
@@ -86,6 +89,23 @@ class RoutineCommandParser(private val today: () -> LocalDate = { LocalDate.now(
     }
 
     /**
+     * A message right after the routine request [last] that only names other days: "what about
+     * weekends?", "and for Saturday?", "same for weekdays", "weekends too", "now the weekend", or
+     * just "weekends?". [last] again for those days (and the day's own wake-up and bedtime, when it
+     * was an organize with times); null for anything else, which is read as a new request.
+     */
+    fun followUp(input: String, last: ToolCommand.ManageRoutine): ToolCommand.ManageRoutine? {
+        if (last.action !in FOLLOWABLE) return null
+        val text = input.trim().trimEnd('?', '!', '.').trim()
+        val said = FOLLOW_UP.matchEntire(text)?.groupValues?.drop(1)?.firstOrNull { it.isNotBlank() } ?: return null
+        val days = RoutineDays.parse(said, today()) ?: return null
+        val words = said.lowercase(Locale.ROOT).replace(PUNCTUATION, " ").split(SPACES).filter { it.isNotEmpty() }
+        if (!words.all { it in DAY_ONLY_WORDS || DAY_NAME.matches(it) }) return null
+        if (days == last.days) return null
+        return last.copy(days = days, wakeMinutes = null, bedMinutes = null)
+    }
+
+    /**
      * When the day starts and ends, in minutes after midnight: "from 6:30 am to 10:30 pm", "6 to
      * 11", "I wake up at 6 and sleep at 11:30". Without am or pm a start is in the morning and an
      * end in the evening (12 to 4 at night after midnight).
@@ -120,8 +140,11 @@ class RoutineCommandParser(private val today: () -> LocalDate = { LocalDate.now(
     /** "organize", "tidy up", "update if anything is missing", "fix the overlaps": the whole day, not one step. */
     private fun organize(core: String, days: Set<DayOfWeek>?): ToolCommand.ManageRoutine? {
         val window = dayWindow(core)
-        val rest = listOf(RANGE, WAKE_AT, BED_AT, MY_DAY).fold(core) { s, regex -> regex.replace(s, " ") }.replace(SPACES, " ").trim()
-        val ok = ORGANIZE_STRONG.find(rest)?.let { m -> aboutTheDay(rest.removeRange(m.range), strong = true) }
+        val all = listOf(RANGE, WAKE_AT, BED_AT, MY_DAY).fold(core) { s, regex -> regex.replace(s, " ") }.replace(SPACES, " ").trim()
+        // "See my routine and check if anything is missing": the preview shows it anyway.
+        val rest = SHOW_AND.matchEntire(all)?.groupValues?.get(1)?.trim() ?: all
+        val ok = MISSING.matches(rest).takeIf { it }
+            ?: ORGANIZE_STRONG.find(rest)?.let { m -> aboutTheDay(rest.removeRange(m.range), strong = true) }
             ?: ORGANIZE_WEAK.matchEntire(rest)?.let { m -> aboutTheDay(m.groupValues[1], strong = false) }
             // "my day is 6 am to 11 pm" (said with "routine"): the times alone.
             ?: (window != null && rest.isEmpty())
@@ -301,6 +324,38 @@ class RoutineCommandParser(private val today: () -> LocalDate = { LocalDate.now(
             """^(?:update|fix|complete|fill(?:\s+(?:in|up|out))?|improve|redo|correct|adjust|make|check|review|plan|set\s+up|build|create|repair|sort)\b(.*)$""",
             I,
         )
+        /** 1.36: "see it and …", "show me and then …" before an organize request. */
+        val SHOW_AND = Regex(
+            """^(?:show|see|view|check|look\s+at|read|open|display|go\s+through)(?:\s+(?:me|it|this|that|out|over))*\s*(?:,\s*)?(?:and|then|and\s+then|&|,)\s+(.+)$""",
+            I,
+        )
+        /** 1.36: "is anything missing", "what's missing", "am I missing anything", "anything missing?". */
+        val MISSING = Regex(
+            """^(?:(?:is|are)\s+(?:there\s+)?(?:anything|something|any\s+steps?|any\s+gaps?|stuff)\s+missing|""" +
+                """(?:what|which\s+steps?)(?:'s|\s+is|\s+are)?\s+missing|(?:am|are)\s+i\s+missing\s+(?:anything|something)|""" +
+                """(?:anything|something)\s+missing|what\s+(?:am\s+i|else\s+(?:am\s+i|is))\s+missing|""" +
+                """(?:does\s+it|do\s+i)\s+(?:miss|need)\s+(?:anything|something))\b.*$""",
+            I,
+        )
+
+        /** 1.36: a follow-up to the last routine request that names days only. */
+        val FOLLOWABLE = setOf(RoutineAction.SHOW, RoutineAction.ORGANIZE, RoutineAction.ADD_STEP, RoutineAction.CHANGE_STEP, RoutineAction.REMOVE_STEP)
+        val FOLLOW_UP = Regex(
+            """^(?:(?:and|but|ok|okay|now|also|so|then|great|thanks|thank\s+you)[,\s]+)*""" +
+                """(?:(?:what|how)(?:'s|\s+is)?\s+about\s+(.+)""" +
+                """|(?:(?:do|show|check|organi[sz]e|fix|update|plan|try|make)\s+)?(?:(?:the\s+)?same(?:\s+thing)?\s+)?(?:for|on|with)\s+(.+)""" +
+                """|(?:the\s+)?same(?:\s+thing)?\s+(.+)""" +
+                """|(.+?)\s+(?:too|as\s+well|also)""" +
+                """|(.+))$""",
+            I,
+        )
+        val DAY_ONLY_WORDS = setOf(
+            "the", "my", "a", "routine", "schedule", "one", "ones", "and", "or", "&", "too", "also", "please", "plz", "as", "well",
+            "day", "days", "week", "weekday", "weekdays", "weekend", "weekends", "every", "each", "all", "everyday", "tomorrow",
+            "working", "work", "workday", "workdays", "to", "through", "-", "–", "for", "on", "then", "now", "next", "this",
+        )
+        val DAY_NAME = Regex("""(?:mon|tues|wednes|thurs|fri|satur|sun)days?|(?:mon|fri)(?:day)?""")
+
         /** "my day is …", "my day starts …": the day's times on their own. */
         val MY_DAY = Regex("""\bmy\s+day\s+(?:is|runs|goes)\b""", I)
         val STEP_CHANGE = Regex("""\d|\b(?:to|until|till|at|rename|remove|delete)\b""")
