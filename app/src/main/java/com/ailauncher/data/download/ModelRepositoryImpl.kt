@@ -1,6 +1,8 @@
 package com.ailauncher.data.download
 
+import android.app.ActivityManager
 import android.content.Context
+import android.net.Uri
 import android.provider.OpenableColumns
 import androidx.core.net.toUri
 import androidx.work.BackoffPolicy
@@ -10,7 +12,14 @@ import androidx.work.NetworkType
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkInfo
 import androidx.work.WorkManager
+import com.ailauncher.BuildConfig
 import com.ailauncher.di.ApplicationScope
+import com.ailauncher.domain.ai.ChatFormats
+import com.ailauncher.domain.ai.GgufReader
+import com.ailauncher.domain.ai.ModelImportCheck
+import com.ailauncher.domain.ai.ModelImports
+import com.ailauncher.domain.model.ChatFormat
+import com.ailauncher.domain.model.GgufDetails
 import com.ailauncher.domain.model.ModelConfig
 import com.ailauncher.domain.model.ModelFileState
 import com.ailauncher.domain.model.ModelOption
@@ -33,8 +42,10 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.json.Json
 import java.io.File
 import java.io.IOException
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -43,6 +54,10 @@ import javax.inject.Singleton
  * Owns `filesDir/models/`: the catalog models (download via [ModelDownloadWorker], one at a time),
  * user-imported `.gguf` files under `models/imported/`, the active-model choice
  * (ModelConfig.activeModelId) and a unified [fileState] of the active model for the setup screen.
+ *
+ * CUSTOM_MODELS (1.37): a picked file is checked before it is copied ([inspect]), and each import
+ * keeps what its header says (architecture, size, quantization, chat template) in
+ * `<file>.gguf.json` beside it, so its chat format is known without reading the file again.
  */
 @Singleton
 class ModelRepositoryImpl @Inject constructor(
@@ -59,6 +74,13 @@ class ModelRepositoryImpl @Inject constructor(
 
     private val fileVersion = MutableStateFlow(0)
     private val importState = MutableStateFlow<ModelFileState?>(null)
+
+    /** CUSTOM_MODELS: imported files' details by path, with the file's length and time they were read for. */
+    private val detailsCache = ConcurrentHashMap<String, CachedDetails>()
+    private val reading = ConcurrentHashMap.newKeySet<String>()
+    private val json = Json { ignoreUnknownKeys = true }
+
+    private class CachedDetails(val length: Long, val modified: Long, val details: GgufDetails?)
 
     private val activeId: StateFlow<String> = settingsRepository.modelConfig
         .map { it.activeModelId }
@@ -94,19 +116,85 @@ class ModelRepositoryImpl @Inject constructor(
     private fun importedSpecs(): List<ModelSpec> =
         importedDir.listFiles { file -> file.isFile && file.name.endsWith(GGUF_SUFFIX, ignoreCase = true) }
             ?.sortedBy { it.name.lowercase() }
-            ?.map(::importedSpec)
+            ?.map { importedSpec(it, read = true) }
             .orEmpty()
 
-    private fun importedSpec(file: File) = ModelSpec(
-        id = ModelSpec.IMPORTED_PREFIX + file.name,
-        displayName = file.nameWithoutExtension,
-        fileName = "$IMPORTED_DIR/${file.name}",
-        downloadUrl = "",
-        sizeBytes = file.length(),
-        sha256 = null,
-        license = "Your file",
-        summary = "Imported GGUF. Qwen3 / ChatML chat models work best with the launcher's tools.",
-    )
+    /**
+     * An imported file as a model. CUSTOM_MODELS: named, summarised and written to in its own
+     * chat format from its details ([read] reads them from the file when it has none yet: only on
+     * a background thread). Without them it is a Qwen3 model, as before 1.37.
+     */
+    private fun importedSpec(file: File, read: Boolean = false): ModelSpec {
+        val details = detailsOf(file, read)
+        val format = details?.let(ChatFormats::detect) ?: ChatFormat.QWEN3
+        val title = details?.let { d -> ModelImports.title(d, file.name) + ModelImports.quantization(d.fileType)?.let { " · $it" }.orEmpty() }
+        return ModelSpec(
+            id = ModelSpec.IMPORTED_PREFIX + file.name,
+            displayName = title ?: file.nameWithoutExtension,
+            fileName = "$IMPORTED_DIR/${file.name}",
+            downloadUrl = "",
+            sizeBytes = file.length(),
+            sha256 = null,
+            license = "Your file",
+            summary = details?.let { ModelImports.summary(it, format) } ?: "Imported GGUF. Qwen3 / ChatML chat models work best with the launcher's tools.",
+            recommendedRamBytes = if (details != null) ModelImports.comfortableRam(file.length()) else 0L,
+            chatFormat = format,
+            details = details,
+        )
+    }
+
+    private fun detailsFileOf(model: File) = File(model.parentFile, model.name + DETAILS_SUFFIX)
+
+    /**
+     * CUSTOM_MODELS: [file]'s details from memory or from its `.json`. If it has none (imported
+     * before 1.37), its header is read once: right here when [read], else in the background.
+     */
+    private fun detailsOf(file: File, read: Boolean): GgufDetails? {
+        if (!BuildConfig.CUSTOM_MODELS) return null
+        val length = file.length()
+        val modified = file.lastModified()
+        detailsCache[file.path]?.takeIf { it.length == length && it.modified == modified }?.let { return it.details }
+        val saved = detailsFileOf(file).takeIf { it.isFile }?.let { saved ->
+            try {
+                json.decodeFromString(GgufDetails.serializer(), saved.readText())
+            } catch (_: Exception) {
+                null
+            }
+        }
+        if (saved != null) {
+            detailsCache[file.path] = CachedDetails(length, modified, saved)
+            return saved
+        }
+        if (!read) {
+            if (reading.add(file.path)) {
+                scope.launch(Dispatchers.IO) {
+                    try {
+                        detailsOf(file, read = true)
+                        fileVersion.value++
+                    } finally {
+                        reading.remove(file.path)
+                    }
+                }
+            }
+            return null
+        }
+        val details = try {
+            file.inputStream().use(GgufReader::read)
+        } catch (_: IOException) {
+            null
+        }
+        details?.let { saveDetails(file, it) }
+        detailsCache[file.path] = CachedDetails(length, modified, details)
+        return details
+    }
+
+    private fun saveDetails(file: File, details: GgufDetails) {
+        try {
+            detailsFileOf(file).writeText(json.encodeToString(GgufDetails.serializer(), details))
+        } catch (_: IOException) {
+            // Kept in memory only; read again next time.
+        }
+    }
 
     private fun specFor(id: String): ModelSpec? = ModelCatalog.byId(id) ?: if (id.startsWith(ModelSpec.IMPORTED_PREFIX)) {
         File(importedDir, id.removePrefix(ModelSpec.IMPORTED_PREFIX)).takeIf { it.isFile }?.let(::importedSpec)
@@ -193,18 +281,46 @@ class ModelRepositoryImpl @Inject constructor(
         activeId.first { it == target.id }
     }
 
+    /** A picked file's display name and size (-1 when the provider doesn't say). */
+    private fun nameAndSize(source: Uri): Pair<String?, Long> =
+        context.contentResolver.query(source, arrayOf(OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE), null, null, null)?.use { c ->
+            if (c.moveToFirst()) {
+                (if (c.isNull(0)) null else c.getString(0)) to (if (c.isNull(1)) -1L else c.getLong(1))
+            } else {
+                null to -1L
+            }
+        } ?: (null to -1L)
+
+    override suspend fun inspect(uri: String): Result<ModelImportCheck> = withContext(Dispatchers.IO) {
+        try {
+            val source = uri.toUri()
+            val (displayName, size) = nameAndSize(source)
+            if (size in 0 until MIN_MODEL_BYTES) throw IOException("That file is too small to be a language model.")
+            val details = context.contentResolver.openInputStream(source)?.use(GgufReader::read) ?: throw IOException("Cannot open the selected file.")
+            val memory = ActivityManager.MemoryInfo().also { info -> context.getSystemService(ActivityManager::class.java)?.getMemoryInfo(info) }
+            Result.success(
+                ModelImports.check(
+                    details = details,
+                    format = ChatFormats.detect(details),
+                    fileName = displayName,
+                    fileBytes = size,
+                    totalRamBytes = memory.totalMem,
+                    freeStorageBytes = ModelDownloadWorker.allocatableBytes(context, modelsDir),
+                ),
+            )
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
     override suspend fun importFrom(uri: String): Result<Unit> = withContext(Dispatchers.IO) {
         val source = uri.toUri()
         val resolver = context.contentResolver
         var tmp: File? = null
         try {
-            val (displayName, size) = resolver.query(source, arrayOf(OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE), null, null, null)?.use { c ->
-                if (c.moveToFirst()) {
-                    (if (c.isNull(0)) null else c.getString(0)) to (if (c.isNull(1)) -1L else c.getLong(1))
-                } else {
-                    null to -1L
-                }
-            } ?: (null to -1L)
+            val (displayName, size) = nameAndSize(source)
             if (size in 0 until MIN_MODEL_BYTES) throw IOException("That file is too small to be a language model.")
             if (size > 0 && ModelDownloadWorker.allocatableBytes(context, modelsDir) < size + IMPORT_SPACE_MARGIN) throw IOException("Not enough free storage to import the model.")
 
@@ -236,6 +352,11 @@ class ModelRepositoryImpl @Inject constructor(
             }
             if (!tmp.renameTo(target)) throw IOException("Could not save the model file.")
             tmp = null
+            // CUSTOM_MODELS: read its header now, so its chat format is known before the first reply
+            // (never an old `.json` left by an earlier file of the same name).
+            detailsFileOf(target).delete()
+            detailsCache.remove(target.path)
+            detailsOf(target, read = true)
             fileVersion.value++
             select(ModelSpec.IMPORTED_PREFIX + target.name)
             Result.success(Unit)
@@ -273,6 +394,10 @@ class ModelRepositoryImpl @Inject constructor(
         if (downloading || model.id == spec.id) workManager.cancelUniqueWork(ModelDownloadWorker.WORK_NAME)
         fileOf(model).delete()
         partOf(model).delete()
+        if (model.imported) {
+            detailsFileOf(fileOf(model)).delete()
+            detailsCache.remove(fileOf(model).path)
+        }
         fileVersion.value++
         // An imported model is gone for good: fall back to the default.
         if (model.imported && activeId.value == model.id) select(ModelCatalog.DEFAULT.id)
@@ -300,6 +425,7 @@ class ModelRepositoryImpl @Inject constructor(
     private companion object {
         const val IMPORTED_DIR = "imported"
         const val GGUF_SUFFIX = ".gguf"
+        const val DETAILS_SUFFIX = ".json"
         const val MIN_MODEL_BYTES = 50L * 1024 * 1024
         const val IMPORT_SPACE_MARGIN = 64L * 1024 * 1024
         const val REPORT_EVERY_BYTES = 8L * 1024 * 1024

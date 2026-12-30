@@ -69,9 +69,25 @@ Google Play doesn't allow, such as all-files access, stay in the full version.
 | 1.34 | The Daily routine in chat: show it, add, move, rename, resize or remove steps (several in one message), tick one off, Undo and Open Daily routine; routine requests no longer read the calendar; a `manage_routine` tool for the model | `ROUTINE_ASSISTANT` | Full only: waiting for a phone test (also needs `DAILY_ROUTINE`) |
 | 1.35 | The owner's 91 app categories in the AI Smart tab (a table of well-known apps, keyword rules, then the on-device model; Android's own label only as a last guess; one re-sort after updating; a 91-category picker); "organize my routine": missing regular steps, overlaps and idle time fixed between wake-up and bedtime, asking for the day's times when the routine has none, shown before Apply, with Undo | `DETAILED_CATEGORIES`; organizing is part of `ROUTINE_ASSISTANT` | Full only: waiting for a phone test |
 | 1.36 | Follow-up questions keep the conversation: the last five questions always reach the model with their answers, older ones compacted five at a time into one line each; the prompt size counted with the model's tokenizer instead of guessed; a quarter of the context left for thinking; routine follow-ups ("what about weekends", "and Saturday?") worked out on the phone | `CHAT_CONTEXT`; routine follow-ups are part of `ROUTINE_ASSISTANT` | Full only: waiting for a phone test |
+| 1.37 | Import other GGUF models, checked first: the import button always shown; the file's header read before it is copied (name, architecture, parameters, quantization, chat format, context) with checks for RAM, storage, quantization and chat format, and adapters, vision projectors and embedding models refused; each imported model chats in its own format (Llama 3, Gemma, Phi-3, Phi-4, DeepSeek, ChatML), detected from its chat template as llama.cpp does | `CUSTOM_MODELS` | Full only: waiting for a phone test |
 
 Policy check for 1.17: no new permission and no new data. Widget styles are stored with each
 widget on the phone (and in exported profiles, as part of the home screen).
+
+Policy check for 1.37:
+
+- **`CUSTOM_MODELS` can graduate after the phone test.** It needs no permission and adds nothing
+  to the manifest. The file is picked with Android's file picker (`OpenDocument`), as the import
+  already was; its header is read from there and the file is copied into the app's own storage.
+- **Data safety form:** unchanged. Nothing is sent anywhere: the details are read from the file
+  and kept beside the copy (`<file>.gguf.json`, inside the app; out of the cloud backup like the
+  models). No network use.
+- **AI-generated content:** a model the user brings is still the on-device assistant, with the
+  same AI disclosure and report option on every reply; the system prompt and its rules are the
+  same for every model. Play's AI-generated content policy holds the developer responsible for
+  what the app generates: the store listing and the in-app note should say that imported models
+  are the user's own and may answer differently. Decide this with the owner when it graduates.
+- **Log Center:** nothing new is logged (no file names, model names or templates).
 
 Policy check for 1.36:
 

@@ -1,8 +1,8 @@
 package com.ailauncher.domain.usecase
 
+import com.ailauncher.domain.ai.ChatPrompts
 import com.ailauncher.domain.ai.LlmEngine
 import com.ailauncher.domain.ai.PromptMessage
-import com.ailauncher.domain.ai.Qwen3PromptBuilder
 import com.ailauncher.domain.ai.SystemPrompts
 import com.ailauncher.domain.model.AppCategory
 import com.ailauncher.domain.model.AppInfo
@@ -146,12 +146,13 @@ class CategorizeAppsUseCase @Inject constructor(
 
     private suspend fun categorizeDetailedBatch(batch: List<AppInfo>): Map<String, DetailedCategory> {
         val packages = batch.map { it.packageName }
-        val prompt = Qwen3PromptBuilder.build(
+        val prompt = ChatPrompts.build(
+            format = llm.chatFormat,
             messages = listOf(
                 PromptMessage(PromptMessage.Role.SYSTEM, SystemPrompts.detailedCategorizer),
                 PromptMessage(
                     PromptMessage.Role.USER,
-                    SystemPrompts.categorizerRequest(batch.map { it.packageName to it.label }) + " " + Qwen3PromptBuilder.NO_THINK,
+                    SystemPrompts.categorizerRequest(batch.map { it.packageName to it.label }) + ChatPrompts.noThink(llm.chatFormat),
                 ),
             ),
             enableThinking = false,
@@ -175,13 +176,14 @@ class CategorizeAppsUseCase @Inject constructor(
 
     private suspend fun categorizeBatch(batch: List<AppInfo>): Map<String, AppCategory> {
         val packages = batch.map { it.packageName }
-        val prompt = Qwen3PromptBuilder.build(
+        val prompt = ChatPrompts.build(
+            format = llm.chatFormat,
             messages = listOf(
                 PromptMessage(PromptMessage.Role.SYSTEM, SystemPrompts.categorizer),
                 PromptMessage(
                     PromptMessage.Role.USER,
                     SystemPrompts.categorizerRequest(batch.map { it.packageName to it.label }) +
-                        " " + Qwen3PromptBuilder.NO_THINK,
+                        ChatPrompts.noThink(llm.chatFormat),
                 ),
             ),
             enableThinking = false,

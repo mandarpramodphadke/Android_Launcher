@@ -53,6 +53,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.ailauncher.BuildConfig
 import com.ailauncher.domain.model.ModelFileState
 import com.ailauncher.presentation.components.ThemedSystemBarIcons
 import com.ailauncher.presentation.components.formatBytes
@@ -113,6 +114,25 @@ fun ModelDownloadScreen(
             if (state.options.size > 1) {
                 ModelChooser(state, onSelect = viewModel::select, onDelete = viewModel::deleteOption)
             }
+            if (BuildConfig.CUSTOM_MODELS) {
+                // CUSTOM_MODELS: an import is always possible; the file is checked before it is copied.
+                Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    OutlinedButton(
+                        onClick = pickFile,
+                        modifier = Modifier.fillMaxWidth(),
+                        enabled = state.file !is ModelFileState.Importing && state.preview == null,
+                    ) {
+                        Icon(Icons.Rounded.FileOpen, null)
+                        Spacer(Modifier.width(8.dp))
+                        Text("Import a .gguf file")
+                    }
+                    Text(
+                        "Any GGUF chat model: Qwen, Llama 3, Gemma, Phi, DeepSeek and more. It's checked before it is copied, and chats in its own format. Phone actions work best with Qwen.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
 
             DeviceCheck(
                 totalRam = context.formatBytes(state.totalRamBytes),
@@ -128,10 +148,12 @@ fun ModelDownloadScreen(
                         Spacer(Modifier.width(8.dp))
                         Text("Download (${context.formatBytes(state.spec.sizeBytes)})")
                     }
-                    OutlinedButton(onClick = pickFile, modifier = Modifier.fillMaxWidth()) {
-                        Icon(Icons.Rounded.FileOpen, null)
-                        Spacer(Modifier.width(8.dp))
-                        Text("Import a .gguf file")
+                    if (!BuildConfig.CUSTOM_MODELS) {
+                        OutlinedButton(onClick = pickFile, modifier = Modifier.fillMaxWidth()) {
+                            Icon(Icons.Rounded.FileOpen, null)
+                            Spacer(Modifier.width(8.dp))
+                            Text("Import a .gguf file")
+                        }
                     }
                     Text(
                         "Downloads from Hugging Face over any connection. Use Wi-Fi to avoid mobile data charges.",
@@ -181,7 +203,9 @@ fun ModelDownloadScreen(
                 is ModelFileState.Failed -> {
                     StatusCard(Icons.Rounded.Warning, file.message, error = true)
                     Button(onClick = startDownload, modifier = Modifier.fillMaxWidth()) { Text("Try again") }
-                    OutlinedButton(onClick = pickFile, modifier = Modifier.fillMaxWidth()) { Text("Import a .gguf file") }
+                    if (!BuildConfig.CUSTOM_MODELS) {
+                        OutlinedButton(onClick = pickFile, modifier = Modifier.fillMaxWidth()) { Text("Import a .gguf file") }
+                    }
                 }
                 is ModelFileState.Ready -> {
                     StatusCard(Icons.Rounded.CheckCircle, "Model ready · ${context.formatBytes(file.sizeBytes)}", error = false)
@@ -209,6 +233,8 @@ fun ModelDownloadScreen(
             Spacer(Modifier.height(24.dp))
         }
     }
+
+    state.preview?.let { ModelImportDialog(it, onImport = viewModel::confirmImport, onDismiss = viewModel::dismissPreview) }
 
     if (confirmDelete) {
         AlertDialog(

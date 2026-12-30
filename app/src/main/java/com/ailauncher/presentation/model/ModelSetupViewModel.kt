@@ -4,9 +4,11 @@ import android.content.Context
 import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.ailauncher.BuildConfig
 import com.ailauncher.data.download.ModelDownloadWorker
 import com.ailauncher.data.llm.DeviceResources
 import com.ailauncher.domain.ai.LlmEngine
+import com.ailauncher.domain.ai.ModelImportCheck
 import com.ailauncher.domain.model.ModelFileState
 import com.ailauncher.domain.model.ModelOption
 import com.ailauncher.domain.model.ModelSpec
@@ -29,6 +31,8 @@ data class ModelSetupUiState(
     val totalRamBytes: Long = 0,
     val freeStorageBytes: Long = 0,
     val error: String? = null,
+    /** CUSTOM_MODELS: the picked file being checked before it is copied. */
+    val preview: ImportPreview? = null,
 ) {
     val lowRam: Boolean get() = totalRamBytes in 1 until maxOf(spec.recommendedRamBytes, LOW_RAM_BYTES)
     val lowStorage: Boolean get() = file !is ModelFileState.Ready && freeStorageBytes in 1 until spec.sizeBytes + 128L * 1024 * 1024
@@ -38,6 +42,13 @@ data class ModelSetupUiState(
     private companion object {
         const val LOW_RAM_BYTES = 3L * 1024 * 1024 * 1024
     }
+}
+
+/** CUSTOM_MODELS (1.37): a picked `.gguf` file, read and checked before it is copied. */
+sealed interface ImportPreview {
+    data object Reading : ImportPreview
+    data class Ready(val uri: Uri, val check: ModelImportCheck) : ImportPreview
+    data class Failed(val message: String) : ImportPreview
 }
 
 @HiltViewModel
@@ -50,9 +61,10 @@ class ModelSetupViewModel @Inject constructor(
 ) : ViewModel() {
 
     private val error = MutableStateFlow<String?>(null)
+    private val preview = MutableStateFlow<ImportPreview?>(null)
     private val totalRam = deviceResources.memoryInfo().totalMem
 
-    val uiState: StateFlow<ModelSetupUiState> = combine(modelRepository.fileState, modelRepository.options, error) { file, options, err ->
+    val uiState: StateFlow<ModelSetupUiState> = combine(modelRepository.fileState, modelRepository.options, error, preview) { file, options, err, picked ->
         ModelSetupUiState(
             spec = options.firstOrNull { it.active }?.spec ?: modelRepository.spec,
             file = file,
@@ -60,6 +72,7 @@ class ModelSetupViewModel @Inject constructor(
             totalRamBytes = totalRam,
             freeStorageBytes = ModelDownloadWorker.allocatableBytes(context, ModelDownloadWorker.modelsDir(context)),
             error = err,
+            preview = picked,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), ModelSetupUiState(modelRepository.spec))
 
@@ -72,8 +85,35 @@ class ModelSetupViewModel @Inject constructor(
 
     fun cancel() = modelRepository.cancelDownload()
 
+    /** A picked file: checked first with CUSTOM_MODELS ([confirmImport] copies it), else copied at once. */
     fun import(uri: Uri) {
         error.value = null
+        if (!BuildConfig.CUSTOM_MODELS) {
+            copy(uri)
+            return
+        }
+        preview.value = ImportPreview.Reading
+        viewModelScope.launch {
+            val result = modelRepository.inspect(uri.toString())
+            if (preview.value != ImportPreview.Reading) return@launch // Cancelled while reading.
+            preview.value = result.fold(
+                onSuccess = { ImportPreview.Ready(uri, it) },
+                onFailure = { ImportPreview.Failed(it.message ?: "Could not read the file.") },
+            )
+        }
+    }
+
+    fun confirmImport() {
+        val ready = preview.value as? ImportPreview.Ready ?: return
+        preview.value = null
+        if (ready.check.canImport) copy(ready.uri)
+    }
+
+    fun dismissPreview() {
+        preview.value = null
+    }
+
+    private fun copy(uri: Uri) {
         viewModelScope.launch {
             modelRepository.importFrom(uri.toString()).onFailure { error.value = it.message ?: "Import failed" }
         }

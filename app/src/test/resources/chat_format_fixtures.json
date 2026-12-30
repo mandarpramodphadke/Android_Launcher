@@ -1,0 +1,866 @@
+[
+ {
+  "name": "chatml_plain",
+  "format": "CHATML",
+  "turns": [
+   {
+    "role": "system",
+    "content": "You are Aura.\nBe brief."
+   },
+   {
+    "role": "user",
+    "content": "Hello 👋 naïve café?"
+   }
+  ],
+  "generation": true,
+  "expected": "<|im_start|>system\nYou are Aura.\nBe brief.<|im_end|>\n<|im_start|>user\nHello 👋 naïve café?<|im_end|>\n<|im_start|>assistant\n"
+ },
+ {
+  "name": "chatml_no_system",
+  "format": "CHATML",
+  "turns": [
+   {
+    "role": "user",
+    "content": "What is 2 + 2?"
+   }
+  ],
+  "generation": true,
+  "expected": "<|im_start|>user\nWhat is 2 + 2?<|im_end|>\n<|im_start|>assistant\n"
+ },
+ {
+  "name": "chatml_tool_round_trip",
+  "format": "CHATML",
+  "turns": [
+   {
+    "role": "system",
+    "content": "You are Aura.\n\n# Tools\n\nYou may call one or more functions to assist with the user query.\n\n<tools>\n{\"type\": \"function\", \"function\": {\"name\": \"set_alarm\", \"parameters\": {\"type\": \"object\"}}}\n</tools>\n\nFor each function call, return a json object with function name and arguments within <tool_call></tool_call> XML tags:\n<tool_call>\n{\"name\": <function-name>, \"arguments\": <args-json-object>}\n</tool_call>"
+   },
+   {
+    "role": "user",
+    "content": "Wake me at 6:45"
+   },
+   {
+    "role": "assistant",
+    "content": "<tool_call>\n{\"name\": \"set_alarm\", \"arguments\": {\"hour\": 6, \"minute\": 45}}\n</tool_call>"
+   },
+   {
+    "role": "user",
+    "content": "<tool_response>\n{\"ok\": true}\n</tool_response>\n<tool_response>\n{\"ok\": false}\n</tool_response>"
+   }
+  ],
+  "generation": true,
+  "expected": "<|im_start|>system\nYou are Aura.\n\n# Tools\n\nYou may call one or more functions to assist with the user query.\n\n<tools>\n{\"type\": \"function\", \"function\": {\"name\": \"set_alarm\", \"parameters\": {\"type\": \"object\"}}}\n</tools>\n\nFor each function call, return a json object with function name and arguments within <tool_call></tool_call> XML tags:\n<tool_call>\n{\"name\": <function-name>, \"arguments\": <args-json-object>}\n</tool_call><|im_end|>\n<|im_start|>user\nWake me at 6:45<|im_end|>\n<|im_start|>assistant\n<tool_call>\n{\"name\": \"set_alarm\", \"arguments\": {\"hour\": 6, \"minute\": 45}}\n</tool_call><|im_end|>\n<|im_start|>user\n<tool_response>\n{\"ok\": true}\n</tool_response>\n<tool_response>\n{\"ok\": false}\n</tool_response><|im_end|>\n<|im_start|>assistant\n"
+ },
+ {
+  "name": "chatml_multi_turn_whitespace",
+  "format": "CHATML",
+  "turns": [
+   {
+    "role": "system",
+    "content": "  Spaced system prompt.\n"
+   },
+   {
+    "role": "user",
+    "content": "\n  First question\t\n"
+   },
+   {
+    "role": "assistant",
+    "content": " First answer at 6:45 am. "
+   },
+   {
+    "role": "user",
+    "content": "Second — question? "
+   },
+   {
+    "role": "assistant",
+    "content": "Second answer\n\n"
+   },
+   {
+    "role": "user",
+    "content": "Third"
+   }
+  ],
+  "generation": true,
+  "expected": "<|im_start|>system\n  Spaced system prompt.\n<|im_end|>\n<|im_start|>user\n\n  First question\t\n<|im_end|>\n<|im_start|>assistant\n First answer at 6:45 am. <|im_end|>\n<|im_start|>user\nSecond — question? <|im_end|>\n<|im_start|>assistant\nSecond answer\n\n<|im_end|>\n<|im_start|>user\nThird<|im_end|>\n<|im_start|>assistant\n"
+ },
+ {
+  "name": "chatml_ends_with_assistant",
+  "format": "CHATML",
+  "turns": [
+   {
+    "role": "system",
+    "content": "S"
+   },
+   {
+    "role": "user",
+    "content": "Q"
+   },
+   {
+    "role": "assistant",
+    "content": "A"
+   }
+  ],
+  "generation": false,
+  "expected": "<|im_start|>system\nS<|im_end|>\n<|im_start|>user\nQ<|im_end|>\n<|im_start|>assistant\nA<|im_end|>\n"
+ },
+ {
+  "name": "chatml_warm_up_prefix",
+  "format": "CHATML",
+  "turns": [
+   {
+    "role": "system",
+    "content": "You are Aura.\n\n# Tools\n\nYou may call one or more functions to assist with the user query.\n\n<tools>\n{\"type\": \"function\", \"function\": {\"name\": \"set_alarm\", \"parameters\": {\"type\": \"object\"}}}\n</tools>\n\nFor each function call, return a json object with function name and arguments within <tool_call></tool_call> XML tags:\n<tool_call>\n{\"name\": <function-name>, \"arguments\": <args-json-object>}\n</tool_call>"
+   }
+  ],
+  "generation": false,
+  "expected": "<|im_start|>system\nYou are Aura.\n\n# Tools\n\nYou may call one or more functions to assist with the user query.\n\n<tools>\n{\"type\": \"function\", \"function\": {\"name\": \"set_alarm\", \"parameters\": {\"type\": \"object\"}}}\n</tools>\n\nFor each function call, return a json object with function name and arguments within <tool_call></tool_call> XML tags:\n<tool_call>\n{\"name\": <function-name>, \"arguments\": <args-json-object>}\n</tool_call><|im_end|>\n"
+ },
+ {
+  "name": "chatml_second_system_turn",
+  "format": "CHATML",
+  "turns": [
+   {
+    "role": "system",
+    "content": "First."
+   },
+   {
+    "role": "user",
+    "content": "Q1"
+   },
+   {
+    "role": "assistant",
+    "content": "A1"
+   },
+   {
+    "role": "system",
+    "content": "Later note."
+   },
+   {
+    "role": "user",
+    "content": "Q2"
+   }
+  ],
+  "generation": true,
+  "expected": "<|im_start|>system\nFirst.<|im_end|>\n<|im_start|>user\nQ1<|im_end|>\n<|im_start|>assistant\nA1<|im_end|>\n<|im_start|>system\nLater note.<|im_end|>\n<|im_start|>user\nQ2<|im_end|>\n<|im_start|>assistant\n"
+ },
+ {
+  "name": "llama3_plain",
+  "format": "LLAMA3",
+  "turns": [
+   {
+    "role": "system",
+    "content": "You are Aura.\nBe brief."
+   },
+   {
+    "role": "user",
+    "content": "Hello 👋 naïve café?"
+   }
+  ],
+  "generation": true,
+  "expected": "<|start_header_id|>system<|end_header_id|>\n\nYou are Aura.\nBe brief.<|eot_id|><|start_header_id|>user<|end_header_id|>\n\nHello 👋 naïve café?<|eot_id|><|start_header_id|>assistant<|end_header_id|>\n\n"
+ },
+ {
+  "name": "llama3_no_system",
+  "format": "LLAMA3",
+  "turns": [
+   {
+    "role": "user",
+    "content": "What is 2 + 2?"
+   }
+  ],
+  "generation": true,
+  "expected": "<|start_header_id|>user<|end_header_id|>\n\nWhat is 2 + 2?<|eot_id|><|start_header_id|>assistant<|end_header_id|>\n\n"
+ },
+ {
+  "name": "llama3_tool_round_trip",
+  "format": "LLAMA3",
+  "turns": [
+   {
+    "role": "system",
+    "content": "You are Aura.\n\n# Tools\n\nYou may call one or more functions to assist with the user query.\n\n<tools>\n{\"type\": \"function\", \"function\": {\"name\": \"set_alarm\", \"parameters\": {\"type\": \"object\"}}}\n</tools>\n\nFor each function call, return a json object with function name and arguments within <tool_call></tool_call> XML tags:\n<tool_call>\n{\"name\": <function-name>, \"arguments\": <args-json-object>}\n</tool_call>"
+   },
+   {
+    "role": "user",
+    "content": "Wake me at 6:45"
+   },
+   {
+    "role": "assistant",
+    "content": "<tool_call>\n{\"name\": \"set_alarm\", \"arguments\": {\"hour\": 6, \"minute\": 45}}\n</tool_call>"
+   },
+   {
+    "role": "user",
+    "content": "<tool_response>\n{\"ok\": true}\n</tool_response>\n<tool_response>\n{\"ok\": false}\n</tool_response>"
+   }
+  ],
+  "generation": true,
+  "expected": "<|start_header_id|>system<|end_header_id|>\n\nYou are Aura.\n\n# Tools\n\nYou may call one or more functions to assist with the user query.\n\n<tools>\n{\"type\": \"function\", \"function\": {\"name\": \"set_alarm\", \"parameters\": {\"type\": \"object\"}}}\n</tools>\n\nFor each function call, return a json object with function name and arguments within <tool_call></tool_call> XML tags:\n<tool_call>\n{\"name\": <function-name>, \"arguments\": <args-json-object>}\n</tool_call><|eot_id|><|start_header_id|>user<|end_header_id|>\n\nWake me at 6:45<|eot_id|><|start_header_id|>assistant<|end_header_id|>\n\n<tool_call>\n{\"name\": \"set_alarm\", \"arguments\": {\"hour\": 6, \"minute\": 45}}\n</tool_call><|eot_id|><|start_header_id|>user<|end_header_id|>\n\n<tool_response>\n{\"ok\": true}\n</tool_response>\n<tool_response>\n{\"ok\": false}\n</tool_response><|eot_id|><|start_header_id|>assistant<|end_header_id|>\n\n"
+ },
+ {
+  "name": "llama3_multi_turn_whitespace",
+  "format": "LLAMA3",
+  "turns": [
+   {
+    "role": "system",
+    "content": "  Spaced system prompt.\n"
+   },
+   {
+    "role": "user",
+    "content": "\n  First question\t\n"
+   },
+   {
+    "role": "assistant",
+    "content": " First answer at 6:45 am. "
+   },
+   {
+    "role": "user",
+    "content": "Second — question? "
+   },
+   {
+    "role": "assistant",
+    "content": "Second answer\n\n"
+   },
+   {
+    "role": "user",
+    "content": "Third"
+   }
+  ],
+  "generation": true,
+  "expected": "<|start_header_id|>system<|end_header_id|>\n\nSpaced system prompt.<|eot_id|><|start_header_id|>user<|end_header_id|>\n\nFirst question<|eot_id|><|start_header_id|>assistant<|end_header_id|>\n\nFirst answer at 6:45 am.<|eot_id|><|start_header_id|>user<|end_header_id|>\n\nSecond — question? <|eot_id|><|start_header_id|>assistant<|end_header_id|>\n\nSecond answer<|eot_id|><|start_header_id|>user<|end_header_id|>\n\nThird<|eot_id|><|start_header_id|>assistant<|end_header_id|>\n\n"
+ },
+ {
+  "name": "llama3_ends_with_assistant",
+  "format": "LLAMA3",
+  "turns": [
+   {
+    "role": "system",
+    "content": "S"
+   },
+   {
+    "role": "user",
+    "content": "Q"
+   },
+   {
+    "role": "assistant",
+    "content": "A"
+   }
+  ],
+  "generation": false,
+  "expected": "<|start_header_id|>system<|end_header_id|>\n\nS<|eot_id|><|start_header_id|>user<|end_header_id|>\n\nQ<|eot_id|><|start_header_id|>assistant<|end_header_id|>\n\nA<|eot_id|>"
+ },
+ {
+  "name": "llama3_warm_up_prefix",
+  "format": "LLAMA3",
+  "turns": [
+   {
+    "role": "system",
+    "content": "You are Aura.\n\n# Tools\n\nYou may call one or more functions to assist with the user query.\n\n<tools>\n{\"type\": \"function\", \"function\": {\"name\": \"set_alarm\", \"parameters\": {\"type\": \"object\"}}}\n</tools>\n\nFor each function call, return a json object with function name and arguments within <tool_call></tool_call> XML tags:\n<tool_call>\n{\"name\": <function-name>, \"arguments\": <args-json-object>}\n</tool_call>"
+   }
+  ],
+  "generation": false,
+  "expected": "<|start_header_id|>system<|end_header_id|>\n\nYou are Aura.\n\n# Tools\n\nYou may call one or more functions to assist with the user query.\n\n<tools>\n{\"type\": \"function\", \"function\": {\"name\": \"set_alarm\", \"parameters\": {\"type\": \"object\"}}}\n</tools>\n\nFor each function call, return a json object with function name and arguments within <tool_call></tool_call> XML tags:\n<tool_call>\n{\"name\": <function-name>, \"arguments\": <args-json-object>}\n</tool_call><|eot_id|>"
+ },
+ {
+  "name": "llama3_second_system_turn",
+  "format": "LLAMA3",
+  "turns": [
+   {
+    "role": "system",
+    "content": "First."
+   },
+   {
+    "role": "user",
+    "content": "Q1"
+   },
+   {
+    "role": "assistant",
+    "content": "A1"
+   },
+   {
+    "role": "system",
+    "content": "Later note."
+   },
+   {
+    "role": "user",
+    "content": "Q2"
+   }
+  ],
+  "generation": true,
+  "expected": "<|start_header_id|>system<|end_header_id|>\n\nFirst.<|eot_id|><|start_header_id|>user<|end_header_id|>\n\nQ1<|eot_id|><|start_header_id|>assistant<|end_header_id|>\n\nA1<|eot_id|><|start_header_id|>system<|end_header_id|>\n\nLater note.<|eot_id|><|start_header_id|>user<|end_header_id|>\n\nQ2<|eot_id|><|start_header_id|>assistant<|end_header_id|>\n\n"
+ },
+ {
+  "name": "gemma_plain",
+  "format": "GEMMA",
+  "turns": [
+   {
+    "role": "system",
+    "content": "You are Aura.\nBe brief."
+   },
+   {
+    "role": "user",
+    "content": "Hello 👋 naïve café?"
+   }
+  ],
+  "generation": true,
+  "expected": "<start_of_turn>user\nYou are Aura.\nBe brief.\n\nHello 👋 naïve café?<end_of_turn>\n<start_of_turn>model\n"
+ },
+ {
+  "name": "gemma_no_system",
+  "format": "GEMMA",
+  "turns": [
+   {
+    "role": "user",
+    "content": "What is 2 + 2?"
+   }
+  ],
+  "generation": true,
+  "expected": "<start_of_turn>user\nWhat is 2 + 2?<end_of_turn>\n<start_of_turn>model\n"
+ },
+ {
+  "name": "gemma_tool_round_trip",
+  "format": "GEMMA",
+  "turns": [
+   {
+    "role": "system",
+    "content": "You are Aura.\n\n# Tools\n\nYou may call one or more functions to assist with the user query.\n\n<tools>\n{\"type\": \"function\", \"function\": {\"name\": \"set_alarm\", \"parameters\": {\"type\": \"object\"}}}\n</tools>\n\nFor each function call, return a json object with function name and arguments within <tool_call></tool_call> XML tags:\n<tool_call>\n{\"name\": <function-name>, \"arguments\": <args-json-object>}\n</tool_call>"
+   },
+   {
+    "role": "user",
+    "content": "Wake me at 6:45"
+   },
+   {
+    "role": "assistant",
+    "content": "<tool_call>\n{\"name\": \"set_alarm\", \"arguments\": {\"hour\": 6, \"minute\": 45}}\n</tool_call>"
+   },
+   {
+    "role": "user",
+    "content": "<tool_response>\n{\"ok\": true}\n</tool_response>\n<tool_response>\n{\"ok\": false}\n</tool_response>"
+   }
+  ],
+  "generation": true,
+  "expected": "<start_of_turn>user\nYou are Aura.\n\n# Tools\n\nYou may call one or more functions to assist with the user query.\n\n<tools>\n{\"type\": \"function\", \"function\": {\"name\": \"set_alarm\", \"parameters\": {\"type\": \"object\"}}}\n</tools>\n\nFor each function call, return a json object with function name and arguments within <tool_call></tool_call> XML tags:\n<tool_call>\n{\"name\": <function-name>, \"arguments\": <args-json-object>}\n</tool_call>\n\nWake me at 6:45<end_of_turn>\n<start_of_turn>model\n<tool_call>\n{\"name\": \"set_alarm\", \"arguments\": {\"hour\": 6, \"minute\": 45}}\n</tool_call><end_of_turn>\n<start_of_turn>user\n<tool_response>\n{\"ok\": true}\n</tool_response>\n<tool_response>\n{\"ok\": false}\n</tool_response><end_of_turn>\n<start_of_turn>model\n"
+ },
+ {
+  "name": "gemma_multi_turn_whitespace",
+  "format": "GEMMA",
+  "turns": [
+   {
+    "role": "system",
+    "content": "  Spaced system prompt.\n"
+   },
+   {
+    "role": "user",
+    "content": "\n  First question\t\n"
+   },
+   {
+    "role": "assistant",
+    "content": " First answer at 6:45 am. "
+   },
+   {
+    "role": "user",
+    "content": "Second — question? "
+   },
+   {
+    "role": "assistant",
+    "content": "Second answer\n\n"
+   },
+   {
+    "role": "user",
+    "content": "Third"
+   }
+  ],
+  "generation": true,
+  "expected": "<start_of_turn>user\nSpaced system prompt.\n\nFirst question<end_of_turn>\n<start_of_turn>model\nFirst answer at 6:45 am.<end_of_turn>\n<start_of_turn>user\nSecond — question? <end_of_turn>\n<start_of_turn>model\nSecond answer<end_of_turn>\n<start_of_turn>user\nThird<end_of_turn>\n<start_of_turn>model\n"
+ },
+ {
+  "name": "gemma_ends_with_assistant",
+  "format": "GEMMA",
+  "turns": [
+   {
+    "role": "system",
+    "content": "S"
+   },
+   {
+    "role": "user",
+    "content": "Q"
+   },
+   {
+    "role": "assistant",
+    "content": "A"
+   }
+  ],
+  "generation": false,
+  "expected": "<start_of_turn>user\nS\n\nQ<end_of_turn>\n<start_of_turn>model\nA<end_of_turn>\n"
+ },
+ {
+  "name": "gemma_warm_up_prefix",
+  "format": "GEMMA",
+  "turns": [
+   {
+    "role": "system",
+    "content": "You are Aura.\n\n# Tools\n\nYou may call one or more functions to assist with the user query.\n\n<tools>\n{\"type\": \"function\", \"function\": {\"name\": \"set_alarm\", \"parameters\": {\"type\": \"object\"}}}\n</tools>\n\nFor each function call, return a json object with function name and arguments within <tool_call></tool_call> XML tags:\n<tool_call>\n{\"name\": <function-name>, \"arguments\": <args-json-object>}\n</tool_call>"
+   }
+  ],
+  "generation": false,
+  "expected": ""
+ },
+ {
+  "name": "gemma_second_system_turn",
+  "format": "GEMMA",
+  "turns": [
+   {
+    "role": "system",
+    "content": "First."
+   },
+   {
+    "role": "user",
+    "content": "Q1"
+   },
+   {
+    "role": "assistant",
+    "content": "A1"
+   },
+   {
+    "role": "system",
+    "content": "Later note."
+   },
+   {
+    "role": "user",
+    "content": "Q2"
+   }
+  ],
+  "generation": true,
+  "expected": "<start_of_turn>user\nFirst.\n\nQ1<end_of_turn>\n<start_of_turn>model\nA1<end_of_turn>\n<start_of_turn>user\nLater note.\n\nQ2<end_of_turn>\n<start_of_turn>model\n"
+ },
+ {
+  "name": "phi3_plain",
+  "format": "PHI3",
+  "turns": [
+   {
+    "role": "system",
+    "content": "You are Aura.\nBe brief."
+   },
+   {
+    "role": "user",
+    "content": "Hello 👋 naïve café?"
+   }
+  ],
+  "generation": true,
+  "expected": "<|system|>\nYou are Aura.\nBe brief.<|end|>\n<|user|>\nHello 👋 naïve café?<|end|>\n<|assistant|>\n"
+ },
+ {
+  "name": "phi3_no_system",
+  "format": "PHI3",
+  "turns": [
+   {
+    "role": "user",
+    "content": "What is 2 + 2?"
+   }
+  ],
+  "generation": true,
+  "expected": "<|user|>\nWhat is 2 + 2?<|end|>\n<|assistant|>\n"
+ },
+ {
+  "name": "phi3_tool_round_trip",
+  "format": "PHI3",
+  "turns": [
+   {
+    "role": "system",
+    "content": "You are Aura.\n\n# Tools\n\nYou may call one or more functions to assist with the user query.\n\n<tools>\n{\"type\": \"function\", \"function\": {\"name\": \"set_alarm\", \"parameters\": {\"type\": \"object\"}}}\n</tools>\n\nFor each function call, return a json object with function name and arguments within <tool_call></tool_call> XML tags:\n<tool_call>\n{\"name\": <function-name>, \"arguments\": <args-json-object>}\n</tool_call>"
+   },
+   {
+    "role": "user",
+    "content": "Wake me at 6:45"
+   },
+   {
+    "role": "assistant",
+    "content": "<tool_call>\n{\"name\": \"set_alarm\", \"arguments\": {\"hour\": 6, \"minute\": 45}}\n</tool_call>"
+   },
+   {
+    "role": "user",
+    "content": "<tool_response>\n{\"ok\": true}\n</tool_response>\n<tool_response>\n{\"ok\": false}\n</tool_response>"
+   }
+  ],
+  "generation": true,
+  "expected": "<|system|>\nYou are Aura.\n\n# Tools\n\nYou may call one or more functions to assist with the user query.\n\n<tools>\n{\"type\": \"function\", \"function\": {\"name\": \"set_alarm\", \"parameters\": {\"type\": \"object\"}}}\n</tools>\n\nFor each function call, return a json object with function name and arguments within <tool_call></tool_call> XML tags:\n<tool_call>\n{\"name\": <function-name>, \"arguments\": <args-json-object>}\n</tool_call><|end|>\n<|user|>\nWake me at 6:45<|end|>\n<|assistant|>\n<tool_call>\n{\"name\": \"set_alarm\", \"arguments\": {\"hour\": 6, \"minute\": 45}}\n</tool_call><|end|>\n<|user|>\n<tool_response>\n{\"ok\": true}\n</tool_response>\n<tool_response>\n{\"ok\": false}\n</tool_response><|end|>\n<|assistant|>\n"
+ },
+ {
+  "name": "phi3_multi_turn_whitespace",
+  "format": "PHI3",
+  "turns": [
+   {
+    "role": "system",
+    "content": "  Spaced system prompt.\n"
+   },
+   {
+    "role": "user",
+    "content": "\n  First question\t\n"
+   },
+   {
+    "role": "assistant",
+    "content": " First answer at 6:45 am. "
+   },
+   {
+    "role": "user",
+    "content": "Second — question? "
+   },
+   {
+    "role": "assistant",
+    "content": "Second answer\n\n"
+   },
+   {
+    "role": "user",
+    "content": "Third"
+   }
+  ],
+  "generation": true,
+  "expected": "<|system|>\n  Spaced system prompt.\n<|end|>\n<|user|>\n\n  First question\t\n<|end|>\n<|assistant|>\n First answer at 6:45 am. <|end|>\n<|user|>\nSecond — question? <|end|>\n<|assistant|>\nSecond answer\n\n<|end|>\n<|user|>\nThird<|end|>\n<|assistant|>\n"
+ },
+ {
+  "name": "phi3_ends_with_assistant",
+  "format": "PHI3",
+  "turns": [
+   {
+    "role": "system",
+    "content": "S"
+   },
+   {
+    "role": "user",
+    "content": "Q"
+   },
+   {
+    "role": "assistant",
+    "content": "A"
+   }
+  ],
+  "generation": false,
+  "expected": "<|system|>\nS<|end|>\n<|user|>\nQ<|end|>\n<|assistant|>\nA<|end|>\n"
+ },
+ {
+  "name": "phi3_warm_up_prefix",
+  "format": "PHI3",
+  "turns": [
+   {
+    "role": "system",
+    "content": "You are Aura.\n\n# Tools\n\nYou may call one or more functions to assist with the user query.\n\n<tools>\n{\"type\": \"function\", \"function\": {\"name\": \"set_alarm\", \"parameters\": {\"type\": \"object\"}}}\n</tools>\n\nFor each function call, return a json object with function name and arguments within <tool_call></tool_call> XML tags:\n<tool_call>\n{\"name\": <function-name>, \"arguments\": <args-json-object>}\n</tool_call>"
+   }
+  ],
+  "generation": false,
+  "expected": "<|system|>\nYou are Aura.\n\n# Tools\n\nYou may call one or more functions to assist with the user query.\n\n<tools>\n{\"type\": \"function\", \"function\": {\"name\": \"set_alarm\", \"parameters\": {\"type\": \"object\"}}}\n</tools>\n\nFor each function call, return a json object with function name and arguments within <tool_call></tool_call> XML tags:\n<tool_call>\n{\"name\": <function-name>, \"arguments\": <args-json-object>}\n</tool_call><|end|>\n"
+ },
+ {
+  "name": "phi3_second_system_turn",
+  "format": "PHI3",
+  "turns": [
+   {
+    "role": "system",
+    "content": "First."
+   },
+   {
+    "role": "user",
+    "content": "Q1"
+   },
+   {
+    "role": "assistant",
+    "content": "A1"
+   },
+   {
+    "role": "system",
+    "content": "Later note."
+   },
+   {
+    "role": "user",
+    "content": "Q2"
+   }
+  ],
+  "generation": true,
+  "expected": "<|system|>\nFirst.<|end|>\n<|user|>\nQ1<|end|>\n<|assistant|>\nA1<|end|>\n<|system|>\nLater note.<|end|>\n<|user|>\nQ2<|end|>\n<|assistant|>\n"
+ },
+ {
+  "name": "phi4_plain",
+  "format": "PHI4",
+  "turns": [
+   {
+    "role": "system",
+    "content": "You are Aura.\nBe brief."
+   },
+   {
+    "role": "user",
+    "content": "Hello 👋 naïve café?"
+   }
+  ],
+  "generation": true,
+  "expected": "<|im_start|>system<|im_sep|>You are Aura.\nBe brief.<|im_end|><|im_start|>user<|im_sep|>Hello 👋 naïve café?<|im_end|><|im_start|>assistant<|im_sep|>"
+ },
+ {
+  "name": "phi4_no_system",
+  "format": "PHI4",
+  "turns": [
+   {
+    "role": "user",
+    "content": "What is 2 + 2?"
+   }
+  ],
+  "generation": true,
+  "expected": "<|im_start|>user<|im_sep|>What is 2 + 2?<|im_end|><|im_start|>assistant<|im_sep|>"
+ },
+ {
+  "name": "phi4_tool_round_trip",
+  "format": "PHI4",
+  "turns": [
+   {
+    "role": "system",
+    "content": "You are Aura.\n\n# Tools\n\nYou may call one or more functions to assist with the user query.\n\n<tools>\n{\"type\": \"function\", \"function\": {\"name\": \"set_alarm\", \"parameters\": {\"type\": \"object\"}}}\n</tools>\n\nFor each function call, return a json object with function name and arguments within <tool_call></tool_call> XML tags:\n<tool_call>\n{\"name\": <function-name>, \"arguments\": <args-json-object>}\n</tool_call>"
+   },
+   {
+    "role": "user",
+    "content": "Wake me at 6:45"
+   },
+   {
+    "role": "assistant",
+    "content": "<tool_call>\n{\"name\": \"set_alarm\", \"arguments\": {\"hour\": 6, \"minute\": 45}}\n</tool_call>"
+   },
+   {
+    "role": "user",
+    "content": "<tool_response>\n{\"ok\": true}\n</tool_response>\n<tool_response>\n{\"ok\": false}\n</tool_response>"
+   }
+  ],
+  "generation": true,
+  "expected": "<|im_start|>system<|im_sep|>You are Aura.\n\n# Tools\n\nYou may call one or more functions to assist with the user query.\n\n<tools>\n{\"type\": \"function\", \"function\": {\"name\": \"set_alarm\", \"parameters\": {\"type\": \"object\"}}}\n</tools>\n\nFor each function call, return a json object with function name and arguments within <tool_call></tool_call> XML tags:\n<tool_call>\n{\"name\": <function-name>, \"arguments\": <args-json-object>}\n</tool_call><|im_end|><|im_start|>user<|im_sep|>Wake me at 6:45<|im_end|><|im_start|>assistant<|im_sep|><tool_call>\n{\"name\": \"set_alarm\", \"arguments\": {\"hour\": 6, \"minute\": 45}}\n</tool_call><|im_end|><|im_start|>user<|im_sep|><tool_response>\n{\"ok\": true}\n</tool_response>\n<tool_response>\n{\"ok\": false}\n</tool_response><|im_end|><|im_start|>assistant<|im_sep|>"
+ },
+ {
+  "name": "phi4_multi_turn_whitespace",
+  "format": "PHI4",
+  "turns": [
+   {
+    "role": "system",
+    "content": "  Spaced system prompt.\n"
+   },
+   {
+    "role": "user",
+    "content": "\n  First question\t\n"
+   },
+   {
+    "role": "assistant",
+    "content": " First answer at 6:45 am. "
+   },
+   {
+    "role": "user",
+    "content": "Second — question? "
+   },
+   {
+    "role": "assistant",
+    "content": "Second answer\n\n"
+   },
+   {
+    "role": "user",
+    "content": "Third"
+   }
+  ],
+  "generation": true,
+  "expected": "<|im_start|>system<|im_sep|>  Spaced system prompt.\n<|im_end|><|im_start|>user<|im_sep|>\n  First question\t\n<|im_end|><|im_start|>assistant<|im_sep|> First answer at 6:45 am. <|im_end|><|im_start|>user<|im_sep|>Second — question? <|im_end|><|im_start|>assistant<|im_sep|>Second answer\n\n<|im_end|><|im_start|>user<|im_sep|>Third<|im_end|><|im_start|>assistant<|im_sep|>"
+ },
+ {
+  "name": "phi4_ends_with_assistant",
+  "format": "PHI4",
+  "turns": [
+   {
+    "role": "system",
+    "content": "S"
+   },
+   {
+    "role": "user",
+    "content": "Q"
+   },
+   {
+    "role": "assistant",
+    "content": "A"
+   }
+  ],
+  "generation": false,
+  "expected": "<|im_start|>system<|im_sep|>S<|im_end|><|im_start|>user<|im_sep|>Q<|im_end|><|im_start|>assistant<|im_sep|>A<|im_end|>"
+ },
+ {
+  "name": "phi4_warm_up_prefix",
+  "format": "PHI4",
+  "turns": [
+   {
+    "role": "system",
+    "content": "You are Aura.\n\n# Tools\n\nYou may call one or more functions to assist with the user query.\n\n<tools>\n{\"type\": \"function\", \"function\": {\"name\": \"set_alarm\", \"parameters\": {\"type\": \"object\"}}}\n</tools>\n\nFor each function call, return a json object with function name and arguments within <tool_call></tool_call> XML tags:\n<tool_call>\n{\"name\": <function-name>, \"arguments\": <args-json-object>}\n</tool_call>"
+   }
+  ],
+  "generation": false,
+  "expected": "<|im_start|>system<|im_sep|>You are Aura.\n\n# Tools\n\nYou may call one or more functions to assist with the user query.\n\n<tools>\n{\"type\": \"function\", \"function\": {\"name\": \"set_alarm\", \"parameters\": {\"type\": \"object\"}}}\n</tools>\n\nFor each function call, return a json object with function name and arguments within <tool_call></tool_call> XML tags:\n<tool_call>\n{\"name\": <function-name>, \"arguments\": <args-json-object>}\n</tool_call><|im_end|>"
+ },
+ {
+  "name": "phi4_second_system_turn",
+  "format": "PHI4",
+  "turns": [
+   {
+    "role": "system",
+    "content": "First."
+   },
+   {
+    "role": "user",
+    "content": "Q1"
+   },
+   {
+    "role": "assistant",
+    "content": "A1"
+   },
+   {
+    "role": "system",
+    "content": "Later note."
+   },
+   {
+    "role": "user",
+    "content": "Q2"
+   }
+  ],
+  "generation": true,
+  "expected": "<|im_start|>system<|im_sep|>First.<|im_end|><|im_start|>user<|im_sep|>Q1<|im_end|><|im_start|>assistant<|im_sep|>A1<|im_end|><|im_start|>system<|im_sep|>Later note.<|im_end|><|im_start|>user<|im_sep|>Q2<|im_end|><|im_start|>assistant<|im_sep|>"
+ },
+ {
+  "name": "deepseek_plain",
+  "format": "DEEPSEEK",
+  "turns": [
+   {
+    "role": "system",
+    "content": "You are Aura.\nBe brief."
+   },
+   {
+    "role": "user",
+    "content": "Hello 👋 naïve café?"
+   }
+  ],
+  "generation": true,
+  "expected": "You are Aura.\nBe brief.\n\n<｜User｜>Hello 👋 naïve café?<｜Assistant｜>"
+ },
+ {
+  "name": "deepseek_no_system",
+  "format": "DEEPSEEK",
+  "turns": [
+   {
+    "role": "user",
+    "content": "What is 2 + 2?"
+   }
+  ],
+  "generation": true,
+  "expected": "<｜User｜>What is 2 + 2?<｜Assistant｜>"
+ },
+ {
+  "name": "deepseek_tool_round_trip",
+  "format": "DEEPSEEK",
+  "turns": [
+   {
+    "role": "system",
+    "content": "You are Aura.\n\n# Tools\n\nYou may call one or more functions to assist with the user query.\n\n<tools>\n{\"type\": \"function\", \"function\": {\"name\": \"set_alarm\", \"parameters\": {\"type\": \"object\"}}}\n</tools>\n\nFor each function call, return a json object with function name and arguments within <tool_call></tool_call> XML tags:\n<tool_call>\n{\"name\": <function-name>, \"arguments\": <args-json-object>}\n</tool_call>"
+   },
+   {
+    "role": "user",
+    "content": "Wake me at 6:45"
+   },
+   {
+    "role": "assistant",
+    "content": "<tool_call>\n{\"name\": \"set_alarm\", \"arguments\": {\"hour\": 6, \"minute\": 45}}\n</tool_call>"
+   },
+   {
+    "role": "user",
+    "content": "<tool_response>\n{\"ok\": true}\n</tool_response>\n<tool_response>\n{\"ok\": false}\n</tool_response>"
+   }
+  ],
+  "generation": true,
+  "expected": "You are Aura.\n\n# Tools\n\nYou may call one or more functions to assist with the user query.\n\n<tools>\n{\"type\": \"function\", \"function\": {\"name\": \"set_alarm\", \"parameters\": {\"type\": \"object\"}}}\n</tools>\n\nFor each function call, return a json object with function name and arguments within <tool_call></tool_call> XML tags:\n<tool_call>\n{\"name\": <function-name>, \"arguments\": <args-json-object>}\n</tool_call>\n\n<｜User｜>Wake me at 6:45<｜Assistant｜><tool_call>\n{\"name\": \"set_alarm\", \"arguments\": {\"hour\": 6, \"minute\": 45}}\n</tool_call><｜end▁of▁sentence｜><｜User｜><tool_response>\n{\"ok\": true}\n</tool_response>\n<tool_response>\n{\"ok\": false}\n</tool_response><｜Assistant｜>"
+ },
+ {
+  "name": "deepseek_multi_turn_whitespace",
+  "format": "DEEPSEEK",
+  "turns": [
+   {
+    "role": "system",
+    "content": "  Spaced system prompt.\n"
+   },
+   {
+    "role": "user",
+    "content": "\n  First question\t\n"
+   },
+   {
+    "role": "assistant",
+    "content": " First answer at 6:45 am. "
+   },
+   {
+    "role": "user",
+    "content": "Second — question? "
+   },
+   {
+    "role": "assistant",
+    "content": "Second answer\n\n"
+   },
+   {
+    "role": "user",
+    "content": "Third"
+   }
+  ],
+  "generation": true,
+  "expected": "  Spaced system prompt.\n\n\n<｜User｜>\n  First question\t\n<｜Assistant｜> First answer at 6:45 am. <｜end▁of▁sentence｜><｜User｜>Second — question? <｜Assistant｜>Second answer\n\n<｜end▁of▁sentence｜><｜User｜>Third<｜Assistant｜>"
+ },
+ {
+  "name": "deepseek_ends_with_assistant",
+  "format": "DEEPSEEK",
+  "turns": [
+   {
+    "role": "system",
+    "content": "S"
+   },
+   {
+    "role": "user",
+    "content": "Q"
+   },
+   {
+    "role": "assistant",
+    "content": "A"
+   }
+  ],
+  "generation": false,
+  "expected": "S\n\n<｜User｜>Q<｜Assistant｜>A<｜end▁of▁sentence｜>"
+ },
+ {
+  "name": "deepseek_warm_up_prefix",
+  "format": "DEEPSEEK",
+  "turns": [
+   {
+    "role": "system",
+    "content": "You are Aura.\n\n# Tools\n\nYou may call one or more functions to assist with the user query.\n\n<tools>\n{\"type\": \"function\", \"function\": {\"name\": \"set_alarm\", \"parameters\": {\"type\": \"object\"}}}\n</tools>\n\nFor each function call, return a json object with function name and arguments within <tool_call></tool_call> XML tags:\n<tool_call>\n{\"name\": <function-name>, \"arguments\": <args-json-object>}\n</tool_call>"
+   }
+  ],
+  "generation": false,
+  "expected": "You are Aura.\n\n# Tools\n\nYou may call one or more functions to assist with the user query.\n\n<tools>\n{\"type\": \"function\", \"function\": {\"name\": \"set_alarm\", \"parameters\": {\"type\": \"object\"}}}\n</tools>\n\nFor each function call, return a json object with function name and arguments within <tool_call></tool_call> XML tags:\n<tool_call>\n{\"name\": <function-name>, \"arguments\": <args-json-object>}\n</tool_call>\n\n"
+ },
+ {
+  "name": "deepseek_second_system_turn",
+  "format": "DEEPSEEK",
+  "turns": [
+   {
+    "role": "system",
+    "content": "First."
+   },
+   {
+    "role": "user",
+    "content": "Q1"
+   },
+   {
+    "role": "assistant",
+    "content": "A1"
+   },
+   {
+    "role": "system",
+    "content": "Later note."
+   },
+   {
+    "role": "user",
+    "content": "Q2"
+   }
+  ],
+  "generation": true,
+  "expected": "First.\n\n<｜User｜>Q1<｜Assistant｜>A1<｜end▁of▁sentence｜>Later note.\n\n<｜User｜>Q2<｜Assistant｜>"
+ }
+]

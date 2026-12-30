@@ -7,14 +7,15 @@ import android.os.SystemClock
 import android.util.Log
 import com.ailauncher.di.ApplicationScope
 import com.ailauncher.domain.ai.BenchmarkResult
+import com.ailauncher.domain.ai.ChatPrompts
 import com.ailauncher.domain.ai.InferencePhase
 import com.ailauncher.domain.ai.InferenceSnapshot
 import com.ailauncher.domain.ai.LlmEngine
 import com.ailauncher.domain.ai.PromptMessage
-import com.ailauncher.domain.ai.Qwen3PromptBuilder
 import com.ailauncher.domain.lab.AppLog
 import com.ailauncher.domain.lab.LogCategory
 import com.ailauncher.domain.lab.LogText
+import com.ailauncher.domain.model.ChatFormat
 import com.ailauncher.domain.model.EngineState
 import com.ailauncher.domain.model.GenerationEvent
 import com.ailauncher.domain.model.GenerationParams
@@ -118,6 +119,12 @@ class LocalLlmEngine @Inject constructor(
     @Volatile private var preempted = false
 
     override val contextSize: Int get() = loadedConfig?.effectiveContext() ?: configuredContext
+
+    /**
+     * CUSTOM_MODELS: the active model's chat format. The engine loads the active model for the
+     * next request, so a prompt written in this format is read by the model it was written for.
+     */
+    override val chatFormat: ChatFormat get() = modelRepository.spec.chatFormat
 
     init {
         scope.launch {
@@ -331,7 +338,8 @@ class LocalLlmEngine @Inject constructor(
         }
         val pssAfterLoad = pss()
         val threads = info?.threads ?: deviceResources.recommendedThreads(config.threads)
-        val prompt = Qwen3PromptBuilder.build(
+        val prompt = ChatPrompts.build(
+            format = chatFormat,
             messages = listOf(
                 PromptMessage(PromptMessage.Role.SYSTEM, BENCHMARK_SYSTEM),
                 PromptMessage(PromptMessage.Role.USER, BENCHMARK_TEXT),

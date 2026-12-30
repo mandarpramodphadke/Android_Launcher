@@ -62,8 +62,8 @@ android {
         applicationId = "com.ailauncher"
         minSdk = libs.versions.minSdk.get().toInt()
         targetSdk = libs.versions.targetSdk.get().toInt()
-        versionCode = 39
-        versionName = "1.36.0"
+        versionCode = 40
+        versionName = "1.37.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables.useSupportLibrary = true
@@ -182,6 +182,8 @@ android {
     // 1.36: CHAT_CONTEXT (follow-up questions: the last five questions and answers always reach the
     // model, older ones folded into one line each; the system prompt counted by the model's own
     // tokenizer). ROUTINE_ASSISTANT also reads "what about weekends?" after a routine request.
+    // 1.37: CUSTOM_MODELS (a picked .gguf is checked before it is copied: what it is, RAM fit,
+    // chat format; imported Llama 3, Gemma, Phi, DeepSeek and ChatML models get their own format).
     flavorDimensions += "distribution"
     productFlavors {
         create("full") {
@@ -240,6 +242,7 @@ android {
             buildConfigField("boolean", "ROUTINE_ASSISTANT", "true")
             buildConfigField("boolean", "DETAILED_CATEGORIES", "true")
             buildConfigField("boolean", "CHAT_CONTEXT", "true")
+            buildConfigField("boolean", "CUSTOM_MODELS", "true")
         }
         create("play") {
             dimension = "distribution"
@@ -300,6 +303,7 @@ android {
             buildConfigField("boolean", "ROUTINE_ASSISTANT", "false")
             buildConfigField("boolean", "DETAILED_CATEGORIES", "false")
             buildConfigField("boolean", "CHAT_CONTEXT", "false")
+            buildConfigField("boolean", "CUSTOM_MODELS", "false")
         }
     }
 
@@ -386,9 +390,11 @@ kotlin {
 }
 
 // Opt-in JNI integration test (LlamaNativeHostTest): pass a host build of the bridge and a GGUF.
+// Opt-in GgufReaderTest on real files: a folder of GGUF files, or of their first megabytes.
 tasks.withType<Test>().configureEach {
     providers.gradleProperty("ailauncher.test.model").orNull?.let { systemProperty("ailauncher.test.model", it) }
     providers.gradleProperty("ailauncher.test.nativeDir").orNull?.let { systemProperty("java.library.path", it) }
+    providers.gradleProperty("ailauncher.test.ggufDir").orNull?.let { systemProperty("ailauncher.test.ggufDir", it) }
 }
 
 // ---------------------------------------------------------------------------------------------

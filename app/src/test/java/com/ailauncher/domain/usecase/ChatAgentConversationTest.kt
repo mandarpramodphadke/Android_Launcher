@@ -8,6 +8,7 @@ import com.ailauncher.domain.ai.TokenEstimate
 import com.ailauncher.domain.ai.ToolCommand
 import com.ailauncher.domain.dayroutine.DayRoutineRules
 import com.ailauncher.domain.model.AssistantFeatures
+import com.ailauncher.domain.model.ChatFormat
 import com.ailauncher.domain.model.ChatMessage
 import com.ailauncher.domain.model.ChatRole
 import com.ailauncher.domain.model.CustomFolder
@@ -197,6 +198,35 @@ class ChatAgentConversationTest {
         assertThat(run.answers().last()).isEqualTo(answer(11))
     }
 
+    @Test
+    fun anImportedLlamaModelIsWrittenToInItsOwnFormat() = runBlocking {
+        // CUSTOM_MODELS (1.37): the same conversation, with a tool call, for a Llama 3 model.
+        val first = "Go over how my days look and tell me if anything is missing"
+        val next = "Is the lunch break long enough?"
+        val run = Run(contextSize = 4096, outputs = listOf(ROUTINE_CALL, LONG_ROUTINE_ANSWER, "Yes."), format = ChatFormat.LLAMA3)
+        run.agent.send(first, InferenceMode.FAST_ACTION).join()
+        run.agent.send(next, InferenceMode.FAST_ACTION).join()
+
+        assertThat(run.commands.filterIsInstance<ToolCommand.ManageRoutine>()).hasSize(1)
+        assertThat(run.llm.prompts).hasSize(3)
+        val prefix = run.agent.staticPrefix()
+        assertThat(prefix).startsWith("<|start_header_id|>system<|end_header_id|>\n\n")
+        assertThat(prefix).endsWith("</tool_call><|eot_id|>")
+        run.llm.prompts.forEach { prompt ->
+            assertThat(prompt).startsWith(prefix)
+            assertThat(prompt).doesNotContain("<|im_start|>")
+            assertThat(prompt).doesNotContain("/no_think")
+            assertThat(prompt).endsWith("<|start_header_id|>assistant<|end_header_id|>\n\n")
+        }
+        assertThat(run.llm.prompts[0]).contains("<|start_header_id|>user<|end_header_id|>\n\n$first")
+        assertThat(run.llm.prompts[1]).contains("<|start_header_id|>user<|end_header_id|>\n\n<tool_response>\n")
+        val last = run.llm.prompts.last()
+        assertThat(last).contains(first)
+        assertThat(last).contains("\"name\": \"manage_routine\"")
+        assertThat(last).contains("<|start_header_id|>user<|end_header_id|>\n\n$next")
+        assertThat(run.answers().last()).isEqualTo("Yes.")
+    }
+
     private fun question(n: Int) = "Question $n: what is a good name for a pet goldfish number $n?"
 
     private fun answer(n: Int) = "Answer $n: " + "Bubbles is a lovely name for a small, cheerful goldfish that likes to swim around its bowl. ".repeat(3).trim()
@@ -217,9 +247,10 @@ class ChatAgentConversationTest {
         /** "Answer 3: Bubbles." instead of three sentences. */
         private val shortAnswers: Boolean = false,
         overflowIf: (String) -> Boolean = { false },
+        format: ChatFormat = ChatFormat.QWEN3,
     ) {
         val commands = mutableListOf<ToolCommand>()
-        val llm = ScriptedLlm(contextSize, outputs, ::answerFor, overflowIf)
+        val llm = ScriptedLlm(contextSize, outputs, ::answerFor, overflowIf, format)
         private val chat = InMemoryChat()
         val agent = ChatAgent(
             llm = llm,
@@ -256,6 +287,7 @@ class ChatAgentConversationTest {
         outputs: List<String>,
         private val fallback: (String) -> String,
         private val overflowIf: (String) -> Boolean,
+        override val chatFormat: ChatFormat,
     ) : LlmEngine {
         private val queue = ArrayDeque(outputs)
         val prompts = mutableListOf<String>()

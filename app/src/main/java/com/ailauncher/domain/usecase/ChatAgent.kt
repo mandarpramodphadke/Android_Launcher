@@ -5,6 +5,7 @@ import com.ailauncher.domain.action.ActionExecutor
 import com.ailauncher.domain.action.ActionResult
 import com.ailauncher.domain.action.ToolChecks
 import com.ailauncher.domain.ai.ActionRegistry
+import com.ailauncher.domain.ai.ChatPrompts
 import com.ailauncher.domain.ai.CommandPlanner
 import com.ailauncher.domain.ai.DeviceSetting
 import com.ailauncher.domain.ai.LlmEngine
@@ -15,7 +16,6 @@ import com.ailauncher.domain.ai.PromptJson
 import com.ailauncher.domain.ai.PromptMessage
 import com.ailauncher.domain.ai.PromptToolCall
 import com.ailauncher.domain.ai.QuickCommandParser
-import com.ailauncher.domain.ai.Qwen3PromptBuilder
 import com.ailauncher.domain.ai.RawToolCall
 import com.ailauncher.domain.ai.SystemPrompts
 import com.ailauncher.domain.ai.ToggleState
@@ -292,11 +292,7 @@ class ChatAgent @Inject constructor(
         if (_busy.value) return
         scope.launch {
             profile = settingsRepository.launcherSettings.first().assistant
-            val prefix = Qwen3PromptBuilder.build(
-                messages = listOf(PromptMessage(PromptMessage.Role.SYSTEM, systemPrompt(profile))),
-                tools = tools(),
-                addGenerationPrompt = false,
-            )
+            val prefix = staticPrefix()
             try {
                 llm.generate(prefix, GenerationParams.fastAction(maxTokens = 0), LlmPriority.BACKGROUND).collect { }
                 // CHAT_CONTEXT: the model is loaded now, so the prompt's fixed part can be counted.
@@ -753,7 +749,8 @@ class ChatAgent @Inject constructor(
             }
         }
         // The tool set depends only on n_ctx, so it is identical across turns (prefix cache friendly).
-        return Qwen3PromptBuilder.build(messages, tools(), enableThinking = mode == InferenceMode.REASONING)
+        // CUSTOM_MODELS: written in the active model's own chat format (Qwen3 for the built-in ones).
+        return ChatPrompts.build(llm.chatFormat, messages, tools(), enableThinking = mode == InferenceMode.REASONING)
     }
 
     private fun renderUserTurn(m: ChatMessage, folderContext: String? = null, earlier: List<String> = emptyList(), compacted: Boolean = false): String {
@@ -761,7 +758,7 @@ class ChatAgent @Inject constructor(
         val context = SystemPrompts.userTurnContext(sentAt) + folderContext?.let { " $it" }.orEmpty()
         val before = if (earlier.isEmpty()) "" else SystemPrompts.earlierChat(earlier) + "\n\n"
         val base = if (compacted) before + m.content else before + m.content + "\n\n" + context
-        return if (m.mode == InferenceMode.FAST_ACTION) base + " " + Qwen3PromptBuilder.NO_THINK else base
+        return if (m.mode == InferenceMode.FAST_ACTION) base + ChatPrompts.noThink(llm.chatFormat) else base
     }
 
     /**
@@ -864,7 +861,8 @@ class ChatAgent @Inject constructor(
     }
 
     /** The system prompt and tools as every prompt starts (the part the warm-up caches). */
-    internal fun staticPrefix(): String = Qwen3PromptBuilder.build(
+    internal fun staticPrefix(): String = ChatPrompts.build(
+        format = llm.chatFormat,
         messages = listOf(PromptMessage(PromptMessage.Role.SYSTEM, systemPrompt(profile))),
         tools = tools(),
         addGenerationPrompt = false,

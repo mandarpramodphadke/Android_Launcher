@@ -1,5 +1,6 @@
 package com.ailauncher.domain.ai
 
+import com.ailauncher.domain.model.ChatFormat
 import com.ailauncher.domain.model.EngineState
 import com.ailauncher.domain.model.GenerationEvent
 import com.ailauncher.domain.model.GenerationParams
@@ -38,6 +39,12 @@ interface LlmEngine {
 
     /** Frees the model and KV cache from RAM immediately. */
     suspend fun unload()
+
+    /**
+     * How prompts are written for the active model. CUSTOM_MODELS (1.37): an imported model's own
+     * format; otherwise always Qwen3.
+     */
+    val chatFormat: ChatFormat get() = ChatFormat.QWEN3
 
     /** Number of tokens [text] encodes to, or null if the model is not loaded. */
     suspend fun countTokens(text: String): Int?

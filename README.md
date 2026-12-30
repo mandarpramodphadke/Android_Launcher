@@ -14,6 +14,7 @@ WorkManager, Navigation Compose and Coil. No account, no Google Play services, n
 
 ## Contents
 
+1. [What's new in 1.37: import other GGUF models, checked first](#whats-new-in-137-import-other-gguf-models-checked-first)
 1. [What's new in 1.36: follow-up questions keep the conversation](#whats-new-in-136-follow-up-questions-keep-the-conversation)
 1. [What's new in 1.35: 91 app categories, and "organize my routine"](#whats-new-in-135-91-app-categories-and-organize-my-routine)
 1. [What's new in 1.34: change your Daily routine by asking Aura](#whats-new-in-134-change-your-daily-routine-by-asking-aura)
@@ -59,6 +60,40 @@ WorkManager, Navigation Compose and Coil. No account, no Google Play services, n
 8. [Verification performed](#verification-performed)
 9. [Known limitations](#known-limitations)
 10. [Deliverables map](#deliverables-map)
+
+---
+
+## What's new in 1.37: import other GGUF models, checked first
+
+Full version first (flag `CUSTOM_MODELS`). An imported model used to be written to as Qwen3
+whatever it was, and the import button showed only when the chosen model wasn't downloaded.
+
+- **Import is always there:** Settings ▸ On-device AI ▸ Model has **Import a .gguf file** under
+  the model list.
+- **The file is checked before it is copied.** Its header (the first few megabytes) is read and
+  shown: name, architecture, size in parameters, quantization, file size, chat format and trained
+  context, with checks for the chat format, this phone's RAM, free storage, the quantization and
+  a short context. Warnings leave the choice to you (**Import anyway**). LoRA adapters, the picture
+  part of vision models (`mmproj`), embedding models and files with no architecture can't be
+  imported, nor a file that doesn't fit in storage.
+- **Each model chats in its own format.** The format comes from the chat template inside the file,
+  detected the way llama.cpp detects it: **Qwen3**, **ChatML** (Qwen2.5, SmolLM2 …),
+  **Llama 3**, **Gemma**, **Phi-3**, **Phi-4** and **DeepSeek** (R1 distills). Prompts are written
+  byte for byte as llama.cpp writes them for that format, checked against llama.cpp's own code.
+  Other formats (Mistral, Llama 2 …) are written as ChatML and get a warning.
+- **Phone actions work best with Qwen.** Other models get the same tools, described the Qwen way;
+  they use them less reliably, but alarms, timers, reminders, opening apps and the other common
+  requests still work, because the phone handles those itself. Thinking mode is Qwen3's only;
+  DeepSeek models always think.
+- **The model card shows what it is:** "Llama 3.2 1B Instruct · Q4_K_M", with "Llama 3 format ·
+  1.2B · Q4_K_M · phone actions limited". The details are kept beside the file
+  (`<file>.gguf.json`); files imported before 1.37 are read once, in the background.
+- **Safetensors** (Hugging Face's training format) can't run on the phone. Convert them on a
+  computer with llama.cpp (`convert_hf_to_gguf.py`, then `llama-quantize … Q4_K_M`), or download a
+  GGUF version from Hugging Face. A 1–4B model at Q4_K_M suits most phones.
+- **Nothing leaves the phone:** the file is read from where you picked it and copied into the
+  launcher. **Permissions:** none.
+- **Installing 1.37.0 (full version):** it updates over 1.36.0 (same key).
 
 ---
 
@@ -1508,14 +1543,16 @@ category colours, and the home chips over black, grey and white wallpaper.
 ### On-device AI
 - **Model switcher**: Qwen3 **0.6B** (fastest), **1.7B** (recommended) or **4B** (best quality,
   8 GB+ RAM), all Q4_K_M, or any `.gguf` you import. Each keeps its own download state; switching
-  frees the loaded model and the next request loads the new one.
+  frees the loaded model and the next request loads the new one. With `CUSTOM_MODELS` (1.37) an
+  import is checked first and chats in its own format (Llama 3, Gemma, Phi, DeepSeek, ChatML).
 - **Processor**: *CPU Only (Safe Default)* or *GPU Offload (Vulkan)*. The Vulkan backend is loaded
   only when you choose it; if there is no usable GPU, loading fails, or the driver crashes the
   launcher, the engine falls back to the CPU on its own and Settings says why.
 - **Model onboarding**:
   - a WorkManager foreground (`dataSync`) download from Hugging Face, pinned to a commit
   - progress, speed and ETA, with pause/resume (HTTP `Range`) and SHA-256 verification
-  - optional import of a local `.gguf` file, validated by its magic bytes
+  - optional import of a local `.gguf` file, validated by its magic bytes (1.37: its header is
+    read and checked against the phone before it is copied)
   - a "Skip — use the launcher without AI" path that keeps the launcher usable
 - **Dual-mode Qwen3**:
   - *Fast Action* (`enable_thinking=false` + `/no_think`; T 0.7, top-p 0.8, top-k 20)
@@ -1740,6 +1777,13 @@ shader variants are skipped at build time (ggml detects this).
 `Qwen3PromptBuilder` is a byte-exact Kotlin port of the Jinja chat template embedded in the GGUF.
 This includes Python-style `tojson` separators, `reasoning_content` handling across multi-step tool
 use, and grouped `<tool_response>` turns. It is verified against fixtures rendered with jinja2.
+
+`ChatPrompts` (1.37, `CUSTOM_MODELS`) writes the same conversation for an imported model in its own
+format, detected from `tokenizer.chat_template` by `ChatFormats` in llama.cpp's order: the tool
+instructions join the system turn, tool calls stay `<tool_call>` blocks in the assistant's turn,
+and tool results become a user turn of `<tool_response>` blocks. Each format's output is checked
+against fixtures rendered by llama.cpp's `llama_chat_apply_template`
+(`tools/chat-format-fixtures`). Qwen3 models still go through `Qwen3PromptBuilder` unchanged.
 
 | Tool | Arguments | Android API |
 |---|---|---|
@@ -2596,6 +2640,9 @@ testing track is the easiest way to do this.
 - **Model accuracy**: a 1.7B model makes mistakes (e.g. a category or a time). Mitigations include
   the grammar, `appCategory` and heuristics, router sanity checks, argument grounding, manual
   overrides, and confirmation before every action. The 0.6B model is noticeably weaker at tools.
+- **Imported models** (1.37): only GGUF files run; other formats (Mistral, Llama 2, Command R …)
+  are written as ChatML and may answer poorly. Models other than Qwen use the launcher's tools
+  less reliably, and the RAM check is an estimate from the file size.
 - **GPU offload** depends on the phone's Vulkan driver. It is off by default; some drivers are slower
   than the CPU for small models, and crashes are handled by switching back to the CPU.
 - **PDF sharing** needs Android 15+ (or SDK extension 13) for on-device text extraction; scanned PDFs

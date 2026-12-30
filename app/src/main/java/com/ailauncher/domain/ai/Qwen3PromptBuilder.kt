@@ -50,16 +50,7 @@ object Qwen3PromptBuilder {
         if (tools.isNotEmpty()) {
             sb.append(IM_START).append("system\n")
             if (first?.role == PromptMessage.Role.SYSTEM) sb.append(first.content).append("\n\n")
-            sb.append(
-                "# Tools\n\nYou may call one or more functions to assist with the user query.\n\n" +
-                    "You are provided with function signatures within <tools></tools> XML tags:\n<tools>",
-            )
-            tools.forEach { sb.append('\n').append(PromptJson.encode(it)) }
-            sb.append(
-                "\n</tools>\n\nFor each function call, return a json object with function name and arguments " +
-                    "within <tool_call></tool_call> XML tags:\n<tool_call>\n" +
-                    "{\"name\": <function-name>, \"arguments\": <args-json-object>}\n</tool_call>",
-            )
+            sb.append(toolsText(tools))
             sb.append(IM_END).append('\n')
         } else if (first?.role == PromptMessage.Role.SYSTEM) {
             sb.append(IM_START).append("system\n").append(first.content).append(IM_END).append('\n')
@@ -103,6 +94,50 @@ object Qwen3PromptBuilder {
         return sb.toString()
     }
 
+    /**
+     * The template's tool instructions for the system turn: the schemas inside `<tools>` and how
+     * to call them. CUSTOM_MODELS: other chat formats put the same text in their system turn.
+     */
+    fun toolsText(tools: List<JsonObject>): String = buildString {
+        append(
+            "# Tools\n\nYou may call one or more functions to assist with the user query.\n\n" +
+                "You are provided with function signatures within <tools></tools> XML tags:\n<tools>",
+        )
+        tools.forEach { append('\n').append(PromptJson.encode(it)) }
+        append(
+            "\n</tools>\n\nFor each function call, return a json object with function name and arguments " +
+                "within <tool_call></tool_call> XML tags:\n<tool_call>\n" +
+                "{\"name\": <function-name>, \"arguments\": <args-json-object>}\n</tool_call>",
+        )
+    }
+
+    /**
+     * An assistant turn without its thinking, as the template writes earlier turns: the answer
+     * after `</think>`, then each tool call in `<tool_call>` tags. CUSTOM_MODELS: used by the
+     * other chat formats for every assistant turn.
+     */
+    fun answerText(message: PromptMessage): String = buildString {
+        val content = if (message.reasoning == null && "</think>" in message.content) {
+            message.content.substringAfterLast("</think>").trimStart('\n')
+        } else {
+            message.content
+        }
+        append(content)
+        appendToolCalls(this, message.toolCalls, content)
+    }
+
+    /** One `<tool_response>` block, as a tool result is written inside a user turn. */
+    fun toolResponseText(content: String): String = "$TOOL_RESPONSE_START\n$content\n$TOOL_RESPONSE_END"
+
+    private fun appendToolCalls(sb: StringBuilder, calls: List<PromptToolCall>, content: String) {
+        calls.forEachIndexed { i, call ->
+            if ((i == 0 && content.isNotEmpty()) || i > 0) sb.append('\n')
+            sb.append("<tool_call>\n{\"name\": \"").append(call.name).append("\", \"arguments\": ")
+                .append(PromptJson.encode(call.arguments))
+                .append("}\n</tool_call>")
+        }
+    }
+
     private fun appendAssistant(
         sb: StringBuilder,
         message: PromptMessage,
@@ -126,12 +161,7 @@ object Qwen3PromptBuilder {
             sb.append(content)
         }
 
-        message.toolCalls.forEachIndexed { i, call ->
-            if ((i == 0 && content.isNotEmpty()) || i > 0) sb.append('\n')
-            sb.append("<tool_call>\n{\"name\": \"").append(call.name).append("\", \"arguments\": ")
-                .append(PromptJson.encode(call.arguments))
-                .append("}\n</tool_call>")
-        }
+        appendToolCalls(sb, message.toolCalls, content)
         sb.append(IM_END).append('\n')
     }
 }

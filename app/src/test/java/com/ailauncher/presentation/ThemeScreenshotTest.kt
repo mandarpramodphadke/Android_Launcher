@@ -25,11 +25,14 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -62,6 +65,8 @@ import com.ailauncher.data.media.NowPlaying
 import com.ailauncher.data.packages.AppIconData
 import com.ailauncher.domain.ai.InferencePhase
 import com.ailauncher.domain.ai.InferenceSnapshot
+import com.ailauncher.domain.ai.ModelImportCheck
+import com.ailauncher.domain.ai.ModelImports
 import com.ailauncher.domain.ai.ToolNames
 import com.ailauncher.domain.home.DrawerArrangement
 import com.ailauncher.domain.model.AppCategory
@@ -80,6 +85,7 @@ import com.ailauncher.domain.model.CardStyle
 import com.ailauncher.domain.model.CategorizationProgress
 import com.ailauncher.domain.model.CategorySource
 import com.ailauncher.domain.model.ChatBackground
+import com.ailauncher.domain.model.ChatFormat
 import com.ailauncher.domain.model.ChatMessage
 import com.ailauncher.domain.model.ChatRole
 import com.ailauncher.domain.model.ClockAlignment
@@ -113,6 +119,7 @@ import com.ailauncher.domain.model.FileEntry
 import com.ailauncher.domain.model.FolderAccent
 import com.ailauncher.domain.model.FolderRule
 import com.ailauncher.domain.model.GenerationStats
+import com.ailauncher.domain.model.GgufDetails
 import com.ailauncher.domain.model.GridPosition
 import com.ailauncher.domain.model.HomeItem
 import com.ailauncher.domain.model.HomeItemContent
@@ -227,6 +234,7 @@ import com.ailauncher.presentation.lab.LogCenterContent
 import com.ailauncher.presentation.lab.ModelLabActions
 import com.ailauncher.presentation.lab.ModelLabContent
 import com.ailauncher.presentation.lab.SectionsContent
+import com.ailauncher.presentation.model.ModelImportCheckContent
 import com.ailauncher.presentation.onboarding.OnboardingActions
 import com.ailauncher.presentation.onboarding.OnboardingStep
 import com.ailauncher.presentation.personalization.PersonalizationActions
@@ -969,6 +977,13 @@ class ThemeScreenshotTest {
             }
             add(Shot("settings-theme-picker-light") { Picker(settings(AppTheme.COLORFUL, ThemeMode.LIGHT)) })
             add(Shot("settings-theme-picker-dark") { Picker(settings(AppTheme.NEON, ThemeMode.DARK)) })
+            if (BuildConfig.CUSTOM_MODELS) {
+                // 1.37: the "Import this model?" check, for a Llama model and for a vision projector.
+                add(Shot("model-import-llama-material-dark") { ImportCheckScene(settings(AppTheme.MATERIAL_YOU, ThemeMode.DARK), ImportFixture.llama) })
+                add(Shot("model-import-llama-classic-light") { ImportCheckScene(settings(AppTheme.CLASSIC, ThemeMode.LIGHT), ImportFixture.llama) })
+                add(Shot("model-import-mmproj-amoled-dark") { ImportCheckScene(settings(AppTheme.AMOLED, ThemeMode.DARK), ImportFixture.projector) })
+                add(Shot("model-import-llama-text-200-classic-light") { LargeText { ImportCheckScene(settings(AppTheme.CLASSIC, ThemeMode.LIGHT), ImportFixture.llama) } })
+            }
         }
 
         val outDir = File(System.getProperty("screenshotDir") ?: "build/outputs/screenshots").apply { mkdirs() }
@@ -1730,6 +1745,55 @@ class ThemeScreenshotTest {
                 }
             }
         }
+    }
+
+    /** The import check as its dialog shows it (a dialog is a window of its own, which a capture of the screen leaves out). */
+    @Composable
+    private fun ImportCheckScene(settings: LauncherSettings, check: ModelImportCheck) {
+        AiLauncherTheme(settings) {
+            Surface(color = MaterialTheme.colorScheme.scrim.copy(alpha = 0.32f), modifier = Modifier.fillMaxSize()) {
+                Box(Modifier.fillMaxSize().padding(24.dp), contentAlignment = Alignment.Center) {
+                    Surface(shape = MaterialTheme.shapes.extraLarge, color = MaterialTheme.colorScheme.surfaceContainerHigh) {
+                        Column(Modifier.padding(24.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                            Text(check.title, style = MaterialTheme.typography.headlineSmall)
+                            ModelImportCheckContent(check)
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                                TextButton(onClick = {}) { Text(if (check.canImport) "Cancel" else "Close") }
+                                if (check.canImport) TextButton(onClick = {}) { Text("Import anyway") }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private object ImportFixture {
+        private const val GIB = 1024L * 1024 * 1024
+        val llama = ModelImports.check(
+            details = GgufDetails(
+                architecture = "llama",
+                name = "Llama 3.2 1B Instruct",
+                type = "model",
+                parameters = 1_235_814_432,
+                fileType = 15,
+                contextLength = 131072,
+                chatTemplate = "<|start_header_id|>{{ role }}<|end_header_id|>",
+            ),
+            format = ChatFormat.LLAMA3,
+            fileName = "Llama-3.2-1B-Instruct-Q4_K_M.gguf",
+            fileBytes = 807_694_464,
+            totalRamBytes = 8 * GIB,
+            freeStorageBytes = 40 * GIB,
+        )
+        val projector = ModelImports.check(
+            details = GgufDetails(architecture = "clip", name = "Gemma 3 4B mmproj", type = "mmproj", parameters = 419_000_000, fileType = 1),
+            format = ChatFormat.UNKNOWN,
+            fileName = "mmproj-gemma-3-4b-f16.gguf",
+            fileBytes = 851_000_000,
+            totalRamBytes = 4 * GIB,
+            freeStorageBytes = 40 * GIB,
+        )
     }
 
     /** Android's largest text size (200%), the way a phone set to it lays the screen out. */

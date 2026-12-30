@@ -1,5 +1,6 @@
 package com.ailauncher.domain.repository
 
+import com.ailauncher.domain.ai.ModelImportCheck
 import com.ailauncher.domain.model.AppCategory
 import com.ailauncher.domain.model.AppInfo
 import com.ailauncher.domain.model.AppSyncResult
@@ -146,6 +147,12 @@ interface ModelRepository {
 
     /** Makes [id] the active model (it may still need downloading). */
     suspend fun select(id: String)
+
+    /**
+     * CUSTOM_MODELS (1.37): reads a user-picked `.gguf` file's header (content URI string) and
+     * checks it against this phone, without copying it.
+     */
+    suspend fun inspect(uri: String): Result<ModelImportCheck> = Result.failure(UnsupportedOperationException())
 
     /** Copies a user-picked `.gguf` (content URI string) into app storage and makes it active. */
     suspend fun importFrom(uri: String): Result<Unit>
