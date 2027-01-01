@@ -62,8 +62,8 @@ android {
         applicationId = "com.ailauncher"
         minSdk = libs.versions.minSdk.get().toInt()
         targetSdk = libs.versions.targetSdk.get().toInt()
-        versionCode = 40
-        versionName = "1.37.0"
+        versionCode = 41
+        versionName = "1.38.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables.useSupportLibrary = true
@@ -184,6 +184,8 @@ android {
     // tokenizer). ROUTINE_ASSISTANT also reads "what about weekends?" after a routine request.
     // 1.37: CUSTOM_MODELS (a picked .gguf is checked before it is copied: what it is, RAM fit,
     // chat format; imported Llama 3, Gemma, Phi, DeepSeek and ChatML models get their own format).
+    // 1.38: ROUTINE_HOLIDAYS (holidays in the Daily routine: on those days no schedule applies, so
+    // nothing to tick off, no reminders and no broken streak; "tomorrow is a holiday" in chat).
     flavorDimensions += "distribution"
     productFlavors {
         create("full") {
@@ -243,6 +245,7 @@ android {
             buildConfigField("boolean", "DETAILED_CATEGORIES", "true")
             buildConfigField("boolean", "CHAT_CONTEXT", "true")
             buildConfigField("boolean", "CUSTOM_MODELS", "true")
+            buildConfigField("boolean", "ROUTINE_HOLIDAYS", "true")
         }
         create("play") {
             dimension = "distribution"
@@ -304,6 +307,7 @@ android {
             buildConfigField("boolean", "DETAILED_CATEGORIES", "false")
             buildConfigField("boolean", "CHAT_CONTEXT", "false")
             buildConfigField("boolean", "CUSTOM_MODELS", "false")
+            buildConfigField("boolean", "ROUTINE_HOLIDAYS", "false")
         }
     }
 

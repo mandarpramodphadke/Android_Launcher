@@ -47,3 +47,13 @@ data class DayRecordEntity(
     val total: Int,
     val done: Int,
 )
+
+/** ROUTINE_HOLIDAYS (database v11): days off, [startDay] to [endDay] (epoch days, inclusive). */
+@Entity(tableName = "day_holidays")
+data class DayHolidayEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val name: String,
+    val startDay: Long,
+    val endDay: Long,
+    val createdAt: Long,
+)

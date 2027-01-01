@@ -18,6 +18,7 @@ import com.ailauncher.domain.dayroutine.RoutineDays
 import com.ailauncher.domain.dayroutine.RoutineEdit
 import com.ailauncher.domain.dayroutine.RoutineEditOutcome
 import com.ailauncher.domain.dayroutine.RoutineEdits
+import com.ailauncher.domain.dayroutine.RoutineHoliday
 import com.ailauncher.domain.dayroutine.RoutineOrganizer
 import com.ailauncher.domain.dayroutine.RoutineStep
 import com.ailauncher.domain.repository.SettingsRepository
@@ -25,6 +26,8 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.first
 import java.time.LocalDate
 import java.time.ZonedDateTime
+import java.time.temporal.TemporalAdjusters
+import java.util.Locale
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -47,10 +50,16 @@ class RoutineToolExecutor @Inject constructor(
         val today = now.toLocalDate()
         val nowMinutes = now.hour * 60 + now.minute
         val use24Hour = settings.launcherSettings.first().use24HourClock ?: DateFormat.is24HourFormat(context)
+        if (command.action.holiday && !BuildConfig.ROUTINE_HOLIDAYS) {
+            return ActionResult.fail("That isn't in this version of the app.", ToolError.UNAVAILABLE)
+        }
         val schedules = routines.schedules()
         return when (command.action) {
             RoutineAction.SHOW -> show(command, schedules, today, nowMinutes, use24Hour)
             RoutineAction.MARK_DONE -> markDone(command, schedules, today, nowMinutes, use24Hour)
+            RoutineAction.ADD_HOLIDAY -> addHoliday(command, schedules, today)
+            RoutineAction.REMOVE_HOLIDAY -> removeHoliday(command, schedules, today)
+            RoutineAction.SHOW_HOLIDAYS -> showHolidays(today)
             RoutineAction.ADD_STEP -> edit(command, RoutineChange.ADD, schedules, today, nowMinutes, use24Hour)
             RoutineAction.CHANGE_STEP -> edit(command, RoutineChange.CHANGE, schedules, today, nowMinutes, use24Hour)
             RoutineAction.REMOVE_STEP -> edit(command, RoutineChange.REMOVE, schedules, today, nowMinutes, use24Hour)
@@ -190,6 +199,24 @@ class RoutineToolExecutor @Inject constructor(
                 RoutineCards.display(emptyList()),
             )
         }
+        // ROUTINE_HOLIDAYS: a holiday on the day asked about (today, or the next such weekday) leaves it blank.
+        val holidays = routines.holidays()
+        val day = when {
+            c.days == null -> today
+            c.days.size == 1 -> today.with(TemporalAdjusters.nextOrSame(c.days.single()))
+            else -> null
+        }
+        day?.let { DayRoutineRules.holidayOn(it, holidays) }?.let { holiday ->
+            val which = if (day == today) "Today" else DayRoutineRules.datesText(RoutineHoliday(start = day, end = day), today)
+            val skipped = DayRoutineRules.scheduleFor(day, schedules)
+            val message = "$which is a holiday (${holiday.label}), so your routine is blank" + (if (day == today) " today" else " that day") +
+                (skipped?.let { ": no ${it.name} steps and no reminders." } ?: ".")
+            return ActionResult.ok(
+                message,
+                RoutineCards.holidayData(listOf(holiday), today, status = "holiday", message = message),
+                RoutineCards.display(emptyList(), holidays = listOf(RoutineCards.holiday(holiday, today)), holidaysTitle = "$which is a holiday"),
+            )
+        }
         val targets = RoutineEdits.targets(schedules, c.days, today)
         if (targets.isEmpty()) {
             val asked = c.days?.let(RoutineDays::phrase) ?: "today (${DayRoutineRules.dayName(today.dayOfWeek)})"
@@ -218,6 +245,9 @@ class RoutineToolExecutor @Inject constructor(
     private suspend fun markDone(c: ToolCommand.ManageRoutine, schedules: List<DaySchedule>, today: LocalDate, nowMinutes: Int, use24Hour: Boolean): ActionResult {
         val days = c.days
         if (days != null && today.dayOfWeek !in days) return ActionResult.fail("Only today's steps can be ticked off.", ToolError.INVALID)
+        DayRoutineRules.holidayOn(today, routines.holidays())?.let { holiday ->
+            return ActionResult.fail("Today is a holiday (${holiday.label}), so there's nothing to tick off.", ToolError.INVALID)
+        }
         val schedule = DayRoutineRules.scheduleFor(today, schedules)
             ?: return ActionResult.fail("There's no routine for today, so there's nothing to tick off.", ToolError.NOT_FOUND)
         val name = c.title.orEmpty()
@@ -275,10 +305,143 @@ class RoutineToolExecutor @Inject constructor(
             schedule.steps.any { it.title == after.title && it.startMinutes == after.startMinutes && it.durationMinutes == after.durationMinutes }
     }
 
+    // ------------------------------------------------------------------------------- holidays
+
+    /** ADD_HOLIDAY: saves it and reads it back; days already a holiday are said, not an error. */
+    private suspend fun addHoliday(c: ToolCommand.ManageRoutine, schedules: List<DaySchedule>, today: LocalDate): ActionResult {
+        val start = c.holidayStart ?: return ActionResult.fail("Which day is the holiday?", ToolError.INVALID)
+        val holiday = RoutineHoliday(name = c.title.orEmpty().trim(), start = start, end = maxOf(start, c.holidayEnd ?: start))
+        val existing = routines.holidays()
+        val covering = existing.firstOrNull { !holiday.start.isBefore(it.start) && !holiday.end.isAfter(it.end) }
+        if (covering != null) {
+            val message = DayRoutineRules.alreadyText(holiday, covering, today)
+            return ActionResult.ok(
+                message,
+                RoutineCards.holidayData(listOf(covering), today, status = "already_holiday", message = message),
+                RoutineCards.display(emptyList(), holidays = listOf(RoutineCards.holiday(covering, today))),
+            )
+        }
+        DayRoutineRules.holidayProblem(holiday, existing, today)?.let { return ActionResult.fail(it, ToolError.INVALID) }
+        val id = routines.saveHoliday(holiday)
+        val saved = routines.holidays().firstOrNull { it.id == id && it.start == holiday.start && it.end == holiday.end }
+            ?: return ActionResult.fail("The holiday didn't save. Try again, or add it in Daily routine.", ToolError.FAILED)
+        val dates = DayRoutineRules.datesText(saved, today)
+        val one = saved.days == 1L
+        val skipped = generateSequence(saved.start) { it.plusDays(1) }.takeWhile { !it.isAfter(saved.end) }
+            .mapNotNull { DayRoutineRules.scheduleFor(it, schedules)?.name }.distinct().toList()
+        val named = if (saved.name.isBlank()) "" else " (${saved.name})"
+        val message = "$dates ${if (one) "is now a holiday" else "are now holidays"}$named: your routine is blank " +
+            (if (one) "that day" else "on those days") +
+            (if (skipped.isEmpty()) "." else ", with no ${skipped.joinToString(" or ")} steps and no reminders.")
+        return ActionResult.ok(
+            message,
+            RoutineCards.holidayData(listOf(saved), today, status = "holiday_added", message = message),
+            RoutineCards.display(
+                emptyList(),
+                undo = RoutineCards.undoHoliday(saved, today),
+                holidays = listOf(RoutineCards.holiday(saved, today, changed = true)),
+            ),
+        )
+    }
+
+    /**
+     * REMOVE_HOLIDAY: the days asked about stop being holidays (a longer holiday around them is
+     * shortened or split); or the holiday named; or the only upcoming one. Read back after.
+     */
+    private suspend fun removeHoliday(c: ToolCommand.ManageRoutine, schedules: List<DaySchedule>, today: LocalDate): ActionResult {
+        val all = routines.holidays()
+        if (all.isEmpty()) return ActionResult.fail("You have no holidays in your Daily routine.", ToolError.NOT_FOUND)
+        val start = c.holidayStart
+        val (from, to) = when {
+            start != null -> start to maxOf(start, c.holidayEnd ?: start)
+            else -> {
+                val name = c.title?.trim()?.lowercase(Locale.ROOT)
+                val upcoming = DayRoutineRules.upcoming(all, today)
+                val match = if (name.isNullOrEmpty()) {
+                    upcoming.singleOrNull()
+                } else {
+                    (upcoming + DayRoutineRules.past(all, today)).firstOrNull { it.label.lowercase(Locale.ROOT) == name }
+                        ?: upcoming.firstOrNull { name in it.label.lowercase(Locale.ROOT) }
+                }
+                if (match == null) {
+                    val list = upcoming.take(5).joinToString("; ") { "${it.label} (${DayRoutineRules.datesText(it, today)})" }
+                    val ask = if (name.isNullOrEmpty()) "Which holiday?" else "There's no holiday called “${c.title}”."
+                    return ActionResult.fail(
+                        if (list.isEmpty()) "$ask You have no upcoming holidays." else "$ask Your upcoming holidays: $list.",
+                        ToolError.NOT_FOUND,
+                        "Say the day, e.g. “remove the holiday on Friday”.",
+                    )
+                }
+                match.start to match.end
+            }
+        }
+        val asked = RoutineHoliday(start = from, end = to)
+        val cut = DayRoutineRules.cut(all, from, to)
+        if (cut.isEmpty) {
+            val dates = DayRoutineRules.datesText(asked, today)
+            return ActionResult.fail("$dates ${if (asked.days == 1L) "isn't a holiday" else "aren't holidays"}.", ToolError.NOT_FOUND)
+        }
+        // What is taken out, for Undo: the asked days within each holiday, with its name.
+        val removed = all.filter { !it.end.isBefore(from) && !it.start.isAfter(to) }
+            .map { it.copy(id = 0, start = maxOf(it.start, from), end = minOf(it.end, to)) }
+        cut.delete.forEach { routines.deleteHoliday(it.id) }
+        cut.save.forEach { routines.saveHoliday(it) }
+        val after = routines.holidays()
+        if (after.any { !it.end.isBefore(from) && !it.start.isAfter(to) }) {
+            return ActionResult.fail("The holiday couldn't be removed. Try again in Daily routine.", ToolError.FAILED)
+        }
+        val dates = DayRoutineRules.datesText(asked, today)
+        val back = generateSequence(from) { it.plusDays(1) }.takeWhile { !it.isAfter(to) }
+            .mapNotNull { DayRoutineRules.scheduleFor(it, schedules)?.name }.distinct().toList()
+        val message = "$dates ${if (asked.days == 1L) "is no longer a holiday" else "are no longer holidays"}" +
+            (if (back.isEmpty()) "." else ": your ${back.joinToString(" and ")} routine is back.")
+        return ActionResult.ok(
+            message,
+            RoutineCards.holidayData(removed, today, status = "holiday_removed", message = message),
+            RoutineCards.display(
+                emptyList(),
+                undo = removed.singleOrNull()?.let { RoutineCards.undoRemovedHoliday(it, today) },
+                holidays = DayRoutineRules.upcoming(after, today).take(MAX_HOLIDAYS_SHOWN).map { RoutineCards.holiday(it, today) },
+                holidaysTitle = if (DayRoutineRules.upcoming(after, today).isEmpty()) "No upcoming holidays" else "Upcoming holidays",
+            ),
+        )
+    }
+
+    /** SHOW_HOLIDAYS: the upcoming ones, soonest first. */
+    private suspend fun showHolidays(today: LocalDate): ActionResult {
+        val upcoming = DayRoutineRules.upcoming(routines.holidays(), today)
+        if (upcoming.isEmpty()) {
+            val message = "You have no upcoming holidays. Say “mark 26 January as a holiday”, or add one in Daily routine."
+            return ActionResult.ok(
+                message,
+                RoutineCards.holidayData(emptyList(), today, status = "no_holidays"),
+                RoutineCards.display(emptyList(), holidaysTitle = "No upcoming holidays"),
+            )
+        }
+        val next = upcoming.first()
+        val count = upcoming.size
+        val message = "You have $count upcoming ${if (count == 1) "holiday" else "holidays"}. " +
+            "Next: ${next.label}, ${DayRoutineRules.datesText(next, today)}" + (DayRoutineRules.whenText(next, today)?.let { " ($it)" } ?: "") + "."
+        return ActionResult.ok(
+            message,
+            RoutineCards.holidayData(upcoming, today, status = "holidays"),
+            RoutineCards.display(
+                emptyList(),
+                holidays = upcoming.take(MAX_HOLIDAYS_SHOWN).map { RoutineCards.holiday(it, today) },
+                holidaysTitle = if (count > MAX_HOLIDAYS_SHOWN) "Upcoming holidays (first $MAX_HOLIDAYS_SHOWN of $count)" else "Upcoming holidays",
+            ),
+        )
+    }
+
     /** Today's ticks, when [schedule] is today's and the request was about today (or days including it). */
     private suspend fun todayView(schedule: DaySchedule, c: ToolCommand.ManageRoutine, today: LocalDate, nowMinutes: Int): DayView? {
         if (today.dayOfWeek !in schedule.days) return null
         if (c.days != null && today.dayOfWeek !in c.days) return null
         return DayRoutineRules.dayView(today, schedule, routines.checks(today).first(), nowMinutes)
+    }
+
+    private companion object {
+        /** Holidays listed on a chat card at most. */
+        const val MAX_HOLIDAYS_SHOWN = 10
     }
 }

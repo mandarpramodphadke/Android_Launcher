@@ -3,6 +3,7 @@ package com.ailauncher.presentation.dayroutine
 import android.content.Context
 import android.text.format.DateFormat
 import androidx.lifecycle.ViewModel
+import com.ailauncher.BuildConfig
 import androidx.lifecycle.viewModelScope
 import com.ailauncher.domain.dayroutine.DayRecord
 import com.ailauncher.domain.dayroutine.DayRoutineRepository
@@ -10,6 +11,7 @@ import com.ailauncher.domain.dayroutine.DayRoutineRules
 import com.ailauncher.domain.dayroutine.DaySchedule
 import com.ailauncher.domain.dayroutine.DayView
 import com.ailauncher.domain.dayroutine.GridCell
+import com.ailauncher.domain.dayroutine.RoutineHoliday
 import com.ailauncher.domain.dayroutine.RoutineStats
 import com.ailauncher.domain.dayroutine.RoutineStep
 import com.ailauncher.domain.repository.SettingsRepository
@@ -36,10 +38,18 @@ import java.time.LocalDate
 import java.time.ZonedDateTime
 import javax.inject.Inject
 
-enum class DayRoutineTab(val label: String) { TODAY("Today"), HISTORY("History"), SCHEDULES("Schedules") }
+/** [holidays]: only with ROUTINE_HOLIDAYS. */
+enum class DayRoutineTab(val label: String, val holidays: Boolean = false) {
+    TODAY("Today"), HISTORY("History"), SCHEDULES("Schedules"), HOLIDAYS("Holidays", holidays = true);
 
-/** A day picked in the grid: its record and what was ticked off. */
-data class PickedDay(val date: LocalDate, val record: DayRecord?, val doneTitles: List<String>)
+    companion object {
+        /** The tabs this build shows. */
+        fun shown(holidays: Boolean = BuildConfig.ROUTINE_HOLIDAYS): List<DayRoutineTab> = entries.filter { holidays || !it.holidays }
+    }
+}
+
+/** A day picked in the grid: its record, what was ticked off and (ROUTINE_HOLIDAYS) its holiday. */
+data class PickedDay(val date: LocalDate, val record: DayRecord?, val doneTitles: List<String>, val holiday: RoutineHoliday? = null)
 
 data class DayRoutineUi(
     val loaded: Boolean = false,
@@ -49,7 +59,20 @@ data class DayRoutineUi(
     val stats: RoutineStats = RoutineStats(0, 0, null, 0, 0),
     val use24Hour: Boolean = true,
     val picked: PickedDay? = null,
-)
+    /** ROUTINE_HOLIDAYS: every holiday kept, sorted by its first day. */
+    val holidays: List<RoutineHoliday> = emptyList(),
+) {
+    val upcomingHolidays: List<RoutineHoliday> get() = DayRoutineRules.upcoming(holidays, today.date)
+    val pastHolidays: List<RoutineHoliday> get() = DayRoutineRules.past(holidays, today.date)
+
+    /** The next holiday starting within a week (not today's), for a line on Today. */
+    val soonHoliday: RoutineHoliday?
+        get() = upcomingHolidays.firstOrNull { it.start.isAfter(today.date) && !it.start.isAfter(today.date.plusDays(SOON_DAYS)) }
+
+    private companion object {
+        const val SOON_DAYS = 7L
+    }
+}
 
 @OptIn(ExperimentalCoroutinesApi::class)
 @HiltViewModel
@@ -80,19 +103,23 @@ class DayRoutineViewModel @Inject constructor(
         repository.schedules,
         checksToday,
         repository.records,
-        combine(settings.launcherSettings, pickedDate, pickedTitles()) { s, p, t -> Triple(s, p, t) },
-    ) { now, schedules, (date, done), records, (s, p, titles) ->
+        combine(settings.launcherSettings, pickedDate, pickedTitles(), repository.holidays) { s, p, t, h -> Extras(s.use24HourClock, p, t, h) },
+    ) { now, schedules, (date, done), records, extras ->
         val nowMinutes = now.hour * 60 + now.minute
+        val holidays = extras.holidays
         DayRoutineUi(
             loaded = true,
-            today = DayRoutineRules.dayView(date, DayRoutineRules.scheduleFor(date, schedules), done, nowMinutes),
+            today = DayRoutineRules.dayView(date, schedules, holidays, done, nowMinutes),
             schedules = schedules,
-            grid = DayRoutineRules.grid(records, date),
+            grid = DayRoutineRules.grid(records, date, holidays = holidays),
             stats = DayRoutineRules.stats(records, date),
-            use24Hour = s.use24HourClock ?: DateFormat.is24HourFormat(context),
-            picked = p?.let { PickedDay(it, records[it], titles) },
+            use24Hour = extras.use24Hour ?: DateFormat.is24HourFormat(context),
+            picked = extras.picked?.let { PickedDay(it, records[it], extras.titles, DayRoutineRules.holidayOn(it, holidays)) },
+            holidays = holidays,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), DayRoutineUi())
+
+    private data class Extras(val use24Hour: Boolean?, val picked: LocalDate?, val titles: List<String>, val holidays: List<RoutineHoliday>)
 
     /** The titles ticked off on the picked day (kept with the check, so deleted steps still show). */
     private fun pickedTitles(): Flow<List<String>> = pickedDate.flatMapLatest { d ->
@@ -145,6 +172,45 @@ class DayRoutineViewModel @Inject constructor(
                 .filter { it.days.isNotEmpty() }
             added.forEach { repository.save(it) }
             _messages.send(if (added.isEmpty()) "Every day already has a schedule" else "Examples added: change them to fit your day")
+        }
+    }
+
+    // ----------------------------------------------------------------- ROUTINE_HOLIDAYS
+
+    /** Saves [holiday]; returns the reason it can't be saved, or null. */
+    fun saveHoliday(holiday: RoutineHoliday): String? {
+        val problem = DayRoutineRules.holidayProblem(holiday, ui.value.holidays, ui.value.today.date)
+        if (problem != null) return problem
+        viewModelScope.launch {
+            repository.saveHoliday(holiday)
+            val dates = DayRoutineRules.datesText(holiday, ui.value.today.date)
+            _messages.send(if (holiday.days == 1L) "$dates is a holiday: your routine is blank that day" else "$dates are holidays: your routine is blank on those days")
+        }
+        return null
+    }
+
+    fun deleteHoliday(holiday: RoutineHoliday) {
+        viewModelScope.launch {
+            repository.deleteHoliday(holiday.id)
+            _messages.send("\"${holiday.label}\" deleted")
+        }
+    }
+
+    /** "Mark today as a holiday": a one-day holiday for today. */
+    fun holidayToday() {
+        val today = ui.value.today.date
+        saveHoliday(RoutineHoliday(start = today))?.let { problem -> viewModelScope.launch { _messages.send(problem) } }
+    }
+
+    /** "It's not a holiday": today is taken out of its holiday (a longer one is shortened or split). */
+    fun endHolidayToday() {
+        val today = ui.value.today.date
+        val cut = DayRoutineRules.cut(ui.value.holidays, today, today)
+        if (cut.isEmpty) return
+        viewModelScope.launch {
+            cut.delete.forEach { repository.deleteHoliday(it.id) }
+            cut.save.forEach { repository.saveHoliday(it) }
+            _messages.send("Today isn't a holiday any more: your routine is back")
         }
     }
 

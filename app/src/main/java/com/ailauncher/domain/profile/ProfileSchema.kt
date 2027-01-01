@@ -200,6 +200,17 @@ data class ProductivitySection(
     @SerialName("day_routine") val dayRoutine: List<DayScheduleRecord>? = null,
     /** DAILY_ROUTINE: how each day went (the contribution grid). */
     @SerialName("day_routine_history") val dayRoutineHistory: List<DayRecordRecord>? = null,
+    /** ROUTINE_HOLIDAYS (1.38): the routine's holidays (absent in older profiles). */
+    @SerialName("day_routine_holidays") val dayRoutineHolidays: List<DayHolidayRecord>? = null,
+)
+
+@Serializable
+data class DayHolidayRecord(
+    val name: String = "",
+    /** "2026-12-24". */
+    val from: String,
+    /** The last day, inclusive ("2026-12-28"); the same as [from] for one day. */
+    val to: String,
 )
 
 @Serializable

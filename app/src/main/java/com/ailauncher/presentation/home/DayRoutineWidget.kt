@@ -62,7 +62,12 @@ internal fun DayRoutineWidget(view: DayView?, use24Hour: Boolean, callbacks: Lau
         if (view == null || view.schedule == null) {
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.CenterStart) {
                 Text(
-                    if (view == null) "Your daily routine" else "No routine today. Tap to plan one.",
+                    when {
+                        view == null -> "Your daily routine"
+                        // ROUTINE_HOLIDAYS: the routine is blank on a holiday.
+                        view.holiday != null -> "Holiday today: ${view.holiday.label}. Nothing in your routine."
+                        else -> "No routine today. Tap to plan one."
+                    },
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )

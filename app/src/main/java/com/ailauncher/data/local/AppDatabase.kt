@@ -34,6 +34,7 @@ import com.ailauncher.data.local.entity.CalendarFeedEntity
 import com.ailauncher.data.local.entity.ChatMessageEntity
 import com.ailauncher.data.local.entity.CustomFolderEntity
 import com.ailauncher.data.local.entity.DayCheckEntity
+import com.ailauncher.data.local.entity.DayHolidayEntity
 import com.ailauncher.data.local.entity.DayRecordEntity
 import com.ailauncher.data.local.entity.DayScheduleEntity
 import com.ailauncher.data.local.entity.DayStepEntity
@@ -84,8 +85,10 @@ import com.ailauncher.data.local.entity.TodoItemEntity
         DayStepEntity::class,
         DayCheckEntity::class,
         DayRecordEntity::class,
+        // v11
+        DayHolidayEntity::class,
     ],
-    version = 10,
+    version = 11,
     exportSchema = true,
 )
 @TypeConverters(Converters::class)
@@ -113,7 +116,7 @@ abstract class AppDatabase : RoomDatabase() {
         /** Also referenced by res/xml backup rules. */
         const val NAME = "ai_launcher.db"
 
-        val MIGRATIONS: Array<Migration> = arrayOf(Migration1To2, Migration2To3, Migration3To4, Migration4To5, Migration5To6, Migration6To7, Migration7To8, Migration8To9, Migration9To10)
+        val MIGRATIONS: Array<Migration> = arrayOf(Migration1To2, Migration2To3, Migration3To4, Migration4To5, Migration5To6, Migration6To7, Migration7To8, Migration8To9, Migration9To10, Migration10To11)
     }
 }
 
@@ -311,6 +314,19 @@ object Migration9To10 : Migration(9, 10) {
         db.execSQL(
             "CREATE TABLE IF NOT EXISTS `day_records` (`epochDay` INTEGER NOT NULL, `scheduleName` TEXT NOT NULL, `total` INTEGER NOT NULL, " +
                 "`done` INTEGER NOT NULL, PRIMARY KEY(`epochDay`))",
+        )
+    }
+}
+
+/**
+ * v10 → v11 (ROUTINE_HOLIDAYS): the Daily routine's holidays. A new table only; nothing existing
+ * is touched.
+ */
+object Migration10To11 : Migration(10, 11) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS `day_holidays` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `name` TEXT NOT NULL, " +
+                "`startDay` INTEGER NOT NULL, `endDay` INTEGER NOT NULL, `createdAt` INTEGER NOT NULL)",
         )
     }
 }

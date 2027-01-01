@@ -129,6 +129,7 @@ internal object WidgetSummaries {
 
     fun routine(view: DayView?): String = when {
         view == null -> "Your daily routine"
+        view.holiday != null -> "Holiday today: ${view.holiday.label}"
         view.schedule == null || view.total == 0 -> "No routine today"
         view.current != null -> "Now: ${view.current!!.step.title} · ${view.done} of ${view.total} done"
         view.next != null -> "Next: ${view.next!!.step.title} · ${view.done} of ${view.total} done"

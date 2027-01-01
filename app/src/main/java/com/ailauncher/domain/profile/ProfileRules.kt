@@ -4,6 +4,7 @@ import com.ailauncher.domain.automation.Routine
 import com.ailauncher.domain.automation.RoutineRules
 import com.ailauncher.domain.dayroutine.DayRoutineRules
 import com.ailauncher.domain.dayroutine.DaySchedule
+import com.ailauncher.domain.dayroutine.RoutineHoliday
 import com.ailauncher.domain.dayroutine.RoutineStep
 import com.ailauncher.domain.dayroutine.StepKind
 import com.ailauncher.domain.model.CategoryNames
@@ -112,6 +113,11 @@ object ProfileValidator {
                 if (badSteps > 0) warn(cat, "$badSteps daily routine step(s) have a bad time or name and will be skipped.")
             }
             p.dayRoutineHistory?.let { tooMany(cat, "days of routine history", it.size, MAX_ROUTINE_HISTORY) }
+            p.dayRoutineHolidays?.let { list ->
+                tooMany(cat, "routine holidays", list.size, DayRoutineRules.MAX_HOLIDAYS * 2)
+                val bad = list.size - dayHolidays(list).size
+                if (bad > 0) warn(cat, "$bad routine holiday(s) have bad dates and will be skipped.")
+            }
         }
         c.automation?.let { list ->
             val cat = ProfileCategory.AUTOMATION
@@ -176,6 +182,14 @@ object ProfileValidator {
             schedule.takeIf { it.name.isNotBlank() && it.days.isNotEmpty() }?.also { used += it.days }
         }.take(DayRoutineRules.MAX_SCHEDULES)
     }
+
+    /** ROUTINE_HOLIDAYS: the holidays in [list] that can be kept (readable dates, not too long), at most [DayRoutineRules.MAX_HOLIDAYS]. */
+    fun dayHolidays(list: List<DayHolidayRecord>): List<RoutineHoliday> = list.mapNotNull { r ->
+        val from = runCatching { LocalDate.parse(r.from.trim()) }.getOrNull() ?: return@mapNotNull null
+        val to = runCatching { LocalDate.parse(r.to.trim()) }.getOrNull() ?: return@mapNotNull null
+        RoutineHoliday(name = r.name.trim().take(DayRoutineRules.MAX_NAME), start = from, end = to)
+            .takeIf { !to.isBefore(from) && it.days <= DayRoutineRules.MAX_HOLIDAY_DAYS }
+    }.take(DayRoutineRules.MAX_HOLIDAYS)
 
     /** The routine a record describes (switched off), or null when it can't be read or isn't valid. */
     fun routineOf(r: RoutineRecord): Routine? {
@@ -295,7 +309,8 @@ object ProfilePreview {
                     "${p.todos.size} to-do(s) (${p.todos.count { ProfileKeys.todo(it) in todosHere }} already here), " +
                         "${p.planner.size} planner block(s) (${p.planner.count { ProfileKeys.planner(it) in blocksHere }} already here), ${p.reminders.size} reminder(s)" +
                         (p.dayRoutine?.let { ", ${it.size} daily routine schedule(s)" } ?: "") +
-                        (p.dayRoutineHistory?.let { ", ${it.size} day(s) of routine history" } ?: ""),
+                        (p.dayRoutineHistory?.let { ", ${it.size} day(s) of routine history" } ?: "") +
+                        (p.dayRoutineHolidays?.let { ", ${it.size} routine holiday(s)" } ?: ""),
                     changes(current.productivity?.settings, p.settings),
                 )
             }

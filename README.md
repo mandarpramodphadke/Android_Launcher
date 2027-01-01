@@ -14,6 +14,7 @@ WorkManager, Navigation Compose and Coil. No account, no Google Play services, n
 
 ## Contents
 
+1. [What's new in 1.38: holidays in the Daily routine](#whats-new-in-138-holidays-in-the-daily-routine)
 1. [What's new in 1.37: import other GGUF models, checked first](#whats-new-in-137-import-other-gguf-models-checked-first)
 1. [What's new in 1.36: follow-up questions keep the conversation](#whats-new-in-136-follow-up-questions-keep-the-conversation)
 1. [What's new in 1.35: 91 app categories, and "organize my routine"](#whats-new-in-135-91-app-categories-and-organize-my-routine)
@@ -60,6 +61,38 @@ WorkManager, Navigation Compose and Coil. No account, no Google Play services, n
 8. [Verification performed](#verification-performed)
 9. [Known limitations](#known-limitations)
 10. [Deliverables map](#deliverables-map)
+
+---
+
+## What's new in 1.38: holidays in the Daily routine
+
+Full version first (flag `ROUTINE_HOLIDAYS`). A day off used to count as a day with the whole
+routine missed, and the reminders still rang.
+
+- **On a holiday the routine is blank:** no steps to tick off, no reminders, and the day doesn't
+  break your streak (it counts like a day with no routine). What you ticked before a day became a
+  holiday is kept, and comes back if you remove the holiday.
+- **Daily routine ▸ Holidays:** add one day or several (a date range from the calendar, or Today
+  and Tomorrow in one tap), with an optional name such as Diwali. Upcoming holidays are listed
+  with how far off they are; past ones fold away. Tap one to change or delete it. Up to 100
+  holidays, each up to 90 days long.
+- **Today tab:** on a holiday it says so ("Holiday today: Diwali") with **It's not a holiday**;
+  on other days a holiday in the coming week is mentioned, and **Mark today as a holiday** is at
+  the bottom of the list.
+- **History:** holiday squares have their own colour in the grid (with a legend), and a tapped
+  holiday day says "Holiday: Diwali".
+- **Home widget:** the routine widget says "Holiday today: Diwali. Nothing in your routine."
+- **Ask Aura:** "tomorrow is a holiday", "mark Friday as a holiday", "add a holiday on 26 January
+  for Republic Day", "I'm on leave from 24 to 28 December", "holidays next week", "take Monday
+  off", "remove the holiday on Friday", "tomorrow isn't a holiday", "show my holidays". These are
+  worked out on the phone; adding or removing one shows a card to confirm, then the result with
+  Undo. Removing days from the middle of a longer holiday splits it in two. "What's my routine on
+  Friday?" answers that Friday is a holiday. Questions such as "is 26 January a holiday?" still go
+  to the model as before, and holiday requests no longer ask to read the calendar.
+- **Profiles:** exported and imported with the Daily routine (`day_routine_holidays`).
+- **Nothing leaves the phone. Permissions:** none. The database moves to version 11 (a new
+  holidays table; nothing else changes).
+- **Installing 1.38.0 (full version):** it updates over 1.37.0 (same key).
 
 ---
 

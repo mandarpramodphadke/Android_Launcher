@@ -222,6 +222,7 @@ object AppModule {
         routine = BuildConfig.ROUTINE_ASSISTANT && BuildConfig.DAILY_ROUTINE,
         detailedCategories = BuildConfig.DETAILED_CATEGORIES,
         chatContext = BuildConfig.CHAT_CONTEXT,
+        routineHolidays = BuildConfig.ROUTINE_HOLIDAYS && BuildConfig.ROUTINE_ASSISTANT && BuildConfig.DAILY_ROUTINE,
     )
 }
 

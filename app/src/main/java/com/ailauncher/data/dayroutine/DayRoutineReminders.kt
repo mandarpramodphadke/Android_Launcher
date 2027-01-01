@@ -20,6 +20,7 @@ import com.ailauncher.di.ApplicationScope
 import com.ailauncher.domain.dayroutine.DayRoutineRepository
 import com.ailauncher.domain.dayroutine.DayRoutineRules
 import com.ailauncher.domain.dayroutine.DaySchedule
+import com.ailauncher.domain.dayroutine.RoutineHoliday
 import com.ailauncher.domain.dayroutine.RoutineStep
 import com.ailauncher.domain.util.bestEffort
 import com.ailauncher.presentation.MainActivity
@@ -29,8 +30,8 @@ import dagger.hilt.android.EntryPointAccessors
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 import java.time.ZonedDateTime
@@ -47,12 +48,14 @@ import javax.inject.Singleton
 object DayRoutineAlarms {
     data class Next(val date: LocalDate, val step: RoutineStep, val atMillis: Long)
 
-    fun next(schedules: List<DaySchedule>, now: ZonedDateTime): Next? {
+    /** ROUTINE_HOLIDAYS: nothing rings on a holiday; the search goes on past them (a holiday can be long). */
+    fun next(schedules: List<DaySchedule>, now: ZonedDateTime, holidays: List<RoutineHoliday> = emptyList()): Next? {
         if (schedules.none { it.remind && it.steps.isNotEmpty() }) return null
         val nowMinutes = now.hour * 60 + now.minute
-        for (offset in 0..7) {
+        val last = 7 + holidays.sumOf { it.days }.coerceAtMost(DayRoutineRules.MAX_HOLIDAY_DAYS.toLong() * 2).toInt()
+        for (offset in 0..last) {
             val date = now.toLocalDate().plusDays(offset.toLong())
-            val schedule = DayRoutineRules.scheduleFor(date, schedules)?.takeIf { it.remind } ?: continue
+            val schedule = DayRoutineRules.scheduleOn(date, schedules, holidays)?.takeIf { it.remind } ?: continue
             val step = schedule.steps.sortedBy { it.startMinutes }.firstOrNull { offset > 0 || it.startMinutes > nowMinutes } ?: continue
             val at = date.atStartOfDay(now.zone).plusMinutes(step.startMinutes.toLong())
             return Next(date, step, at.toInstant().toEpochMilli())
@@ -74,20 +77,20 @@ class DayRoutineReminders @Inject constructor(
         started = true
         createChannel(context)
         scope.launch {
-            repository.schedules
-                .map { list -> list.map { s -> Triple(s.days, s.remind, s.steps.map { it.id to it.startMinutes }) } to list }
-                .distinctUntilChanged { a, b -> a.first == b.first }
-                .collect { (_, list) -> arm(list) }
+            fun timing(list: List<DaySchedule>) = list.map { s -> Triple(s.days, s.remind, s.steps.map { it.id to it.startMinutes }) }
+            combine(repository.schedules, repository.holidays) { list, holidays -> list to holidays }
+                .distinctUntilChanged { a, b -> timing(a.first) == timing(b.first) && a.second == b.second }
+                .collect { (list, holidays) -> arm(list, holidays) }
         }
     }
 
-    suspend fun rearm() = arm(repository.schedules())
+    suspend fun rearm() = arm(repository.schedules(), repository.holidays())
 
-    private fun arm(schedules: List<DaySchedule>) {
+    private fun arm(schedules: List<DaySchedule>, holidays: List<RoutineHoliday>) {
         val alarms = context.getSystemService(AlarmManager::class.java) ?: return
         val operation = pending(null)
         alarms.cancel(operation)
-        val next = DayRoutineAlarms.next(schedules, ZonedDateTime.now()) ?: return
+        val next = DayRoutineAlarms.next(schedules, ZonedDateTime.now(), holidays) ?: return
         val intent = pending(next)
         try {
             val exact = Build.VERSION.SDK_INT < Build.VERSION_CODES.S || alarms.canScheduleExactAlarms()
@@ -184,7 +187,9 @@ class DayRoutineAlarmReceiver : BroadcastReceiver() {
                 val day = intent.getLongExtra(DayRoutineReminders.EXTRA_DAY, Long.MIN_VALUE)
                 val stepId = intent.getLongExtra(DayRoutineReminders.EXTRA_STEP, -1)
                 val date = LocalDate.ofEpochDay(day.takeIf { it != Long.MIN_VALUE } ?: LocalDate.now().toEpochDay())
-                val step = entry.dayRoutineRepository().schedules().firstOrNull { it.remind && date.dayOfWeek in it.days }?.steps?.firstOrNull { it.id == stepId }
+                val repository = entry.dayRoutineRepository()
+                // ROUTINE_HOLIDAYS: a holiday added after the alarm was set keeps it quiet.
+                val step = DayRoutineRules.scheduleOn(date, repository.schedules(), repository.holidays())?.takeIf { it.remind }?.steps?.firstOrNull { it.id == stepId }
                 if (step != null) DayRoutineReminders.notify(context, date, step)
                 entry.dayRoutineReminders().rearm()
             } finally {

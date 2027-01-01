@@ -12,6 +12,7 @@ import com.ailauncher.domain.dayroutine.RoutineChange
 import com.ailauncher.domain.dayroutine.RoutineEdit
 import com.ailauncher.domain.dayroutine.RoutineEditOutcome
 import com.ailauncher.domain.dayroutine.RoutineEdits
+import com.ailauncher.domain.dayroutine.RoutineHoliday
 import com.ailauncher.domain.dayroutine.RoutineOrganizer
 import com.ailauncher.domain.dayroutine.RoutineStep
 import com.ailauncher.domain.dayroutine.StepKind
@@ -200,6 +201,35 @@ object DailyAssistantFixture {
                         "Here is Weekdays organized (${result.notes.size} changes). Nothing is saved until you tap Apply.", preview,
                     ),
                 ),
+            ),
+        )
+    }
+
+    /** ROUTINE_HOLIDAYS (1.38): a holiday added (with Undo), then the upcoming ones listed. */
+    val routineHolidays: List<ChatMessageUi> = run {
+        val tomorrow = RoutineHoliday(1, "", date.plusDays(1))
+        val added = RoutineCards.display(emptyList(), undo = RoutineCards.undoHoliday(tomorrow, date), holidays = listOf(RoutineCards.holiday(tomorrow, date, changed = true)))
+        val upcoming = listOf(
+            tomorrow,
+            RoutineHoliday(2, "Christmas break", LocalDate.of(2026, 12, 24), LocalDate.of(2026, 12, 31)),
+            RoutineHoliday(3, "Republic Day", LocalDate.of(2027, 1, 26)),
+        )
+        val shown = RoutineCards.display(emptyList(), holidays = upcoming.map { RoutineCards.holiday(it, date) }, holidaysTitle = "Upcoming holidays")
+        listOf(
+            message(1, ChatRole.USER, "Tomorrow is a holiday"),
+            message(
+                2, ChatRole.ASSISTANT, "",
+                listOf(
+                    tool(
+                        ToolNames.MANAGE_ROUTINE, "Routine · Holiday · Wed 25 Nov",
+                        "Wed 25 Nov is now a holiday: your routine is blank that day, with no Weekdays steps and no reminders.", added,
+                    ),
+                ),
+            ),
+            message(3, ChatRole.USER, "Show my holidays"),
+            message(
+                4, ChatRole.ASSISTANT, "",
+                listOf(tool(ToolNames.MANAGE_ROUTINE, "Show your holidays", "You have 3 upcoming holidays. Next: Holiday, Wed 25 Nov (tomorrow).", shown)),
             ),
         )
     }

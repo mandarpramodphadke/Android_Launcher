@@ -6,12 +6,13 @@ import androidx.room.Query
 import androidx.room.Transaction
 import androidx.room.Upsert
 import com.ailauncher.data.local.entity.DayCheckEntity
+import com.ailauncher.data.local.entity.DayHolidayEntity
 import com.ailauncher.data.local.entity.DayRecordEntity
 import com.ailauncher.data.local.entity.DayScheduleEntity
 import com.ailauncher.data.local.entity.DayStepEntity
 import kotlinx.coroutines.flow.Flow
 
-/** DAILY_ROUTINE (v10). */
+/** DAILY_ROUTINE (v10); holidays (v11). */
 @Dao
 interface DayRoutineDao {
     @Query("SELECT * FROM day_schedules ORDER BY createdAt, id")
@@ -79,6 +80,27 @@ interface DayRoutineDao {
 
     @Query("DELETE FROM day_records")
     suspend fun clearRecords()
+
+    @Query("SELECT * FROM day_holidays ORDER BY startDay, endDay, id")
+    fun observeHolidays(): Flow<List<DayHolidayEntity>>
+
+    @Query("SELECT * FROM day_holidays ORDER BY startDay, endDay, id")
+    suspend fun holidays(): List<DayHolidayEntity>
+
+    @Insert
+    suspend fun insertHoliday(holiday: DayHolidayEntity): Long
+
+    @Query("UPDATE day_holidays SET name = :name, startDay = :startDay, endDay = :endDay WHERE id = :id")
+    suspend fun updateHoliday(id: Long, name: String, startDay: Long, endDay: Long)
+
+    @Query("DELETE FROM day_holidays WHERE id = :id")
+    suspend fun deleteHoliday(id: Long)
+
+    @Query("DELETE FROM day_holidays")
+    suspend fun clearHolidays()
+
+    @Query("SELECT epochDay FROM day_records WHERE epochDay BETWEEN :from AND :to")
+    suspend fun recordDays(from: Long, to: Long): List<Long>
 
     @Transaction
     suspend fun clearHistory() {

@@ -370,8 +370,9 @@ class HomeViewModel @Inject constructor(
                 flowOf(null)
             } else {
                 val day = clock.map { it.toLocalDate() }.distinctUntilChanged()
-                combine(clock, dayRoutines.schedules, day.flatMapLatest { d -> dayRoutines.checks(d).map { d to it } }) { now, schedules, (date, done) ->
-                    DayRoutineRules.dayView(date, DayRoutineRules.scheduleFor(date, schedules), done, now.hour * 60 + now.minute)
+                combine(clock, dayRoutines.schedules, dayRoutines.holidays, day.flatMapLatest { d -> dayRoutines.checks(d).map { d to it } }) { now, schedules, holidays, (date, done) ->
+                    // ROUTINE_HOLIDAYS: blank on a holiday (the view names it).
+                    DayRoutineRules.dayView(date, schedules, holidays, done, now.hour * 60 + now.minute)
                 }
             }
         }

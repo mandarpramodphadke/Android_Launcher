@@ -11,6 +11,7 @@ import com.ailauncher.data.local.entity.AppCategoryEntity
 import com.ailauncher.data.local.entity.AppPrefsEntity
 import com.ailauncher.data.local.entity.ChatMessageEntity
 import com.ailauncher.data.local.entity.CustomFolderEntity
+import com.ailauncher.data.local.entity.DayHolidayEntity
 import com.ailauncher.data.local.entity.DayRecordEntity
 import com.ailauncher.data.local.entity.DayScheduleEntity
 import com.ailauncher.data.local.entity.DayStepEntity
@@ -23,6 +24,7 @@ import com.ailauncher.data.local.entity.SearchHistoryEntity
 import com.ailauncher.data.local.entity.TodoItemEntity
 import com.ailauncher.domain.automation.RoutineRules
 import com.ailauncher.domain.dayroutine.DayRoutineRules
+import com.ailauncher.domain.dayroutine.RoutineHoliday
 import com.ailauncher.domain.model.CategorySource
 import com.ailauncher.domain.model.ChatRole
 import com.ailauncher.domain.model.LauncherSettings
@@ -38,6 +40,7 @@ import com.ailauncher.domain.profile.CategoryOutcome
 import com.ailauncher.domain.profile.CategoryRecord
 import com.ailauncher.domain.profile.CategoryResult
 import com.ailauncher.domain.profile.ChatRecord
+import com.ailauncher.domain.profile.DayHolidayRecord
 import com.ailauncher.domain.profile.DayRecordRecord
 import com.ailauncher.domain.profile.DayScheduleRecord
 import com.ailauncher.domain.profile.DayStepRecord
@@ -169,6 +172,9 @@ class ProfileRepositoryImpl @Inject constructor(
         dayRoutine = dayRoutineRecords().takeIf { it.isNotEmpty() },
         dayRoutineHistory = db.dayRoutineDao().records().filter { it.total > 0 }
             .map { DayRecordRecord(LocalDate.ofEpochDay(it.epochDay).toString(), it.scheduleName, it.total, it.done) }
+            .takeIf { it.isNotEmpty() },
+        dayRoutineHolidays = if (!BuildConfig.ROUTINE_HOLIDAYS) null else db.dayRoutineDao().holidays()
+            .map { DayHolidayRecord(it.name, LocalDate.ofEpochDay(it.startDay).toString(), LocalDate.ofEpochDay(it.endDay).toString()) }
             .takeIf { it.isNotEmpty() },
     )
 
@@ -473,6 +479,18 @@ class ProfileRepositoryImpl @Inject constructor(
             }
             routineDao.upsertRecords(records)
             count += records.size
+        }
+        // ROUTINE_HOLIDAYS: replace swaps the holidays for the file's; merge adds the ones not already covered here.
+        p.dayRoutineHolidays?.takeIf { BuildConfig.ROUTINE_HOLIDAYS }?.let { list ->
+            if (replace) routineDao.clearHolidays()
+            val kept = routineDao.holidays().map { RoutineHoliday(it.id, it.name, LocalDate.ofEpochDay(it.startDay), LocalDate.ofEpochDay(it.endDay)) }.toMutableList()
+            ProfileValidator.dayHolidays(list).forEach { h ->
+                val covered = kept.any { !h.start.isBefore(it.start) && !h.end.isAfter(it.end) }
+                if (covered || kept.size >= DayRoutineRules.MAX_HOLIDAYS) return@forEach
+                routineDao.insertHoliday(DayHolidayEntity(name = h.name, startDay = h.start.toEpochDay(), endDay = h.end.toEpochDay(), createdAt = now))
+                kept += h
+                count++
+            }
         }
         return count
     }

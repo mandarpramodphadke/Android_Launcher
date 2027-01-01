@@ -11,6 +11,7 @@ import com.ailauncher.data.llm.BenchmarkRepositoryImpl
 import com.ailauncher.data.local.entity.AppLogEntity
 import com.ailauncher.data.local.entity.CalendarFeedEntity
 import com.ailauncher.data.local.entity.CustomFolderEntity
+import com.ailauncher.data.local.entity.DayHolidayEntity
 import com.ailauncher.data.local.entity.FeedEventEntity
 import com.ailauncher.data.local.entity.HomeItemEntity
 import com.ailauncher.data.local.entity.NotificationDigestEntity
@@ -423,6 +424,28 @@ class DatabaseMigrationTest {
             routine.setDone(monday, saved.steps.first(), done = true, at = 10)
             assertThat(routine.checks(monday).first().keys).containsExactly(saved.steps.first().id)
             assertThat(routine.records.first()[monday]).isEqualTo(DayRecord(monday, "Weekdays", weekdays.steps.size, 1))
+        } finally {
+            db.close()
+        }
+    }
+
+    @Test
+    fun migratesVersion10ToVersion11AddingHolidays() = runTest {
+        dbFile.parentFile?.mkdirs()
+        SQLiteDatabase.openOrCreateDatabase(dbFile, null).use { db ->
+            createTables(db, 10)
+            db.execSQL("INSERT INTO day_schedules (name, days, remind, createdAt, updatedAt) VALUES ('Weekdays', 'MONDAY,TUESDAY', 1, 1, 1)")
+            db.version = 10
+        }
+        val db = Room.databaseBuilder(context, AppDatabase::class.java, dbFile.absolutePath)
+            .addMigrations(*AppDatabase.MIGRATIONS)
+            .allowMainThreadQueries()
+            .build()
+        try {
+            // The routine stays; the holidays table is there and works.
+            assertThat(db.dayRoutineDao().schedules().map { it.name }).containsExactly("Weekdays")
+            val id = db.dayRoutineDao().insertHoliday(DayHolidayEntity(name = "Diwali", startDay = 20_760, endDay = 20_762, createdAt = 1))
+            assertThat(db.dayRoutineDao().holidays().single()).isEqualTo(DayHolidayEntity(id, "Diwali", 20_760, 20_762, 1))
         } finally {
             db.close()
         }

@@ -1,6 +1,8 @@
 package com.ailauncher.presentation.chat
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
@@ -10,8 +12,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.Undo
+import androidx.compose.material.icons.rounded.BeachAccess
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Repeat
@@ -72,6 +76,14 @@ internal fun RoutineCard(display: JsonObject, callbacks: ToolCardCallbacks) {
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
+        // ROUTINE_HOLIDAYS (1.38): holidays (added, removed, listed, or today's).
+        val holidays = display.objects("holidays")
+        val holidaysTitle = display.text("holidaysTitle")
+        if (holidays.isNotEmpty() || holidaysTitle != null) {
+            HorizontalDivider()
+            holidaysTitle?.let { Text(it, style = MaterialTheme.typography.labelLarge, modifier = Modifier.semantics { heading() }) }
+            Column(verticalArrangement = Arrangement.spacedBy(spacing.xs)) { holidays.forEach { HolidayRow(it) } }
+        }
         sections.forEachIndexed { index, section ->
             HorizontalDivider()
             if (index > 0) Spacer(Modifier.padding(top = spacing.xxs))
@@ -109,6 +121,42 @@ internal fun RoutineCard(display: JsonObject, callbacks: ToolCardCallbacks) {
                     Text("Undo")
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun HolidayRow(holiday: JsonObject) {
+    val spacing = LauncherTheme.tokens.spacing
+    val name = holiday.text("name").orEmpty()
+    val dates = holiday.text("dates").orEmpty()
+    val whenText = holiday.text("when")
+    val changed = (holiday["changed"] as? JsonPrimitive)?.booleanOrNull == true
+    val scheme = MaterialTheme.colorScheme
+    val description = listOfNotNull(name, dates, whenText, if (changed) "just added" else null).joinToString(", ")
+    Row(
+        Modifier.fillMaxWidth().testTag("routine-holiday").clearAndSetSemantics { contentDescription = description },
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(Modifier.size(24.dp).background(scheme.tertiary, CircleShape), contentAlignment = Alignment.Center) {
+            Icon(Icons.Rounded.BeachAccess, null, Modifier.size(14.dp), tint = scheme.onTertiary)
+        }
+        Spacer(Modifier.width(spacing.s))
+        Column(Modifier.weight(1f)) {
+            Text(
+                name,
+                style = MaterialTheme.typography.bodyMedium,
+                color = if (changed) scheme.primary else scheme.onSurface,
+                fontWeight = if (changed) FontWeight.SemiBold else FontWeight.Normal,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                listOfNotNull(dates, whenText).joinToString(" · "),
+                style = MaterialTheme.typography.labelSmall,
+                color = scheme.onSurfaceVariant,
+                maxLines = 1,
+            )
         }
     }
 }

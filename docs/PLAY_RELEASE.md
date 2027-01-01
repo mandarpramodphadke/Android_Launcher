@@ -70,9 +70,23 @@ Google Play doesn't allow, such as all-files access, stay in the full version.
 | 1.35 | The owner's 91 app categories in the AI Smart tab (a table of well-known apps, keyword rules, then the on-device model; Android's own label only as a last guess; one re-sort after updating; a 91-category picker); "organize my routine": missing regular steps, overlaps and idle time fixed between wake-up and bedtime, asking for the day's times when the routine has none, shown before Apply, with Undo | `DETAILED_CATEGORIES`; organizing is part of `ROUTINE_ASSISTANT` | Full only: waiting for a phone test |
 | 1.36 | Follow-up questions keep the conversation: the last five questions always reach the model with their answers, older ones compacted five at a time into one line each; the prompt size counted with the model's tokenizer instead of guessed; a quarter of the context left for thinking; routine follow-ups ("what about weekends", "and Saturday?") worked out on the phone | `CHAT_CONTEXT`; routine follow-ups are part of `ROUTINE_ASSISTANT` | Full only: waiting for a phone test |
 | 1.37 | Import other GGUF models, checked first: the import button always shown; the file's header read before it is copied (name, architecture, parameters, quantization, chat format, context) with checks for RAM, storage, quantization and chat format, and adapters, vision projectors and embedding models refused; each imported model chats in its own format (Llama 3, Gemma, Phi-3, Phi-4, DeepSeek, ChatML), detected from its chat template as llama.cpp does | `CUSTOM_MODELS` | Full only: waiting for a phone test |
+| 1.38 | Holidays in the Daily routine: one day or a date range with an optional name; on a holiday the routine is blank (nothing to tick off, no reminders, the streak kept); a Holidays tab, the holiday on Today, in the history grid and on the home widget; "tomorrow is a holiday", "show my holidays" and removing days in chat, with Undo; holidays in exported profiles | `ROUTINE_HOLIDAYS` | Full only: waiting for a phone test (also needs `DAILY_ROUTINE`; the chat part needs `ROUTINE_ASSISTANT`) |
 
 Policy check for 1.17: no new permission and no new data. Widget styles are stored with each
 widget on the phone (and in exported profiles, as part of the home screen).
+
+Policy check for 1.38:
+
+- **`ROUTINE_HOLIDAYS` can graduate after the phone test, with `DAILY_ROUTINE`.** It needs no
+  permission and adds nothing to the manifest. Reminders already use the routine's exact alarm;
+  holidays only skip days.
+- **Data safety form:** unchanged. Holidays (dates and an optional name) are kept in the app's
+  database on the phone, out of the cloud backup like the rest of the routine, and in profiles the
+  user exports. No network use.
+- **AI-generated content:** holiday requests are worked out on the phone (no model run) and the
+  model can only propose them through `manage_routine`; each change needs the user's Confirm tap
+  and has Undo.
+- **Log Center:** nothing new is logged (no holiday names or dates).
 
 Policy check for 1.37:
 

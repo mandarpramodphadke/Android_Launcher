@@ -211,6 +211,11 @@ data class AssistantFeatures(
      * own tokenizer instead of guessed.
      */
     val chatContext: Boolean = false,
+    /**
+     * ROUTINE_HOLIDAYS (1.38, with [routine]): holidays in the Daily routine through chat ("tomorrow
+     * is a holiday", "show my holidays"), and manage_routine's holiday actions for the model.
+     */
+    val routineHolidays: Boolean = false,
 )
 
 /** When the assistant reads its replies aloud (SPOKEN_REPLIES). */

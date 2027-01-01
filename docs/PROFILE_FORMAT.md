@@ -148,6 +148,18 @@ versions):
 On import, *Replace* swaps the schedules and history for the file's; *Merge* adds schedules only
 for days that have none on the phone, and history only for days the phone doesn't have.
 
+Since 1.38 (full version, `ROUTINE_HOLIDAYS`) it can also hold the routine's holidays, each with
+its first and last day (inclusive) and an optional name:
+
+```json
+"day_routine_holidays": [{ "name": "Diwali", "from": "2026-11-08", "to": "2026-11-09" },
+                         { "name": "", "from": "2027-01-26", "to": "2027-01-26" }]
+```
+
+*Replace* swaps the holidays for the file's; *Merge* adds those not already covered by one on the
+phone. Holidays with unreadable dates, a last day before the first or more than 90 days are
+skipped (with a warning in the preview); at most 100 are kept.
+
 `priority` is `low`, `medium` or `high`. Only upcoming reminders made in AI Launcher (not those
 in a calendar) are exported; past ones are skipped on import.
 

@@ -36,15 +36,25 @@ class QuickCommandParser(
      * manage_routine; they are never read as any other quick command.
      */
     private val routine: Boolean = false,
+    /**
+     * ROUTINE_HOLIDAYS (1.38, with [routine]): "tomorrow is a holiday", "I'm on leave from 24 to
+     * 28 Dec", "remove Friday's holiday", "show my holidays" → manage_routine's holiday actions.
+     */
+    private val holidays: Boolean = false,
     private val now: () -> ZonedDateTime = { ZonedDateTime.now() },
 ) {
     private val routines = RoutineCommandParser { now().toLocalDate() }
+    private val holidayPhrases = HolidayPhrases { now().toLocalDate() }
+
+    /** ROUTINE_HOLIDAYS: the holiday request in [input], or null. */
+    private fun holiday(input: String): ToolCommand.ManageRoutine? = if (routine && holidays) holidayPhrases.parse(input) else null
 
     /** ROUTINE_ASSISTANT: whether [input] is about the Daily routine (then only [routineSteps] reads it). */
-    fun isRoutine(input: String): Boolean = routine && routines.mentionsRoutine(clean(input))
+    fun isRoutine(input: String): Boolean = routine && (routines.mentionsRoutine(clean(input)) || holiday(clean(input)) != null)
 
     /** ROUTINE_ASSISTANT: the routine steps [input] asks for (one or more), or null for the model. */
-    fun routineSteps(input: String): List<ToolCommand>? = if (routine) routines.parse(clean(input)) else null
+    fun routineSteps(input: String): List<ToolCommand>? =
+        if (routine) holiday(clean(input))?.let(::listOf) ?: routines.parse(clean(input)) else null
 
     /**
      * ROUTINE_ASSISTANT (1.35): [input] as the answer to the routine's last question (the day's
@@ -67,6 +77,7 @@ class QuickCommandParser(
         val original = clean(input)
         // Longer inputs are only quick commands when they are clearly a message or a task.
         if (memory) memoryCommand(text, original)?.let { return it }
+        holiday(original)?.let { return it }
         if (routine && routines.mentionsRoutine(original)) return routines.parse(original)?.singleOrNull()
         if (text.length > SHORT_LENGTH) return parseDictated(original) ?: troubleshootQuestion(text) ?: deviceQuestion(text) ?: scheduleQuestion(text)
 

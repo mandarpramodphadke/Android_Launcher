@@ -124,6 +124,7 @@ class ChatAgent @Inject constructor(
         troubleshooting = features.aiCore,
         dailyAssistant = features.dailyAssistant,
         routine = features.routine,
+        holidays = features.routineHolidays,
     )
 
     /** AI_ACTIONS: requests the phone plans into steps itself. */
@@ -200,6 +201,7 @@ class ChatAgent @Inject constructor(
         memory = memoryOn,
         troubleshooting = features.aiCore,
         routine = features.routine,
+        holidays = features.routineHolidays,
     )
     private val mutex = Mutex()
 

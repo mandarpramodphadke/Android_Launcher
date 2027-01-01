@@ -181,6 +181,9 @@ import java.io.File
 /** ROUTINE_ASSISTANT: a message about the Daily routine (not Smart Routines, which say "routines"). */
 private val ROUTINE_WORD = Regex("""\broutine\b""", RegexOption.IGNORE_CASE)
 
+/** ROUTINE_HOLIDAYS: "tomorrow is a holiday" is about the Daily routine, not the calendar. */
+private val HOLIDAY_WORD = Regex("""\b(?:holidays?|days?\s+off|vacation|on\s+leave)\b""", RegexOption.IGNORE_CASE)
+
 private val DAILY_ACTIONS = listOf(
     "What should I do next?",
     "Prepare work mode",
@@ -317,6 +320,7 @@ fun AiChatScreen(
     // ROUTINE_ASSISTANT: the Daily routine is the launcher's own; asking about it reads no calendar.
     fun needsCalendar(text: String): Boolean {
         if (BuildConfig.ROUTINE_ASSISTANT && ROUTINE_WORD.containsMatchIn(text)) return false
+        if (BuildConfig.ROUTINE_HOLIDAYS && BuildConfig.ROUTINE_ASSISTANT && HOLIDAY_WORD.containsMatchIn(text)) return false
         return text.contains("my day", ignoreCase = true) || text.contains("schedule", ignoreCase = true) ||
             text.contains("agenda", ignoreCase = true) || text.contains("free", ignoreCase = true) ||
             // DAILY_ASSISTANT: "what should I do next?" and work mode read today's calendar too.

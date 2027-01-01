@@ -517,6 +517,29 @@ class ThemeScreenshotTest {
                 add(Shot("home-day-routine-widget-amoled") {
                     Home(settings(AppTheme.AMOLED), DarkWallpaper, WallpaperTint.Light, items = DayRoutineFixture.homeItems, data = DayRoutineFixture.widgetData)
                 })
+                // 1.38 (full version): holidays, when the routine is blank.
+                if (BuildConfig.ROUTINE_HOLIDAYS) {
+                    add(Shot("day-routine-holidays-material-you-dark") {
+                        Lab(settings(AppTheme.MATERIAL_YOU, ThemeMode.DARK)) { DayRoutineContent(DayRoutineFixture.holidaysUi, DayRoutineTab.HOLIDAYS, it, DayRoutineActions()) }
+                    })
+                    add(Shot("day-routine-holidays-large-text") {
+                        LargeText {
+                            Lab(settings(AppTheme.CLASSIC, ThemeMode.LIGHT)) { DayRoutineContent(DayRoutineFixture.holidaysUi, DayRoutineTab.HOLIDAYS, it, DayRoutineActions()) }
+                        }
+                    })
+                    add(Shot("day-routine-holiday-soon-classic-light") {
+                        Lab(settings(AppTheme.CLASSIC, ThemeMode.LIGHT)) { DayRoutineContent(DayRoutineFixture.holidaysUi, DayRoutineTab.TODAY, it, DayRoutineActions()) }
+                    })
+                    add(Shot("day-routine-holiday-today-graphite") {
+                        Lab(settings(AppTheme.GRAPHITE)) { DayRoutineContent(DayRoutineFixture.holidayToday, DayRoutineTab.TODAY, it, DayRoutineActions()) }
+                    })
+                    add(Shot("day-routine-holiday-history-cyber-tech") {
+                        Lab(settings(AppTheme.CYBER_TECH)) { DayRoutineContent(DayRoutineFixture.holidayToday, DayRoutineTab.HISTORY, it, DayRoutineActions()) }
+                    })
+                    add(Shot("home-day-routine-widget-holiday-amoled") {
+                        Home(settings(AppTheme.AMOLED), DarkWallpaper, WallpaperTint.Light, items = DayRoutineFixture.homeItems, data = DayRoutineFixture.holidayWidgetData)
+                    })
+                }
             }
 
             // 1.15 (full version): technical themes, home layouts, dashboard widgets, quick controls,
@@ -778,6 +801,15 @@ class ThemeScreenshotTest {
                     add(Shot("chat-routine-organize-preview-amoled") {
                         Chat(settings(AppTheme.AMOLED, ThemeMode.DARK), DailyAssistantFixture.routineOrganize.drop(2), cardCallbacks = routineCards)
                     })
+                    // 1.38: "tomorrow is a holiday", "show my holidays".
+                    if (BuildConfig.ROUTINE_HOLIDAYS) {
+                        add(Shot("chat-routine-holidays-material-you-dark") {
+                            Chat(settings(AppTheme.MATERIAL_YOU, ThemeMode.DARK), DailyAssistantFixture.routineHolidays, cardCallbacks = routineCards)
+                        })
+                        add(Shot("chat-routine-holidays-classic-light") {
+                            Chat(settings(AppTheme.CLASSIC, ThemeMode.LIGHT), DailyAssistantFixture.routineHolidays, cardCallbacks = routineCards)
+                        })
+                    }
                 }
                 add(Shot("chat-daily-phone-slow-cyber-tech") {
                     Chat(settings(AppTheme.CYBER_TECH), DailyAssistantFixture.phoneSlow, regenerableId = DailyAssistantFixture.REGENERABLE_ID)

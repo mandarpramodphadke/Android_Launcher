@@ -7,6 +7,7 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
 import java.time.DayOfWeek
+import java.time.LocalDate
 import java.util.Locale
 
 /**
@@ -67,14 +68,50 @@ object RoutineCards {
         apply: String? = null,
         ask: String? = null,
         replies: List<String> = emptyList(),
+        holidays: List<JsonObject> = emptyList(),
+        holidaysTitle: String? = null,
     ): JsonObject = buildJsonObject {
         put("kind", KIND)
         ask?.let { put("ask", it) }
         if (replies.isNotEmpty()) putJsonArray("replies") { replies.forEach { add(it) } }
+        // ROUTINE_HOLIDAYS: holidays above the schedules (a holiday today means no schedule).
+        holidaysTitle?.let { put("holidaysTitle", it) }
+        if (holidays.isNotEmpty()) putJsonArray("holidays") { holidays.forEach { add(it) } }
         putJsonArray("schedules") { sections.forEach { add(it) } }
         if (notes.isNotEmpty()) putJsonArray("notes") { notes.forEach { add(it) } }
         apply?.let { put("apply", it) }
         undo?.let { put("undo", it) }
+    }
+
+    /** ROUTINE_HOLIDAYS (1.38): one holiday as the card shows it; [changed] marks the one just added or changed. */
+    fun holiday(holiday: RoutineHoliday, today: LocalDate, changed: Boolean = false): JsonObject = buildJsonObject {
+        put("name", holiday.label)
+        put("dates", DayRoutineRules.datesText(holiday, today))
+        DayRoutineRules.whenText(holiday, today)?.let { put("when", it) }
+        put("days", holiday.days)
+        if (changed) put("changed", true)
+    }
+
+    /** For the model: "Sat 2 Jan: Diwali (tomorrow)". */
+    fun holidayData(holidays: List<RoutineHoliday>, today: LocalDate, status: String, message: String? = null): JsonObject = buildJsonObject {
+        put("status", status)
+        message?.let { put("note", it) }
+        putJsonArray("holidays") {
+            holidays.forEach { h ->
+                add(DayRoutineRules.datesText(h, today) + ": " + h.label + (DayRoutineRules.whenText(h, today)?.let { " ($it)" } ?: ""))
+            }
+        }
+    }
+
+    /** What "Undo" sends after a holiday was added: "Remove the holiday on Sat 2 Jan". */
+    fun undoHoliday(holiday: RoutineHoliday, today: LocalDate): String =
+        if (holiday.days == 1L) "Remove the holiday on ${DayRoutineRules.datesText(holiday, today)}" else "Remove the holidays ${DayRoutineRules.datesText(holiday, today)}"
+
+    /** What "Undo" sends after a holiday was removed: "Mark Sat 2 Jan as a holiday for Diwali". */
+    fun undoRemovedHoliday(holiday: RoutineHoliday, today: LocalDate): String {
+        val what = if (holiday.days == 1L) "as a holiday" else "as holidays"
+        val name = if (holiday.name.isBlank()) "" else " for ${holiday.name.trim()}"
+        return "Mark ${DayRoutineRules.datesText(holiday, today)} $what$name"
     }
 
     /**

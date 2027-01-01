@@ -31,4 +31,19 @@ interface DayRoutineRepository {
 
     /** Deletes what was ticked off and the history; the schedules stay. */
     suspend fun clearHistory()
+
+    /**
+     * ROUTINE_HOLIDAYS (1.38): days off, sorted by their first day (past ones too). Always empty
+     * in a build without holidays.
+     */
+    val holidays: Flow<List<RoutineHoliday>>
+    suspend fun holidays(): List<RoutineHoliday>
+
+    /**
+     * Adds ([RoutineHoliday.id] 0) or changes a holiday and returns its id. Days of it (and, when
+     * changed, of what it was) up to today get their history record again, so a day marked as a
+     * holiday afterwards no longer breaks a streak.
+     */
+    suspend fun saveHoliday(holiday: RoutineHoliday): Long
+    suspend fun deleteHoliday(id: Long)
 }

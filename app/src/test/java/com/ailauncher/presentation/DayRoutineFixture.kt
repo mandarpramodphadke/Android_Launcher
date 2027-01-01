@@ -3,6 +3,7 @@ package com.ailauncher.presentation
 import com.ailauncher.domain.dayroutine.DayRecord
 import com.ailauncher.domain.dayroutine.DayRoutineRules
 import com.ailauncher.domain.dayroutine.DaySchedule
+import com.ailauncher.domain.dayroutine.RoutineHoliday
 import com.ailauncher.domain.model.GridPosition
 import com.ailauncher.domain.model.HomeItem
 import com.ailauncher.domain.model.HomeItemContent
@@ -54,6 +55,29 @@ object DayRoutineFixture {
     val history = ui.copy(picked = PickedDay(today.minusDays(2), records[today.minusDays(2)], listOf("Wake up", "Gym", "Work", "Lunch break", "Work")))
 
     val widgetData = LauncherWidgetData(routine = todayView)
+
+    // ROUTINE_HOLIDAYS (1.38)
+    private val diwali = RoutineHoliday(1, "Diwali", LocalDate.of(2026, 11, 8), LocalDate.of(2026, 11, 9))
+    private val friday = RoutineHoliday(2, "", today.plusDays(1))
+    private val christmas = RoutineHoliday(3, "Christmas break", LocalDate.of(2026, 12, 24), LocalDate.of(2026, 12, 31))
+    private val republic = RoutineHoliday(4, "Republic Day", LocalDate.of(2027, 1, 26))
+    private val offToday = RoutineHoliday(5, "Family wedding", today, today.plusDays(2))
+    val holidays = listOf(diwali, friday, christmas, republic)
+
+    /** The holidays past and upcoming (Friday off tomorrow). */
+    val holidaysUi = ui.copy(holidays = holidays)
+
+    /** Today is a holiday: the routine is blank; past holidays in the grid. */
+    private val holidayRecords = records + listOf(diwali.start, diwali.end, today).associateWith { DayRecord(it, "", 0, 0) }
+    val holidayToday = ui.copy(
+        today = DayRoutineRules.dayView(today, schedules, holidays + offToday, emptyMap(), NOW),
+        grid = DayRoutineRules.grid(holidayRecords, today, holidays = holidays + offToday),
+        stats = DayRoutineRules.stats(holidayRecords, today),
+        holidays = holidays + offToday,
+        picked = PickedDay(diwali.start, holidayRecords[diwali.start], emptyList(), diwali),
+    )
+
+    val holidayWidgetData = LauncherWidgetData(routine = holidayToday.today)
 
     val homeItems = styled(WidgetStyle())
 

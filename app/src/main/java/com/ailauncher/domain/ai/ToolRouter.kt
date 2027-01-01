@@ -3,6 +3,7 @@ package com.ailauncher.domain.ai
 import com.ailauncher.domain.ai.ModelOutputParser.string
 import com.ailauncher.domain.dayroutine.DayRoutineRules
 import com.ailauncher.domain.dayroutine.RoutineDays
+import com.ailauncher.domain.dayroutine.RoutineHoliday
 import com.ailauncher.domain.model.ContactActionType
 import com.ailauncher.domain.model.FileActivityMode
 import com.ailauncher.domain.model.FileTypeFilter
@@ -311,8 +312,28 @@ class ToolRouter(private val now: () -> ZonedDateTime = { ZonedDateTime.now() })
     }
 
     /** ROUTINE_ASSISTANT: the Daily routine; the days and times the user said win over the model's. */
+    /**
+     * ROUTINE_HOLIDAYS (1.38): a holiday's days and name. The days the user typed win over the
+     * model's (which may guess the year); without any, adding one asks which day.
+     */
+    private fun routineHoliday(action: RoutineAction, args: JsonObject, userText: String?, today: LocalDate): ToolCommand {
+        if (action == RoutineAction.SHOW_HOLIDAYS) return ToolCommand.ManageRoutine(action)
+        val phrases = HolidayPhrases { today }
+        val said = userText?.let(phrases::parse)
+        val modelName = args.firstString("title", "name", "holiday", "holidayName", "holiday_name", "occasion", "reason")
+            ?.trim()?.trim('"', '“', '”')?.takeIf { it.isNotEmpty() }?.take(DayRoutineRules.MAX_NAME)
+        val from = args.firstString("date", "dates", "startDate", "start_date", "start", "from", "day", "days", "when")
+        val to = args.firstString("endDate", "end_date", "end", "to", "until")
+        val span = said?.holidayStart?.let { DateSpan(it, said.holidayEnd ?: it) }
+            ?: userText?.let(phrases::dates)
+            ?: from?.let { phrases.dates(if (to != null && !from.contains(" to ", ignoreCase = true)) "$from to $to" else it) }
+        if (span == null && action == RoutineAction.ADD_HOLIDAY) throw IllegalArgumentException("Which day is the holiday?")
+        return ToolCommand.ManageRoutine(action, title = said?.title ?: modelName, holidayStart = span?.start, holidayEnd = span?.endInclusive)
+    }
+
     private fun manageRoutine(args: JsonObject, toolName: String, userText: String?): ToolCommand {
         val today = now().toLocalDate()
+        RoutineAction.fromWire(args.firstString("action", "operation", "op"))?.takeIf { it.holiday }?.let { return routineHoliday(it, args, userText, today) }
         val title = args.firstString("title", "step", "name", "stepTitle", "step_title", "what", "activity")?.trim()?.takeIf { it.isNotEmpty() }
         val newTitle = args.firstString("newTitle", "new_title", "newName", "new_name", "rename")?.trim()?.takeIf { it.isNotEmpty() }
         var days = args.firstString("days", "day", "schedule", "when")?.let { RoutineDays.parse(it, today, abbreviations = true) }
@@ -662,6 +683,10 @@ class ToolRouter(private val now: () -> ZonedDateTime = { ZonedDateTime.now() })
                 command.newTitle?.let { put("newTitle", it) }
                 command.wakeMinutes?.let { put("wakeTime", "%02d:%02d".format(Locale.ROOT, it / 60, it % 60)) }
                 command.bedMinutes?.let { put("bedTime", "%02d:%02d".format(Locale.ROOT, it / 60, it % 60)) }
+                command.holidayStart?.let { start ->
+                    val end = command.holidayEnd ?: start
+                    put("date", if (end == start) start.toString() else "$start to $end")
+                }
             }
             is ToolCommand.ManagePlanner -> {
                 put("action", command.action.wireName)
@@ -764,7 +789,15 @@ class ToolRouter(private val now: () -> ZonedDateTime = { ZonedDateTime.now() })
             ).joinToString(" · ")
             RoutineAction.APPLY_ORGANIZE -> "Routine · Save the organized routine"
             RoutineAction.UNDO_ORGANIZE -> "Routine · Undo organizing"
+            RoutineAction.ADD_HOLIDAY -> listOfNotNull("Routine · Holiday", holidayDates(c), step).joinToString(" · ")
+            RoutineAction.REMOVE_HOLIDAY -> listOfNotNull("Routine · Remove holiday", holidayDates(c), step).joinToString(" · ")
+            RoutineAction.SHOW_HOLIDAYS -> "Show your holidays"
         }
+    }
+
+    /** ROUTINE_HOLIDAYS: "Sat 2 Jan", "24–28 Dec". */
+    private fun holidayDates(c: ToolCommand.ManageRoutine): String? = c.holidayStart?.let { start ->
+        DayRoutineRules.datesText(RoutineHoliday(start = start, end = c.holidayEnd ?: start), now().toLocalDate())
     }
 
     private fun plannerSummary(c: ToolCommand.ManagePlanner): String {

@@ -170,11 +170,17 @@ sealed interface ToolCommand {
         /** ORGANIZE: when the day starts and ends (minutes after midnight), when the user said. */
         val wakeMinutes: Int? = null,
         val bedMinutes: Int? = null,
+        /**
+         * ROUTINE_HOLIDAYS (1.38): the holiday's first and last day (the same for one day). For
+         * ADD_HOLIDAY and REMOVE_HOLIDAY; [title] is then the holiday's name, if any.
+         */
+        val holidayStart: LocalDate? = null,
+        val holidayEnd: LocalDate? = null,
     ) : ToolCommand {
         override val toolName get() = ToolNames.MANAGE_ROUTINE
 
         /** ORGANIZE only shows what it would change; APPLY_ORGANIZE saves it. */
-        override val isReadOnly get() = action == RoutineAction.SHOW || action == RoutineAction.ORGANIZE
+        override val isReadOnly get() = action == RoutineAction.SHOW || action == RoutineAction.ORGANIZE || action == RoutineAction.SHOW_HOLIDAYS
     }
 
     /**
@@ -322,8 +328,8 @@ enum class PlannerAction(val wireName: String) {
     }
 }
 
-/** ROUTINE_ASSISTANT: what manage_routine does. */
-enum class RoutineAction(val wireName: String, val forModel: Boolean = true) {
+/** ROUTINE_ASSISTANT: what manage_routine does. [holiday]: only with ROUTINE_HOLIDAYS. */
+enum class RoutineAction(val wireName: String, val forModel: Boolean = true, val holiday: Boolean = false) {
     SHOW("show"), ADD_STEP("add_step"), CHANGE_STEP("change_step"), REMOVE_STEP("remove_step"), MARK_DONE("mark_done"),
 
     /** 1.35: fill in the regular steps and fix overlaps and idle time (shown first, not saved). */
@@ -332,6 +338,11 @@ enum class RoutineAction(val wireName: String, val forModel: Boolean = true) {
     /** The Apply and Undo buttons under an organized routine; not offered to the model. */
     APPLY_ORGANIZE("apply_organize", forModel = false),
     UNDO_ORGANIZE("undo_organize", forModel = false),
+
+    /** 1.38 (ROUTINE_HOLIDAYS): days off, when no schedule applies. */
+    ADD_HOLIDAY("add_holiday", holiday = true),
+    REMOVE_HOLIDAY("remove_holiday", holiday = true),
+    SHOW_HOLIDAYS("show_holidays", holiday = true),
     ;
 
     companion object {
@@ -344,6 +355,9 @@ enum class RoutineAction(val wireName: String, val forModel: Boolean = true) {
             "organize", "organise", "reorganize", "tidy", "fix", "fill", "fill_gaps", "complete_routine", "organize_routine", "fix_routine" -> ORGANIZE
             "apply_organize" -> APPLY_ORGANIZE
             "undo_organize" -> UNDO_ORGANIZE
+            "add_holiday", "holiday", "mark_holiday", "set_holiday", "add_holidays", "day_off", "add_day_off", "vacation", "add_vacation" -> ADD_HOLIDAY
+            "remove_holiday", "delete_holiday", "cancel_holiday", "unmark_holiday", "remove_holidays", "remove_day_off" -> REMOVE_HOLIDAY
+            "show_holidays", "list_holidays", "holidays", "get_holidays", "show_holiday", "list_holiday" -> SHOW_HOLIDAYS
             else -> null
         }
     }

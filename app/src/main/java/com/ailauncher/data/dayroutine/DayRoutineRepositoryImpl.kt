@@ -1,8 +1,10 @@
 package com.ailauncher.data.dayroutine
 
 import androidx.room.withTransaction
+import com.ailauncher.BuildConfig
 import com.ailauncher.data.local.AppDatabase
 import com.ailauncher.data.local.entity.DayCheckEntity
+import com.ailauncher.data.local.entity.DayHolidayEntity
 import com.ailauncher.data.local.entity.DayRecordEntity
 import com.ailauncher.data.local.entity.DayScheduleEntity
 import com.ailauncher.data.local.entity.DayStepEntity
@@ -10,11 +12,13 @@ import com.ailauncher.domain.dayroutine.DayRecord
 import com.ailauncher.domain.dayroutine.DayRoutineRepository
 import com.ailauncher.domain.dayroutine.DayRoutineRules
 import com.ailauncher.domain.dayroutine.DaySchedule
+import com.ailauncher.domain.dayroutine.RoutineHoliday
 import com.ailauncher.domain.dayroutine.RoutineStep
 import com.ailauncher.domain.dayroutine.StepKind
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -25,7 +29,7 @@ import java.time.ZoneId
 import javax.inject.Inject
 import javax.inject.Singleton
 
-/** DAILY_ROUTINE (database v10). */
+/** DAILY_ROUTINE (database v10); ROUTINE_HOLIDAYS (v11). */
 @Singleton
 class DayRoutineRepositoryImpl @Inject constructor(
     private val db: AppDatabase,
@@ -96,27 +100,76 @@ class DayRoutineRepositoryImpl @Inject constructor(
         mutex.withLock {
             val schedules = schedules()
             if (schedules.isEmpty()) return@withLock
+            val holidays = holidays()
             val since = schedules.minOf { it.createdAt }.let { Instant.ofEpochMilli(it).atZone(ZoneId.systemDefault()).toLocalDate() }
             val last = dao.lastRecordBefore(today.toEpochDay())?.let(LocalDate::ofEpochDay)
             val missing = DayRoutineRules.daysToBackfill(last, since, today)
-            dao.upsertRecords(missing.map { record(it, schedules) })
-            dao.upsertRecords(listOf(record(today, schedules)))
+            dao.upsertRecords(missing.map { record(it, schedules, holidays) })
+            dao.upsertRecords(listOf(record(today, schedules, holidays)))
         }
     }
 
     override suspend fun clearHistory() = mutex.withLock { dao.clearHistory() }
 
-    /** Today's (or [date]'s) record from the schedule as it is now and what was ticked. */
-    private suspend fun updateRecord(date: LocalDate) {
-        dao.upsertRecords(listOf(record(date, schedules())))
+    override val holidays: Flow<List<RoutineHoliday>> =
+        if (!BuildConfig.ROUTINE_HOLIDAYS) flowOf(emptyList()) else dao.observeHolidays().map { list -> list.map(::holiday) }.distinctUntilChanged()
+
+    override suspend fun holidays(): List<RoutineHoliday> = if (!BuildConfig.ROUTINE_HOLIDAYS) emptyList() else dao.holidays().map(::holiday)
+
+    override suspend fun saveHoliday(holiday: RoutineHoliday): Long = mutex.withLock {
+        if (!BuildConfig.ROUTINE_HOLIDAYS) return@withLock 0L
+        val name = holiday.name.trim().take(DayRoutineRules.MAX_NAME)
+        val before = holidays().firstOrNull { it.id == holiday.id && holiday.id != 0L }
+        val id = if (before == null) {
+            dao.insertHoliday(DayHolidayEntity(name = name, startDay = holiday.start.toEpochDay(), endDay = holiday.end.toEpochDay(), createdAt = System.currentTimeMillis()))
+        } else {
+            dao.updateHoliday(before.id, name, holiday.start.toEpochDay(), holiday.end.toEpochDay())
+            before.id
+        }
+        rerecord(listOfNotNull(before, holiday), LocalDate.now())
+        id
     }
 
-    private suspend fun record(date: LocalDate, schedules: List<DaySchedule>): DayRecordEntity {
-        val schedule = DayRoutineRules.scheduleFor(date, schedules)
+    override suspend fun deleteHoliday(id: Long) {
+        mutex.withLock {
+            if (!BuildConfig.ROUTINE_HOLIDAYS) return@withLock
+            val gone = holidays().firstOrNull { it.id == id } ?: return@withLock
+            dao.deleteHoliday(id)
+            rerecord(listOf(gone), LocalDate.now())
+        }
+    }
+
+    /**
+     * The days of [ranges] up to [today] that have a record (and today) get it again, with the
+     * holidays as they are now. Days before the routine was started get none.
+     */
+    private suspend fun rerecord(ranges: List<RoutineHoliday>, today: LocalDate) {
+        val schedules = schedules()
+        val holidays = holidays()
+        val days = ranges.flatMap { range ->
+            if (range.start.isAfter(today)) return@flatMap emptyList()
+            val to = minOf(range.end, today)
+            dao.recordDays(range.start.toEpochDay(), to.toEpochDay()).map(LocalDate::ofEpochDay) +
+                listOfNotNull(today.takeIf { it in range && schedules.isNotEmpty() })
+        }.distinct()
+        if (days.isNotEmpty()) dao.upsertRecords(days.map { record(it, schedules, holidays) })
+    }
+
+    /** Today's (or [date]'s) record from the schedule as it is now and what was ticked. */
+    private suspend fun updateRecord(date: LocalDate) {
+        dao.upsertRecords(listOf(record(date, schedules(), holidays())))
+    }
+
+    /** On a holiday, no schedule: a day with nothing to do (it doesn't count for the streak). */
+    private suspend fun record(date: LocalDate, schedules: List<DaySchedule>, holidays: List<RoutineHoliday>): DayRecordEntity {
+        val schedule = DayRoutineRules.scheduleOn(date, schedules, holidays)
         val ids = schedule?.steps.orEmpty().map { it.id }.toSet()
         val done = if (ids.isEmpty()) 0 else dao.checks(date.toEpochDay()).count { it.stepId in ids }
         return DayRecordEntity(date.toEpochDay(), schedule?.name.orEmpty(), ids.size, done)
     }
+
+    private fun holiday(e: DayHolidayEntity) =
+        RoutineHoliday(id = e.id, name = e.name, start = LocalDate.ofEpochDay(e.startDay), end = LocalDate.ofEpochDay(maxOf(e.startDay, e.endDay)), createdAt = e.createdAt)
 
     private fun assemble(schedules: List<DayScheduleEntity>, steps: List<DayStepEntity>): List<DaySchedule> {
         val bySchedule = steps.groupBy { it.scheduleId }

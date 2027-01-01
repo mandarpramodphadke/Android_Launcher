@@ -318,6 +318,46 @@ class ProfileRepositoryTest {
     }
 
     @Test
+    fun routineHolidaysTravelWithTheProfile() = runTest {
+        org.junit.Assume.assumeTrue(com.ailauncher.BuildConfig.ROUTINE_HOLIDAYS)
+        val routine = com.ailauncher.data.dayroutine.DayRoutineRepositoryImpl(db)
+        val day = java.time.LocalDate.of(2027, 1, 26)
+        routine.saveHoliday(com.ailauncher.domain.dayroutine.RoutineHoliday(name = "Republic Day", start = day))
+        routine.saveHoliday(com.ailauncher.domain.dayroutine.RoutineHoliday(start = day.plusDays(30), end = day.plusDays(34)))
+        val exported = repository.current(setOf(ProfileCategory.PRODUCTIVITY))
+        val holidays = exported.categories.productivity!!.dayRoutineHolidays!!
+        assertThat(holidays.map { Triple(it.name, it.from, it.to) }).containsExactly(
+            Triple("Republic Day", "2027-01-26", "2027-01-26"),
+            Triple("", "2027-02-25", "2027-03-01"),
+        ).inOrder()
+        val text = ProfileCodec.toJson(exported)
+
+        // Merge: a holiday already here isn't added twice; replace: the file's holidays win.
+        routine.saveHoliday(com.ailauncher.domain.dayroutine.RoutineHoliday(name = "Here", start = day.plusDays(60)))
+        routine.deleteHoliday(routine.holidays().first { it.name.isEmpty() }.id)
+        repository.import(ProfileCodec.fromJson(text), setOf(ProfileCategory.PRODUCTIVITY), ImportMode.MERGE)
+        assertThat(routine.holidays().map { it.label }).containsExactly("Republic Day", "Holiday", "Here").inOrder()
+        assertThat(repository.import(ProfileCodec.fromJson(text), setOf(ProfileCategory.PRODUCTIVITY), ImportMode.REPLACE).ok).isTrue()
+        assertThat(routine.holidays().map { it.label }).containsExactly("Republic Day", "Holiday").inOrder()
+
+        // A file with bad dates: checked, and the bad ones skipped.
+        val bad = exported.copy(
+            categories = exported.categories.copy(
+                productivity = exported.categories.productivity.copy(
+                    dayRoutineHolidays = listOf(
+                        com.ailauncher.domain.profile.DayHolidayRecord("Nope", "26 Jan", "2027-01-26"),
+                        com.ailauncher.domain.profile.DayHolidayRecord("Backwards", "2027-02-02", "2027-02-01"),
+                        com.ailauncher.domain.profile.DayHolidayRecord("Fine", "2027-05-01", "2027-05-01"),
+                    ),
+                ),
+            ),
+        )
+        assertThat(com.ailauncher.domain.profile.ProfileValidator.dayHolidays(bad.categories.productivity!!.dayRoutineHolidays!!).map { it.name }).containsExactly("Fine")
+        repository.import(bad, setOf(ProfileCategory.PRODUCTIVITY), ImportMode.REPLACE)
+        assertThat(routine.holidays().map { it.name }).containsExactly("Fine")
+    }
+
+    @Test
     fun oldBackupsBecomeProfiles() = runTest {
         val payload = BackupPayload(
             appVersion = "1.8.0",

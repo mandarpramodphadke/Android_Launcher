@@ -4,17 +4,20 @@ import android.app.Application
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.ailauncher.BuildConfig
 import com.ailauncher.data.local.AppDatabase
 import com.ailauncher.data.local.entity.DayScheduleEntity
 import com.ailauncher.domain.dayroutine.DayRecord
 import com.ailauncher.domain.dayroutine.DayRoutineRules
 import com.ailauncher.domain.dayroutine.DaySchedule
+import com.ailauncher.domain.dayroutine.RoutineHoliday
 import com.ailauncher.domain.dayroutine.RoutineStep
 import com.ailauncher.domain.dayroutine.StepKind
 import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.After
+import org.junit.Assume.assumeTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
@@ -105,5 +108,41 @@ class DayRoutineRepositoryTest {
         assertThat(repository.schedules()).isEmpty()
         assertThat(repository.records.first()[yesterday]).isEqualTo(DayRecord(yesterday, "Every day", 1, 1))
         assertThat(repository.records.first()[today]?.total).isEqualTo(0)
+    }
+
+    @Test
+    fun aHolidayBlanksTheDayAndKeepsTheStreak() = runTest {
+        assumeTrue(BuildConfig.ROUTINE_HOLIDAYS)
+        repository.save(everyDay(RoutineStep(title = "Wake up", kind = StepKind.WAKE, startMinutes = 390)))
+        val step = repository.schedules().single().steps.single()
+        repository.setDone(today, step, done = true, at = 1)
+        assertThat(repository.records.first()[today]).isEqualTo(DayRecord(today, "Every day", 1, 1))
+
+        // Today becomes a holiday: nothing to do, so the day doesn't count (and doesn't break a streak).
+        val id = repository.saveHoliday(RoutineHoliday(name = " Diwali ", start = today, end = today.plusDays(2)))
+        val saved = repository.holidays().single()
+        assertThat(saved.id).isEqualTo(id)
+        assertThat(saved.name).isEqualTo("Diwali")
+        assertThat(repository.holidays.first()).containsExactly(saved)
+        assertThat(repository.records.first()[today]).isEqualTo(DayRecord(today, "", 0, 0))
+        // What was ticked is kept: deleting the holiday brings the day back as it was.
+        repository.deleteHoliday(id)
+        assertThat(repository.holidays()).isEmpty()
+        assertThat(repository.records.first()[today]).isEqualTo(DayRecord(today, "Every day", 1, 1))
+
+        // Editing one moves it (today is no longer in it).
+        val later = repository.saveHoliday(RoutineHoliday(start = today))
+        repository.saveHoliday(repository.holidays().single().copy(start = today.plusDays(5), end = today.plusDays(6)))
+        assertThat(repository.holidays().single().id).isEqualTo(later)
+        assertThat(repository.holidays().single().start).isEqualTo(today.plusDays(5))
+        assertThat(repository.records.first()[today]).isEqualTo(DayRecord(today, "Every day", 1, 1))
+    }
+
+    @Test
+    fun holidaysAreOffWithTheFeatureOff() = runTest {
+        assumeTrue(!BuildConfig.ROUTINE_HOLIDAYS)
+        assertThat(repository.saveHoliday(RoutineHoliday(start = today))).isEqualTo(0L)
+        assertThat(db.dayRoutineDao().holidays()).isEmpty()
+        assertThat(repository.holidays.first()).isEmpty()
     }
 }

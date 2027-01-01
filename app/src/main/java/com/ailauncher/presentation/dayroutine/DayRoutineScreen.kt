@@ -27,6 +27,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.MenuBook
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.BeachAccess
 import androidx.compose.material.icons.rounded.Bedtime
 import androidx.compose.material.icons.rounded.Coffee
 import androidx.compose.material.icons.rounded.EventRepeat
@@ -41,6 +42,9 @@ import androidx.compose.material.icons.rounded.Work
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
+import androidx.compose.material3.DatePickerDialog
+import androidx.compose.material3.DateRangePicker
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -48,6 +52,7 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.PrimaryScrollableTabRow
 import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
@@ -59,6 +64,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TimePicker
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.rememberDateRangePickerState
 import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -73,6 +79,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -87,6 +94,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.ailauncher.domain.dayroutine.DayRoutineRules
 import com.ailauncher.domain.dayroutine.DaySchedule
 import com.ailauncher.domain.dayroutine.GridCell
+import com.ailauncher.domain.dayroutine.RoutineHoliday
 import com.ailauncher.domain.dayroutine.RoutineStep
 import com.ailauncher.domain.dayroutine.StepKind
 import com.ailauncher.domain.dayroutine.StepState
@@ -101,8 +109,11 @@ import com.ailauncher.presentation.components.StatusColors
 import com.ailauncher.presentation.components.ThemedSystemBarIcons
 import com.ailauncher.presentation.system.DashCard
 import com.ailauncher.presentation.theme.LauncherTheme
+import com.ailauncher.BuildConfig
 import java.time.DayOfWeek
+import java.time.Instant
 import java.time.LocalDate
+import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 import java.time.format.TextStyle
 import kotlin.math.roundToInt
@@ -119,6 +130,7 @@ fun DayRoutineScreen(initialTab: DayRoutineTab, onBack: () -> Unit, viewModel: D
     val snackbar = remember { SnackbarHostState() }
     LaunchedEffect(viewModel) { viewModel.messages.collect { snackbar.showSnackbar(it) } }
     var editing by remember { mutableStateOf<DaySchedule?>(null) }
+    var editingHoliday by remember { mutableStateOf<RoutineHoliday?>(null) }
     var confirmClear by remember { mutableStateOf(false) }
     ThemedSystemBarIcons()
     Scaffold(
@@ -146,7 +158,20 @@ fun DayRoutineScreen(initialTab: DayRoutineTab, onBack: () -> Unit, viewModel: D
                 onRemind = viewModel::setRemind,
                 onExamples = viewModel::addExamples,
                 onClearHistory = { confirmClear = true },
+                onEditHoliday = { editingHoliday = it },
+                onNewHoliday = { editingHoliday = RoutineHoliday(start = ui.today.date.plusDays(1)) },
+                onHolidayToday = viewModel::holidayToday,
+                onEndHolidayToday = viewModel::endHolidayToday,
             ),
+        )
+    }
+    editingHoliday?.let { holiday ->
+        HolidayDialog(
+            initial = holiday,
+            today = ui.today.date,
+            onSave = { edited -> viewModel.saveHoliday(edited).also { if (it == null) editingHoliday = null } },
+            onDelete = if (holiday.id != 0L) ({ viewModel.deleteHoliday(holiday); editingHoliday = null }) else null,
+            onDismiss = { editingHoliday = null },
         )
     }
     editing?.let { schedule ->
@@ -183,19 +208,33 @@ internal data class DayRoutineActions(
     val onRemind: (DaySchedule, Boolean) -> Unit = { _, _ -> },
     val onExamples: () -> Unit = {},
     val onClearHistory: () -> Unit = {},
+    /** ROUTINE_HOLIDAYS. */
+    val onEditHoliday: (RoutineHoliday) -> Unit = {},
+    val onNewHoliday: () -> Unit = {},
+    val onHolidayToday: () -> Unit = {},
+    val onEndHolidayToday: () -> Unit = {},
 )
 
 @Composable
 internal fun DayRoutineContent(ui: DayRoutineUi, tab: DayRoutineTab, padding: PaddingValues, actions: DayRoutineActions) {
     Column(Modifier.fillMaxSize().padding(top = padding.calculateTopPadding())) {
-        PrimaryTabRow(selectedTabIndex = tab.ordinal) {
-            DayRoutineTab.entries.forEach { t -> Tab(selected = t == tab, onClick = { actions.onTab(t) }, text = { Text(t.label) }) }
+        val tabs = DayRoutineTab.shown()
+        val shown = tab.takeIf { it in tabs } ?: DayRoutineTab.TODAY
+        val tabItems: @Composable () -> Unit = {
+            tabs.forEach { t -> Tab(selected = t == shown, onClick = { actions.onTab(t) }, text = { Text(t.label, maxLines = 1, softWrap = false) }) }
+        }
+        // ROUTINE_HOLIDAYS: four tabs scroll instead of squeezing when the text is large.
+        if (tabs.size > 3 && LocalDensity.current.fontScale > 1.3f) {
+            PrimaryScrollableTabRow(selectedTabIndex = tabs.indexOf(shown), edgePadding = 8.dp) { tabItems() }
+        } else {
+            PrimaryTabRow(selectedTabIndex = tabs.indexOf(shown)) { tabItems() }
         }
         val listPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = padding.calculateBottomPadding() + 32.dp)
-        when (tab) {
+        when (shown) {
             DayRoutineTab.TODAY -> TodayTab(ui, listPadding, actions)
             DayRoutineTab.HISTORY -> HistoryTab(ui, listPadding, actions)
             DayRoutineTab.SCHEDULES -> SchedulesTab(ui, listPadding, actions)
+            DayRoutineTab.HOLIDAYS -> HolidaysTab(ui, listPadding, actions)
         }
     }
 }
@@ -218,6 +257,16 @@ private fun TodayTab(ui: DayRoutineUi, padding: PaddingValues, actions: DayRouti
                 )
                 TextButton(onClick = actions.onNew, modifier = Modifier.fillMaxWidth()) { Text("Or make your own") }
             }
+            view.holiday != null -> item(key = "holiday") {
+                EmptyState(
+                    Icons.Rounded.BeachAccess,
+                    "Holiday today" + if (view.holiday.name.isBlank()) "" else ": ${view.holiday.name}",
+                    "Your routine is blank today: nothing to tick off and no reminders, and your streak is safe." +
+                        (DayRoutineRules.whenText(view.holiday, view.date)?.takeIf { it.startsWith("now") }?.let { " The holiday lasts until ${it.removePrefix("now, until ")}." } ?: ""),
+                    actionLabel = "It's not a holiday",
+                    onAction = actions.onEndHolidayToday,
+                )
+            }
             view.schedule == null -> item(key = "free") {
                 EmptyState(
                     Icons.Rounded.EventRepeat,
@@ -230,6 +279,15 @@ private fun TodayTab(ui: DayRoutineUi, padding: PaddingValues, actions: DayRouti
             else -> {
                 item(key = "summary") { TodaySummary(ui) }
                 items(view.steps, key = { it.step.id }) { step -> StepRow(step, ui.use24Hour) { actions.onToggle(step.step) } }
+                if (BuildConfig.ROUTINE_HOLIDAYS) {
+                    item(key = "take-off") {
+                        TextButton(onClick = actions.onHolidayToday) {
+                            Icon(Icons.Rounded.BeachAccess, null, Modifier.size(18.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text("Mark today as a holiday")
+                        }
+                    }
+                }
             }
         }
     }
@@ -260,6 +318,18 @@ private fun TodaySummary(ui: DayRoutineUi) {
             else -> "That's the day. Tick off what you did."
         }
         Text(line, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(top = 8.dp))
+        // ROUTINE_HOLIDAYS: a holiday coming up this week.
+        ui.soonHoliday?.let { h ->
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 6.dp)) {
+                Icon(Icons.Rounded.BeachAccess, null, Modifier.size(16.dp), tint = MaterialTheme.colorScheme.tertiary)
+                Spacer(Modifier.width(6.dp))
+                Text(
+                    "${h.label} ${DayRoutineRules.whenText(h, view.date)} (${DayRoutineRules.datesText(h, view.date)})",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
     }
 }
 
@@ -382,6 +452,7 @@ private fun HistoryTab(ui: DayRoutineUi, padding: PaddingValues, actions: DayRou
                 ui.picked?.let { picked ->
                     val record = picked.record
                     val text = when {
+                        picked.holiday != null -> "Holiday: ${picked.holiday.label}. No routine that day."
                         record == null || record.total == 0 -> "No routine that day."
                         else -> "${record.scheduleName}: ${record.done} of ${record.total} done"
                     }
@@ -483,13 +554,17 @@ internal fun ContributionGrid(weeks: List<List<GridCell?>>, picked: LocalDate?, 
 @Composable
 private fun Modifier.gridCell(cell: GridCell, selected: Boolean, onPick: (LocalDate?) -> Unit): Modifier {
     val shape = RoundedCornerShape(2.dp)
-    val color = levelColor(cell.level)
+    val holiday = cell.holiday?.takeIf { cell.level < 0 }
+    val color = if (holiday != null) holidayColor() else levelColor(cell.level)
     val r = cell.record
-    val description = cell.date.format(DateTimeFormatter.ofPattern("EEE d MMM")) + ": " +
-        if (r == null || r.total == 0) "no routine" else "${r.done} of ${r.total} done"
+    val description = cell.date.format(DateTimeFormatter.ofPattern("EEE d MMM")) + ": " + when {
+        holiday != null -> "holiday, ${holiday.label}"
+        r == null || r.total == 0 -> "no routine"
+        else -> "${r.done} of ${r.total} done"
+    }
     return this
         .background(color, shape)
-        .then(if (cell.level < 0) Modifier.border(1.dp, MaterialTheme.colorScheme.outlineVariant, shape) else Modifier)
+        .then(if (cell.level < 0 && holiday == null) Modifier.border(1.dp, MaterialTheme.colorScheme.outlineVariant, shape) else Modifier)
         .then(if (selected) Modifier.border(1.5.dp, MaterialTheme.colorScheme.onSurface, shape) else Modifier)
         .semantics { contentDescription = description }
         .clickable { onPick(cell.date) }
@@ -508,9 +583,18 @@ private fun levelColor(level: Int): Color {
     }
 }
 
+/** ROUTINE_HOLIDAYS: a holiday's square, apart from the levels. */
+@Composable
+private fun holidayColor(): Color = MaterialTheme.colorScheme.tertiary.copy(alpha = 0.45f)
+
 @Composable
 private fun Legend() {
     Row(Modifier.fillMaxWidth().padding(top = 10.dp), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
+        if (BuildConfig.ROUTINE_HOLIDAYS) {
+            Box(Modifier.size(11.dp).background(holidayColor(), RoundedCornerShape(2.dp)))
+            Text("Holiday", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 4.dp))
+            Spacer(Modifier.weight(1f))
+        }
         Text("Less", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         (0..4).forEach { level -> Box(Modifier.padding(start = 3.dp).size(11.dp).background(levelColor(level), RoundedCornerShape(2.dp))) }
         Text("More", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 4.dp))
@@ -703,6 +787,186 @@ internal fun ScheduleEditor(
         ConfirmationDialog(
             title = "Delete \"${initial.name}\"?",
             text = "Its steps go too. The history of the days you already had stays in the grid.",
+            confirmLabel = "Delete",
+            destructive = true,
+            onConfirm = {
+                confirmDelete = false
+                onDelete()
+            },
+            onDismiss = { confirmDelete = false },
+        )
+    }
+}
+
+// ---------------------------------------------------------------------- holidays (1.38)
+
+/** ROUTINE_HOLIDAYS: upcoming holidays, Add, and the past ones. */
+@Composable
+private fun HolidaysTab(ui: DayRoutineUi, padding: PaddingValues, actions: DayRoutineActions) {
+    val today = ui.today.date
+    var showPast by rememberSaveable { mutableStateOf(false) }
+    LazyColumn(contentPadding = padding, verticalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxSize()) {
+        if (ui.holidays.isEmpty()) {
+            item(key = "empty") {
+                EmptyState(
+                    Icons.Rounded.BeachAccess,
+                    "No holidays yet",
+                    "Add your days off (a festival, leave, a trip) and your routine is blank on them: nothing to tick off, no reminders, and your streak is safe.",
+                    actionLabel = "Add a holiday",
+                    onAction = actions.onNewHoliday,
+                )
+            }
+            return@LazyColumn
+        }
+        item(key = "intro") {
+            Text(
+                "On a holiday your routine is blank: nothing to tick off, no reminders, and your streak is safe. You can also tell the assistant “tomorrow is a holiday”.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        item(key = "add") {
+            Button(onClick = actions.onNewHoliday, enabled = ui.holidays.size < DayRoutineRules.MAX_HOLIDAYS) {
+                Icon(Icons.Rounded.Add, null, Modifier.size(18.dp))
+                Spacer(Modifier.width(6.dp))
+                Text("Add a holiday")
+            }
+        }
+        val upcoming = ui.upcomingHolidays
+        item(key = "upcoming-title") {
+            Text(if (upcoming.isEmpty()) "No upcoming holidays" else "Upcoming", style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 4.dp))
+        }
+        items(upcoming, key = { "h-${it.id}" }) { h -> HolidayRow(h, today, past = false) { actions.onEditHoliday(h) } }
+        val past = ui.pastHolidays
+        if (past.isNotEmpty()) {
+            item(key = "past-title") {
+                TextButton(onClick = { showPast = !showPast }) { Text(if (showPast) "Hide past holidays" else "Past holidays (${past.size})") }
+            }
+            if (showPast) items(past.take(MAX_PAST_HOLIDAYS), key = { "p-${it.id}" }) { h -> HolidayRow(h, today, past = true) { actions.onEditHoliday(h) } }
+        }
+    }
+}
+
+private const val MAX_PAST_HOLIDAYS = 30
+
+@Composable
+internal fun HolidayRow(holiday: RoutineHoliday, today: LocalDate, past: Boolean, onClick: () -> Unit) {
+    val scheme = MaterialTheme.colorScheme
+    val now = today in holiday
+    Surface(
+        onClick = onClick,
+        shape = RoundedCornerShape(LauncherTheme.tokens.radii.l),
+        color = if (now) scheme.tertiaryContainer else scheme.surfaceContainerHigh,
+        contentColor = if (now) scheme.onTertiaryContainer else scheme.onSurface,
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Row(Modifier.padding(horizontal = 14.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box(
+                Modifier.size(36.dp).background(if (past) scheme.surfaceContainerHighest else scheme.tertiary, CircleShape),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(Icons.Rounded.BeachAccess, null, Modifier.size(20.dp), tint = if (past) scheme.onSurfaceVariant else scheme.onTertiary)
+            }
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
+                Text(holiday.label, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                val days = if (holiday.days > 1) " · ${holiday.days} days" else ""
+                val whenText = DayRoutineRules.whenText(holiday, today)?.let { " · " + it.replaceFirstChar { c -> c.uppercase() } } ?: ""
+                Text(
+                    DayRoutineRules.datesText(holiday, today) + days + whenText,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = if (now) scheme.onTertiaryContainer else scheme.onSurfaceVariant,
+                )
+            }
+        }
+    }
+}
+
+/** Name (optional), the days (one or several), Save; Delete for one that exists. */
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+@Composable
+internal fun HolidayDialog(
+    initial: RoutineHoliday,
+    today: LocalDate,
+    onSave: (RoutineHoliday) -> String?,
+    onDelete: (() -> Unit)?,
+    onDismiss: () -> Unit,
+) {
+    var draft by remember(initial) { mutableStateOf(initial) }
+    var problem by remember { mutableStateOf<String?>(null) }
+    var picking by remember { mutableStateOf(false) }
+    var confirmDelete by remember { mutableStateOf(false) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(if (initial.id == 0L) "New holiday" else "Edit holiday") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                OutlinedTextField(
+                    value = draft.name,
+                    onValueChange = { draft = draft.copy(name = it.take(DayRoutineRules.MAX_NAME)) },
+                    label = { Text("Name (optional, e.g. Diwali)") },
+                    singleLine = true,
+                )
+                Text("Days", style = MaterialTheme.typography.labelLarge)
+                OutlinedButton(onClick = { picking = true }, modifier = Modifier.fillMaxWidth()) {
+                    Text(DayRoutineRules.datesText(draft, today) + if (draft.days > 1) " · ${draft.days} days" else "")
+                }
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    listOf("Today" to today, "Tomorrow" to today.plusDays(1)).forEach { (label, day) ->
+                        FilterChip(
+                            selected = draft.start == day && draft.end == day,
+                            onClick = { draft = draft.copy(start = day, end = day) },
+                            label = { Text(label) },
+                        )
+                    }
+                }
+                Text(
+                    "Your routine is blank on these days: nothing to tick off and no reminders.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                problem?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
+            }
+        },
+        confirmButton = { TextButton(onClick = { problem = onSave(draft.copy(name = draft.name.trim())) }) { Text("Save") } },
+        dismissButton = {
+            Row {
+                onDelete?.let { TextButton(onClick = { confirmDelete = true }) { Text("Delete", color = MaterialTheme.colorScheme.error) } }
+                TextButton(onClick = onDismiss) { Text("Cancel") }
+            }
+        },
+    )
+    if (picking) {
+        fun millis(day: LocalDate) = day.atStartOfDay().toInstant(ZoneOffset.UTC).toEpochMilli()
+        fun day(millis: Long) = Instant.ofEpochMilli(millis).atZone(ZoneOffset.UTC).toLocalDate()
+        val state = rememberDateRangePickerState(initialSelectedStartDateMillis = millis(draft.start), initialSelectedEndDateMillis = millis(draft.end))
+        DatePickerDialog(
+            onDismissRequest = { picking = false },
+            confirmButton = {
+                TextButton(
+                    enabled = state.selectedStartDateMillis != null,
+                    onClick = {
+                        state.selectedStartDateMillis?.let { start ->
+                            val from = day(start)
+                            draft = draft.copy(start = from, end = state.selectedEndDateMillis?.let(::day) ?: from)
+                        }
+                        picking = false
+                    },
+                ) { Text("OK") }
+            },
+            dismissButton = { TextButton(onClick = { picking = false }) { Text("Cancel") } },
+        ) {
+            DateRangePicker(
+                state = state,
+                title = { Text("Pick one day, or the first and last day", Modifier.padding(start = 24.dp, end = 12.dp, top = 16.dp)) },
+                modifier = Modifier.weight(1f),
+            )
+        }
+    }
+    if (confirmDelete && onDelete != null) {
+        ConfirmationDialog(
+            title = "Delete \"${initial.label}\"?",
+            text = "Your routine comes back on these days.",
             confirmLabel = "Delete",
             destructive = true,
             onConfirm = {

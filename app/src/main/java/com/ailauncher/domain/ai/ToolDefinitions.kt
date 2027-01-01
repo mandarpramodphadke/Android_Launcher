@@ -47,6 +47,7 @@ object ToolDefinitions {
         memory: Boolean = false,
         troubleshooting: Boolean = false,
         routine: Boolean = false,
+        holidays: Boolean = false,
     ): List<JsonObject> {
         val full = contextSize >= FULL_TOOLSET_MIN_CONTEXT
         var tools = if (full) all else compact
@@ -61,7 +62,11 @@ object ToolDefinitions {
         if (memory && full) tools = tools + manageMemory
         // [routine] (ROUTINE_ASSISTANT) adds manage_routine to the full set, after the planner it
         // is told apart from; at 2048 tokens the quick commands ("add gym at 7 to my routine") work.
-        if (routine && full) tools = tools.indexOf(managePlanner).let { at -> tools.take(at + 1) + manageRoutine + tools.drop(at + 1) }
+        // [holidays] (ROUTINE_HOLIDAYS) adds its holiday actions and a date.
+        if (routine && full) {
+            val routineTool = if (holidays) manageRoutineWithHolidays else manageRoutine
+            tools = tools.indexOf(managePlanner).let { at -> tools.take(at + 1) + routineTool + tools.drop(at + 1) }
+        }
         return tools
     }
 
@@ -202,18 +207,25 @@ object ToolDefinitions {
     }
 
     /** ROUTINE_ASSISTANT: the user's own repeating day in AI Launcher, not the calendar. */
-    private val manageRoutine = function(
+    private val manageRoutine = manageRoutine(holidays = false)
+
+    /** ROUTINE_HOLIDAYS (1.38): the same, with days off when the routine is blank. */
+    private val manageRoutineWithHolidays = manageRoutine(holidays = true)
+
+    private fun manageRoutine(holidays: Boolean) = function(
         name = ToolNames.MANAGE_ROUTINE,
         description = "Show or change the user's Daily routine in this launcher (repeating steps such as wake up, gym, work, study, bed). " +
-            "Use it, not the calendar or manage_planner, whenever the user says routine. organize fills in missing meals, work and study and fixes overlaps.",
+            "Use it, not the calendar or manage_planner, whenever the user says routine. organize fills in missing meals, work and study and fixes overlaps." +
+            if (holidays) " On a holiday the routine is blank." else "",
         required = listOf("action"),
     ) {
-        enumProperty("action", RoutineAction.entries.filter { it.forModel }.map { it.wireName })
+        enumProperty("action", RoutineAction.entries.filter { it.forModel && (holidays || !it.holiday) }.map { it.wireName })
         property("days", "string", "weekdays, weekend, every day, a day name or tomorrow; default today.")
-        property("title", "string", "The step, e.g. Gym.")
+        property("title", "string", if (holidays) "The step, e.g. Gym, or the holiday's name." else "The step, e.g. Gym.")
         property("startTime", "string", "HH:MM, 24-hour.")
         property("durationMinutes", "integer")
         property("newTitle", "string")
+        if (holidays) property("date", "string", "The holiday: YYYY-MM-DD, or YYYY-MM-DD to YYYY-MM-DD.")
     }
 
     private val listUnusedApps = function(

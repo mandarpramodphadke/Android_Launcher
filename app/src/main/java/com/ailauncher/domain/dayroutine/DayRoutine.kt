@@ -2,6 +2,9 @@ package com.ailauncher.domain.dayroutine
 
 import java.time.DayOfWeek
 import java.time.LocalDate
+import java.time.format.DateTimeFormatter
+import java.time.temporal.ChronoUnit
+import java.util.Locale
 
 /*
  * DAILY_ROUTINE (1.16): the user's own day — wake up, gym, work, breaks, study, bed — on a
@@ -51,6 +54,32 @@ data class DaySchedule(
     val createdAt: Long = 0,
 )
 
+/**
+ * ROUTINE_HOLIDAYS (1.38): days off, from [start] to [end] (the same day for one). No schedule
+ * applies on them: nothing to tick off, no reminders, and the day neither adds to nor breaks a
+ * streak, like a day without a schedule.
+ */
+data class RoutineHoliday(
+    val id: Long = 0,
+    /** "Diwali", "Family trip"; blank for a plain holiday. */
+    val name: String = "",
+    val start: LocalDate,
+    val end: LocalDate = start,
+    val createdAt: Long = 0,
+) {
+    /** How many days it lasts (1 for one day). */
+    val days: Long get() = ChronoUnit.DAYS.between(start, end) + 1
+
+    operator fun contains(date: LocalDate): Boolean = !date.isBefore(start) && !date.isAfter(end)
+
+    /** The name, or "Holiday". */
+    val label: String get() = name.trim().ifEmpty { DEFAULT_NAME }
+
+    companion object {
+        const val DEFAULT_NAME = "Holiday"
+    }
+}
+
 /** How one day went: [done] of [total] steps (a day without a schedule has total 0). */
 data class DayRecord(val date: LocalDate, val scheduleName: String, val total: Int, val done: Int) {
     val complete: Boolean get() = total > 0 && done >= total
@@ -67,6 +96,8 @@ data class DayView(
     val date: LocalDate,
     val schedule: DaySchedule?,
     val steps: List<StepView>,
+    /** ROUTINE_HOLIDAYS: the holiday on [date]; then there is no schedule and no steps. */
+    val holiday: RoutineHoliday? = null,
 ) {
     val total: Int get() = steps.size
     val done: Int get() = steps.count { it.state == StepState.DONE }
@@ -76,7 +107,7 @@ data class DayView(
 }
 
 /** One square of the contribution grid; [level] is -1 for "no routine that day", else 0..4. */
-data class GridCell(val date: LocalDate, val level: Int, val record: DayRecord?)
+data class GridCell(val date: LocalDate, val level: Int, val record: DayRecord?, val holiday: RoutineHoliday? = null)
 
 data class RoutineStats(
     val currentStreak: Int,
@@ -105,11 +136,118 @@ object DayRoutineRules {
     /** Days a missed record is filled in for, at most (the grid's length and a bit). */
     const val BACKFILL_DAYS = 200
 
+    /** ROUTINE_HOLIDAYS: holidays kept (past ones too, for the grid), and the longest one. */
+    const val MAX_HOLIDAYS = 100
+    const val MAX_HOLIDAY_DAYS = 90
+
     val WEEKDAYS: Set<DayOfWeek> = setOf(DayOfWeek.MONDAY, DayOfWeek.TUESDAY, DayOfWeek.WEDNESDAY, DayOfWeek.THURSDAY, DayOfWeek.FRIDAY)
     val WEEKEND: Set<DayOfWeek> = setOf(DayOfWeek.SATURDAY, DayOfWeek.SUNDAY)
 
     /** The schedule for [date] (each day of the week belongs to at most one schedule). */
     fun scheduleFor(date: LocalDate, schedules: List<DaySchedule>): DaySchedule? = schedules.firstOrNull { date.dayOfWeek in it.days }
+
+    /** ROUTINE_HOLIDAYS: the holiday on [date] (the shortest one when two overlap), or null. */
+    fun holidayOn(date: LocalDate, holidays: List<RoutineHoliday>): RoutineHoliday? =
+        holidays.filter { date in it }.minWithOrNull(compareBy<RoutineHoliday>({ it.days }, { -it.start.toEpochDay() }, { it.id }))
+
+    /** The schedule that applies on [date]: none on a holiday. */
+    fun scheduleOn(date: LocalDate, schedules: List<DaySchedule>, holidays: List<RoutineHoliday>): DaySchedule? =
+        if (holidayOn(date, holidays) != null) null else scheduleFor(date, schedules)
+
+    /** [date]'s routine ([dayView]): blank on a holiday, which the view then names. */
+    fun dayView(date: LocalDate, schedules: List<DaySchedule>, holidays: List<RoutineHoliday>, done: Map<Long, Long>, nowMinutes: Int?): DayView {
+        val holiday = holidayOn(date, holidays)
+        return dayView(date, if (holiday == null) scheduleFor(date, schedules) else null, done, nowMinutes).copy(holiday = holiday)
+    }
+
+    /** Why [holiday] can't be saved, or null. [others] are the holidays already kept. */
+    fun holidayProblem(holiday: RoutineHoliday, others: List<RoutineHoliday>, today: LocalDate): String? {
+        val rest = others.filter { it.id != holiday.id }
+        val covering = rest.firstOrNull { !holiday.start.isBefore(it.start) && !holiday.end.isAfter(it.end) }
+        return when {
+            holiday.name.trim().length > MAX_NAME -> "Use a shorter name ($MAX_NAME characters at most)."
+            holiday.end.isBefore(holiday.start) -> "The last day is before the first."
+            holiday.days > MAX_HOLIDAY_DAYS -> "A holiday can last $MAX_HOLIDAY_DAYS days at most. Add the rest as another one."
+            covering != null -> alreadyText(holiday, covering, today)
+            holiday.id == 0L && rest.size >= MAX_HOLIDAYS -> "You have $MAX_HOLIDAYS holidays. Delete some old ones first."
+            else -> null
+        }
+    }
+
+    /** "Fri 2 Jan is already a holiday (Diwali)." or "24–26 Dec are already in Christmas break (20–31 Dec)." */
+    fun alreadyText(holiday: RoutineHoliday, covering: RoutineHoliday, today: LocalDate): String {
+        val dates = datesText(holiday, today)
+        val verb = if (holiday.days == 1L) "is" else "are"
+        return if (covering.start == holiday.start && covering.end == holiday.end) {
+            "$dates $verb already a holiday" + (if (covering.name.isBlank()) "." else " (${covering.label}).")
+        } else {
+            "$dates $verb already in ${covering.label} (${datesText(covering, today)})."
+        }
+    }
+
+    /** What taking days out of the holidays changes: holidays to save (changed, or new with id 0) and to delete. */
+    data class HolidayCut(val save: List<RoutineHoliday>, val delete: List<RoutineHoliday>) {
+        val isEmpty: Boolean get() = save.isEmpty() && delete.isEmpty()
+    }
+
+    /**
+     * [from]..[to] taken out of [holidays]: a holiday inside it goes, one over an edge is
+     * shortened, and one around it is split in two (the second part is new).
+     */
+    fun cut(holidays: List<RoutineHoliday>, from: LocalDate, to: LocalDate): HolidayCut {
+        val save = mutableListOf<RoutineHoliday>()
+        val delete = mutableListOf<RoutineHoliday>()
+        holidays.filter { !it.end.isBefore(from) && !it.start.isAfter(to) }.forEach { h ->
+            val before = h.start.isBefore(from)
+            val after = h.end.isAfter(to)
+            when {
+                !before && !after -> delete += h
+                before && after -> {
+                    save += h.copy(end = from.minusDays(1))
+                    save += h.copy(id = 0, start = to.plusDays(1))
+                }
+                before -> save += h.copy(end = from.minusDays(1))
+                else -> save += h.copy(start = to.plusDays(1))
+            }
+        }
+        return HolidayCut(save, delete)
+    }
+
+    /** Holidays that aren't over yet (today's included), soonest first. */
+    fun upcoming(holidays: List<RoutineHoliday>, today: LocalDate): List<RoutineHoliday> =
+        holidays.filter { !it.end.isBefore(today) }.sortedWith(compareBy({ it.start }, { it.end }, { it.id }))
+
+    /** Holidays that are over, most recent first. */
+    fun past(holidays: List<RoutineHoliday>, today: LocalDate): List<RoutineHoliday> =
+        holidays.filter { it.end.isBefore(today) }.sortedWith(compareByDescending<RoutineHoliday> { it.end }.thenByDescending { it.start })
+
+    /**
+     * "Mon 26 Jan", "24–28 Dec", "30 Dec – 2 Jan"; the year is added when it isn't [today]'s
+     * ("Fri 7 Jan 2028", "30 Dec 2027 – 2 Jan 2028").
+     */
+    fun datesText(holiday: RoutineHoliday, today: LocalDate): String {
+        val (start, end) = holiday.start to holiday.end
+        val thisYear = start.year == today.year && end.year == today.year
+        val year = if (thisYear) "" else " yyyy"
+        return when {
+            start == end -> start.format(formatter("EEE d MMM$year"))
+            start.year != end.year -> start.format(formatter("d MMM yyyy")) + " – " + end.format(formatter("d MMM yyyy"))
+            start.month == end.month -> "${start.dayOfMonth}–" + end.format(formatter("d MMM$year"))
+            else -> start.format(formatter("d MMM")) + " – " + end.format(formatter("d MMM$year"))
+        }
+    }
+
+    /** "today", "tomorrow", "in 5 days", "now, until Fri 28 Dec" for an upcoming holiday; null for a past one. */
+    fun whenText(holiday: RoutineHoliday, today: LocalDate): String? {
+        if (holiday.end.isBefore(today)) return null
+        if (!holiday.start.isAfter(today)) {
+            return if (holiday.end == today) "today" else "now, until " + holiday.end.format(formatter("EEE d MMM"))
+        }
+        val days = ChronoUnit.DAYS.between(today, holiday.start)
+        return if (days == 1L) "tomorrow" else "in $days days"
+    }
+
+    private fun formatter(pattern: String): DateTimeFormatter = DateTimeFormatter.ofPattern(pattern, Locale.ENGLISH)
 
     fun sorted(steps: List<RoutineStep>): List<RoutineStep> = steps.sortedWith(compareBy({ it.startMinutes }, { it.id }))
 
@@ -172,16 +310,22 @@ object DayRoutineRules {
 
     /**
      * The contribution grid: [weeks] columns ending with the week of [today], each a list of seven
-     * days starting on [firstDay]. Days after today are left out (null).
+     * days starting on [firstDay]. Days after today are left out (null). A holiday's square says so.
      */
-    fun grid(records: Map<LocalDate, DayRecord>, today: LocalDate, weeks: Int = GRID_WEEKS, firstDay: DayOfWeek = DayOfWeek.MONDAY): List<List<GridCell?>> {
+    fun grid(
+        records: Map<LocalDate, DayRecord>,
+        today: LocalDate,
+        weeks: Int = GRID_WEEKS,
+        firstDay: DayOfWeek = DayOfWeek.MONDAY,
+        holidays: List<RoutineHoliday> = emptyList(),
+    ): List<List<GridCell?>> {
         val offset = (today.dayOfWeek.value - firstDay.value + 7) % 7
         val lastWeekStart = today.minusDays(offset.toLong())
         val start = lastWeekStart.minusWeeks((weeks - 1).toLong())
         return (0 until weeks).map { w ->
             (0 until 7).map { d ->
                 val date = start.plusDays((w * 7 + d).toLong())
-                if (date.isAfter(today)) null else GridCell(date, level(records[date]), records[date])
+                if (date.isAfter(today)) null else GridCell(date, level(records[date]), records[date], holidayOn(date, holidays))
             }
         }
     }

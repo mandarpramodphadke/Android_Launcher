@@ -64,7 +64,8 @@ class DailyAssistantToolExecutor @Inject constructor(
         val start = date.atStartOfDay(now.zone).toInstant().toEpochMilli()
         val end = date.plusDays(1).atStartOfDay(now.zone).toInstant().toEpochMilli()
         val routine = if (BuildConfig.DAILY_ROUTINE) {
-            val schedule = DayRoutineRules.scheduleFor(date, dayRoutines.schedules())
+            // ROUTINE_HOLIDAYS: nothing from the routine on a holiday.
+            val schedule = DayRoutineRules.scheduleOn(date, dayRoutines.schedules(), dayRoutines.holidays())
             schedule?.let { DayRoutineRules.dayView(date, it, dayRoutines.checks(date).first(), DailyAssistant.minutesOf(now)) }
         } else {
             null
